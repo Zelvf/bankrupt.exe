@@ -350,3 +350,46 @@ footer{padding-right:calc(var(--chat-x) + 76px)}
  #modes .tool{width:clamp(33px,10vw,39px)}
  #hub.chatPanel .inside{padding:14px}
 }
+
+.forecast{margin:0 0 20px;background:radial-gradient(ellipse at 4% 0,#11422f80,transparent 60%),#051511}
+.fcHead,.fcHead .eyebrow,.fcAsk{display:flex;align-items:center;gap:9px}
+.fcHead{justify-content:space-between;flex-wrap:wrap}
+.fcHead>span{border:1px solid #f0ca713d;color:#f7d89e;background:#f9c5690a;border-radius:30px;padding:6px 11px;font:12px var(--mono)}
+.fcBody,.fcFoot{display:grid;grid-template-columns:1fr 1fr;gap:clamp(18px,4vw,68px);margin:18px 0 24px}
+.fcBody>div,.fcFoot>div{min-width:0}
+.fcNumber{font:600 clamp(52px,5vw,80px)/1.1 Space;letter-spacing:-.05em;color:#7fffb4}
+.fcBody h2{margin:8px 0}
+.forecast p{font:14px/1.65 system-ui,sans-serif;color:#b0cfc1;margin:10px 0}
+.forecast small{color:#97bba9;font-size:12px}
+.fcAsk{background:#65f6ad;color:#032516;border-radius:10px;padding:12px 16px;font-weight:600;margin-top:16px}
+.fcAsk:hover{background:#a1ffd1}
+.fcChart{align-self:center;border:1px solid var(--line);padding:18px 16px;background:#010c09a8;border-radius:14px}
+.fcBars{height:148px;display:grid;grid-template-columns:repeat(7,1fr);align-items:end;gap:4px;margin:0 0 16px;background:repeating-linear-gradient(0deg,transparent 0 28px,#7bffb812 28px 29px)}
+.fcBars>div{display:grid;justify-items:center;gap:9px;text-align:center;font:13px var(--mono)}
+.fcBars i{display:block;border-radius:4px 4px 0 0;width:min(65%,36px);background:linear-gradient(#6dffb9,#156444)}
+.fcBars small{font-size:11px}
+.fcFoot,.forecast details{border-top:1px solid var(--line);padding-top:18px;margin-bottom:0}
+.fcFoot b,.forecast summary{color:#7affb4}
+.forecast details{margin-top:10px}
+.forecast summary{cursor:pointer;font-size:14px}
+.forecast .case{overflow-wrap:anywhere}
+#starters .chip:first-child{color:#86ffc3;border-color:#6affa49c}
+@media(max-width:760px){
+ .fcBody,.fcFoot{grid-template-columns:1fr;gap:14px}
+ .fcChart{padding:14px 9px}
+ .fcBars small{font-size:10px}
+ .fcHead .eyebrow{letter-spacing:.7px}
+ .pulse>.line{flex-wrap:wrap}
+}
+.fcTotals,.fcAction{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin:20px 0 14px}
+.fcTotals>div{flex:1;min-width:100px}
+.fcTotals>div+div{border-left:1px solid var(--line);padding-left:22px}
+.fcNumber{font-size:clamp(40px,4.3vw,64px);margin-top:6px}
+.fcAction{margin-bottom:0;gap:12px}
+.fcAction button{margin-top:0}
+.fcAction small{font-size:11px}
+.fcHistory table{width:100%;max-width:600px;border-collapse:collapse;margin:14px 0}
+.fcHistory td,.fcHistory th{padding:10px 3px;text-align:right;border-bottom:1px solid var(--line);font:13px var(--mono)}
+.fcHistory th{color:#9ec4b5}
+.fcHistory :is(td,th):first-child{text-align:left}
+@media(max-width:520px){.fcHead .eyebrow{font-size:10px}.fcHead>span{font-size:10px;padding:5px 7px}.fcTotals{gap:8px}.fcTotals>div+div{padding-left:12px}.fcAction{align-items:flex-start;flex-direction:column}}

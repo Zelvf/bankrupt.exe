@@ -1,3 +1,4 @@
+import {forecastQuestion} from './forecast.mjs'
 import {within,actor,aliases,ref,byDate,first,indexFor,ledger,amounts,research} from './research.mjs'
 import capitals from './capitals.json'
 import marks from './marks.json'
@@ -75,7 +76,7 @@ function intelligence(){
  const activity=t.periods.map(([days,v,prev])=>tile(days+' days',fmt(v),fmt(prev)+' in prior '+days+' days')).join('')
  const risk=t.warning?'Elevated reporting volume':'48-hour reporting volume'
  const actors=[...groups].sort((a,b)=>b[1]-a[1]).slice(0,4).map(([g,v])=>esc(g)+' × '+v).join(' · ')
- return '<section class="card pulse"><div class="line"><h2>Bank activity worldwide</h2>'+tool('method','Info','Calculation details')+'</div><div class="metrics">'+activity+'</div><div class="signal '+(t.warning?'high':'')+'">'+icon('Activity')+'<span><b>'+risk+'</b> · '+t.recent+' distinct incidents · '+t.baseline.toFixed(1)+' per 48 hours in the previous 28 days</span></div><small>First reports and historical incident dates. Coverage varies across periods.</small><h2>Bank impact in selection</h2><div class="metrics">'+tile('Reported amounts',values||'Unknown','Includes provisional amounts before recovery')+tile('Exposed records',n?fmt(records):'Unknown',n+' incidents with exact record counts')+tile('Explicit AI mentions',events.filter(r=>r.ai).length,'Linked bank incidents')+'</div><small>Named groups in reports · '+(actors||'None identified')+'</small></section>'
+ return '<section class="card pulse"><div class="line"><h2>Bank activity worldwide</h2><div class="row">'+btn('go:Outlook',icon('Telescope')+' Forecast','chip')+tool('method','Info','Calculation details')+'</div></div><div class="metrics">'+activity+'</div><div class="signal '+(t.warning?'high':'')+'">'+icon('Activity')+'<span><b>'+risk+'</b> · '+t.recent+' distinct incidents · '+t.baseline.toFixed(1)+' per 48 hours in the previous 28 days</span></div><small>First reports and historical incident dates. Coverage varies across periods.</small><h2>Bank impact in selection</h2><div class="metrics">'+tile('Reported amounts',values||'Unknown','Includes provisional amounts before recovery')+tile('Exposed records',n?fmt(records):'Unknown',n+' incidents with exact record counts')+tile('Explicit AI mentions',events.filter(r=>r.ai).length,'Linked bank incidents')+'</div><small>Named groups in reports · '+(actors||'None identified')+'</small></section>'
 }
 function restore(intel){
  const all=[...archive.map(r=>({...r,coverage:'Archive',reports:[]})),...intel.history.map(r=>({...r,reports:[]})),...intel.events.map(r=>({...r,reports:[]}))]
@@ -292,7 +293,7 @@ let useModel=false
 function chatView(){
  useModel=!!data.chatEnabled
  return `<div id="discussion" aria-live="polite"></div>
- <div id="starters"><p>What would you like to know?</p><div class="tags">${['Banks attacked this week','Reported losses','Which threat groups?','Last 24 hours'].map(s=>btn('prompt',s,'chip')).join('')}</div></div>
+ <div id="starters"><p>What would you like to know?</p><div class="tags">${['Daily forecast','Banks attacked this week','Reported losses','Which threat groups?'].map(s=>btn('prompt',s,'chip')).join('')}</div></div>
  <form id="ask"><input id="question" autocomplete="off" maxlength="500" required placeholder="Ask about a bank or incident…" aria-label="Incident question" ${useModel?'':'aria-describedby="chatOffline"'}>${tool('submitQuestion','ArrowRight','Send question')}</form>
  ${useModel?'':'<small id="chatOffline">Searching saved reports while AI is offline.</small>'}
  ${btn('clearChat','Clear conversation','link')}`
@@ -311,22 +312,28 @@ function drawChat(){
 }
 async function ask(q,forced){
  if(pending||!q.trim())return
- const {intro,found}=forced?{intro:'Selected incident · '+evDate(forced),found:[forced]}:research(banksNow(),q,C,chatContext)
+ const predicting=forecastQuestion(q)
+ let projection=predicting?projected():null
+ const {intro,found}=predicting?{found:[]}:forced?{intro:'Selected incident · '+evDate(forced),found:[forced]}:research(banksNow(),q,C,chatContext)
  const selected=found.slice(0,6)
  chatContext=selected.map(r=>r.id)
  conversation.push('<p class="question">'+esc(q)+'</p>')
  pending=true;$('#question').value='';drawChat()
  let answer='',notice=''
- if(useModel&&data.chatEnabled&&selected.length){
+ if(useModel&&data.chatEnabled&&(selected.length||predicting&&!projection.reason)){
  try{
  const res=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q,previous,ids:chatContext}),signal:AbortSignal.timeout(35000)})
- if(res.ok)answer=(await res.json()).answer
+ if(res.ok){
+ const result=await res.json()
+ answer=result.answer
+ if(predicting&&result.forecast)projection=result.forecast
+ }
  else notice=res.status===429?'Chat rate limit reached. Try again in a minute.':'AI unavailable. Showing linked evidence.'
  }catch{notice='AI unavailable. Showing linked evidence.'}
  }
- previous=answer?q:''
- const sources=selected.map((r,i)=>'<div class="source">'+btn('detail:'+r.id,'['+(i+1)+'] '+esc(r.org)+' · '+esc(evDate(r)),'link')+external(ref(r),'Source')+'</div>'+(!answer?'<small>'+esc([r.cat,actor(r),r.impact,r.loss,r.records].filter(Boolean).join(' · '))+'</small>':'')).join('')
- conversation.push('<div class="answer"><b>'+esc(intro)+'</b><p>'+esc(answer||notice)+'</p>'+sources+'</div>')
+ previous=answer&&!predicting?q:''
+ const sources=predicting?btn('showForecast','View forecast and data ↗','link'):selected.map((r,i)=>'<div class="source">'+btn('detail:'+r.id,'['+(i+1)+'] '+esc(r.org)+' · '+esc(evDate(r)),'link')+external(ref(r),'Source')+'</div>'+(!answer?'<small>'+esc([r.cat,actor(r),r.impact,r.loss,r.records].filter(Boolean).join(' · '))+'</small>':'')).join('')
+ conversation.push('<div class="answer"><b>'+esc(predicting?projectionText(projection):intro)+'</b><p>'+esc(answer||notice)+'</p>'+sources+'</div>')
  conversation=conversation.slice(-16);pending=false;drawChat()
 }
 hub.onkeydown=e=>{if(e.target.id==='commands'&&e.key==='Enter'){e.preventDefault();$('#results button')?.click()}}
@@ -433,10 +440,12 @@ async function refresh(){
  try{const res=await fetch('/api',{headers:{'X-Intel':data.intel?.created||'initial'},signal:AbortSignal.timeout(15000)})
  if(!res.ok)return
  const d=await res.json()
- if(d?.unchanged){data.runs=d.runs;data.chatEnabled=d.chatEnabled}
+ const rollover=d?.forecast?.from!==data.forecast?.from||d?.forecast?.reason!==data.forecast?.reason
+ if(d?.unchanged){data.runs=d.runs;data.chatEnabled=d.chatEnabled;data.forecast=d.forecast}
+ if(d?.unchanged&&rollover&&page==='Outlook')showPage()
  if(d?.runs&&hub.open&&activePanel==='console'){data.runs=d.runs;html('#hub .inside',consoleBody())}
  if(!d||d.unchanged){if(page==='Overview'&&!playing&&!roomItems.length&&!inReplay)mapData();return}
- const changed=d.intel?.created!==data.intel?.created||['rows','posts','withdrawn'].some(k=>JSON.stringify(d[k])!==JSON.stringify(data[k]))
+ const changed=rollover||d.intel?.created!==data.intel?.created||['rows','posts','withdrawn'].some(k=>JSON.stringify(d[k])!==JSON.stringify(data[k]))
  data=d;try{localStorage.desk=JSON.stringify(d)}catch{}
  if(changed){ingest();render(false);if(roomItems.length)roomItems=filtered.filter(r=>r.date&&C[r.c[0]]).sort(byDate).slice(0,12)}else if(page==='Overview'&&!inReplay)mapData()
  }catch{/* Retain the last successful snapshot. */}
@@ -508,6 +517,45 @@ function charts(){
  return '<div class="grid">'+card(metric+' over time','<div class="chart">'+series+'</div><div class="line"><small>'+esc(begin)+'</small><small>'+esc(end)+'</small></div><p class="note">Hatching indicates missing observations.</p>')+card('Top countries',bars('country'))+(page==='Overview'?card('Top bank targets',bars('org')):card('Top sectors',bars('sector')))+card('Attack types',bars('cat'))+card('Actor types',bars('actor'))+card('Reported AI involvement','<div class="big">'+total(filtered.filter(r=>r.ai))+'</div><p>Explicit mentions only. Date alone is insufficient evidence.</p><br>'+btn('set:ai=Explicit','See evidence →','link'))+'</div>'
 }
 const external=(url,label)=>{try{const u=new URL(url);if(u.protocol==='https:'&&!u.username&&!u.password)return '<a target="_blank" rel="noopener noreferrer" href="'+esc(u.href)+'">'+esc(label||u.hostname)+' ↗</a>'}catch{}return ''}
+const shortDay=iso=>new Date(iso+'T00:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'})
+const projectionPeriod=p=>shortDay(p.from)+' – '+shortDay(p.through)+' '+p.through.slice(0,4)+' UTC'
+const projected=()=>data.forecast?.from===now()?data.forecast:{reason:'Waiting for the latest worldwide data.'}
+function projectionText(p){
+ if(p.reason)return p.reason
+ return 'Worldwide · '+shortDay(p.from)+' UTC · Today’s projected pace is '+p.daily.toFixed(1)+' newly reported banking incidents per day. At that pace, about '+p.estimate+' would be reported over seven days ('+projectionPeriod(p)+'). Reporting volume only · provisional.'
+}
+function dailyHistory(p){
+ const history=p.history||[]
+ return '<details class="fcHistory"><summary>Daily forecasts vs. first reports</summary>'+(history.length?
+ '<table><thead><tr><th>Day · UTC</th><th>Forecast</th><th>Reported</th></tr></thead><tbody>'+history.map(h=>'<tr><td>'+shortDay(h.date)+'</td><td>'+h.estimate.toFixed(1)+'</td><td>'+(h.observed??'No coverage')+'</td></tr>').join('')+'</tbody></table><p>Past seven days with saved estimates. Reported counts can change as new sources arrive.</p>':
+ '<p>The first comparison will appear after a full UTC day closes. Earlier estimates are never reconstructed.</p>')+'</details>'
+}
+function forecastView(){
+ const p=projected()
+ if(p.reason)return '<section class="card forecast"><div class="eyebrow">Worldwide · Daily forecast</div><p>'+esc(p.reason)+'</p>'+dailyHistory(p)+'</section>'
+ const included=new Set(p.incidentIds)
+ const evidence=banksNow().filter(r=>r.coverage==='Feed'&&included.has(r.id))
+ const peak=Math.max(...p.days.map(d=>d.count))
+ const bars=p.days.map(d=>`<div title="${esc(d.date)} · ${d.count} first reports"><b>${d.count}</b><i style="height:${Math.max(2,86*d.count/peak)}px"></i><small>${shortDay(d.date)}${d.active?'':'*'}</small></div>`).join('')
+ const audit=p.meanAbsoluteError===null?'There are too few comparable weeks to measure typical error.':'Across '+p.comparisons+' historical comparisons, the average absolute error was '+p.meanAbsoluteError+' incidents per week. This uses today’s snapshot and may include late reports.'
+ return `<section class="card forecast">
+ <div class="fcHead"><div class="eyebrow">${icon('Telescope')} Worldwide · Daily forecast</div><span>Provisional</span></div>
+ <div class="fcBody"><div>
+ <h2>Newly reported banking incidents</h2>
+ <div class="fcTotals"><div><small>Today · ${shortDay(p.from)}</small><div class="fcNumber">${p.daily.toFixed(1)}</div></div>
+ <div><small>Next 7 days</small><div class="fcNumber">≈ ${p.estimate}</div></div></div>
+ <small>${projectionPeriod(p)} · Includes today</small>
+ <p>Today’s estimate is the average daily count from the last seven complete days. Reports can arrive late or in batches.</p>
+ <div class="fcAction">${btn('explainForecast',icon('MessagesSquare')+' Explain forecast','fcAsk')}<small>Updates daily at 00:00 UTC</small></div></div>
+ <div class="fcChart"><strong>First reports by day</strong><div class="fcBars">${bars}</div>
+ <small>${p.coverage} of 7 days with feed articles · UTC${p.coverage<7?' · * No new feed articles':''}</small></div></div>
+ <div class="fcFoot"><div><strong>How much does one day change the estimate?</strong>
+ <p>Using the six remaining days to estimate a full week gives <b>${p.omitBusiest}</b> without the busiest day and <b>${p.omitQuietest}</b> without the quietest. The actual count can fall outside these scenarios.</p></div>
+ <div><strong>Coverage and limits</strong><p>${audit} Counts use one first publication per incident across all banks, regardless of page filters. The forecast cannot identify future victims.</p></div></div>
+ ${dailyHistory(p)}
+ <details><summary>Review supporting incidents (${evidence.length})</summary>${listRows(evidence)}</details>
+ </section>`
+}
 const outlook=`<div class="card bodycopy"><div class="eyebrow">Scenarios · outside the historical record</div>
 <h2>2027 outlook</h2><h3>Shared providers could magnify the reach of a breach</h3><p>The Casio and Sompo disclosures describe exposure through suppliers. Better isolation could limit future spillover. Watch for separate customers naming the same provider and for corrected exposure totals.</p>
 <h3>AI use may become easier to document</h3><p>Reports on defense targets and Ivanti explicitly mention AI. Attribution can rest on indirect evidence, and ordinary automation may explain similar behavior. Watch for independent investigations that document actual model use.</p>
@@ -527,7 +575,7 @@ function showPage(){
  let body='',actions='',items=filtered
  if(page==='Analytics'){actions=['Incidents','Reports'].map(x=>tool('metric:'+x,x==='Incidents'?'Shield':'Newspaper',x,metric===x?'on':'')).join('');body=intelligence()+'<p>Reports counts linked feed publications only. Country totals can overlap. Dates use archive starts or feed publications.</p>'+(items.length?charts():empty())}
  if(page==='Insights')body=items.length?['country','sector','cat','actor'].map(k=>insight(k)+'<br>').join('')+'<p>Base period '+esc(f.start||'All time')+' through '+esc(f.end||now())+'. See Analytics for worldwide bank activity over comparable time windows.</p>':empty()
- if(page==='Outlook')body=outlook
+ if(page==='Outlook')body=forecastView()+outlook
  if(page==='Incidents'||page==='News'){
  const isNews=page==='News'
  if(isNews){
@@ -643,6 +691,8 @@ document.onclick=e=>{
  if(b.dataset.go)return go(b.dataset.go)
  if(!b.dataset.a)return
  const [a,v]=b.dataset.a.split(':'),[k,y]=(v||'').split('=')
+ if(a==='showForecast'){hub.close();if(roomItems.length)endRoom();return go('Outlook')}
+ if(a==='explainForecast'){openHub('analyst');if(!pending)return ask('Explain today’s daily forecast');return}
  if(a==='hub'){if(center.matches(':popover-open'))center.hidePopover();return openHub(v)}
  if(a==='follow')return toggleWatch(decodeURIComponent(v),b)
  if(a==='addWatch')return toggleWatch($('#watchPick').value,b)

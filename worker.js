@@ -1,3 +1,4 @@
+import {forecastQuestion,dailyForecast,explanationRequest} from './forecast.mjs'
 import archiveFacts from './archive-facts.json'
 import {limiter,apiResponse,feedRows,requestFor} from './services.mjs'
 import {DurableObject} from 'cloudflare:workers'
@@ -8,7 +9,7 @@ import {snapshot} from './pipeline.js'
 export class Desk extends DurableObject{
  sql=this.ctx.storage.sql
  constructor(ctx,env){super(ctx,env)
- this.sql.exec('CREATE TABLE IF NOT EXISTS intelligence(id INTEGER PRIMARY KEY,body TEXT);CREATE TABLE IF NOT EXISTS reports(url TEXT PRIMARY KEY,data TEXT,seen TEXT);CREATE TABLE IF NOT EXISTS revisions(url TEXT,data TEXT,seen TEXT);CREATE TABLE IF NOT EXISTS runs(at TEXT PRIMARY KEY,info TEXT)')}
+ this.sql.exec('CREATE TABLE IF NOT EXISTS daily_outlook(day TEXT PRIMARY KEY,body TEXT);CREATE TABLE IF NOT EXISTS intelligence(id INTEGER PRIMARY KEY,body TEXT);CREATE TABLE IF NOT EXISTS reports(url TEXT PRIMARY KEY,data TEXT,seen TEXT);CREATE TABLE IF NOT EXISTS revisions(url TEXT,data TEXT,seen TEXT);CREATE TABLE IF NOT EXISTS runs(at TEXT PRIMARY KEY,info TEXT)')}
  async refresh(slot){
  const {rows,errors,posts}=await collect(slot,(await this.ctx.storage.get('nextSearch')||0)>Date.now())
  if(posts)await this.ctx.storage.put('social',posts)
@@ -46,7 +47,9 @@ export class Desk extends DurableObject{
  this.cache=null
  }
  this.sql.exec('insert or replace into runs values(?,?)',at,JSON.stringify({slot,at,errors,count,added,revised,events,total:this.sql.exec('select count(*) n from reports').one().n}))
- })}
+ })
+ this.forecast()
+ }
  reports(){return this.sql.exec('select * from reports order by seen desc limit 5000').toArray().filter(r=>!withdrawn.has(r.url)).map(r=>({...JSON.parse(r.data),seen:r.seen}))}
  snapshotData(){
  return this.cache??=JSON.parse(this.sql.exec('select body from intelligence order by id').toArray().map(x=>x.body).join('')||'null')
@@ -58,26 +61,41 @@ export class Desk extends DurableObject{
  if(!d)return {error:'Snapshot unavailable',status:503}
  return apiResponse(feedRows(d),new URL(query),d.created)
  }
+ forecast(){
+ const intel=this.snapshotData(),today=new Date().toISOString().slice(0,10)
+ if(!this.outlook||this.outlook.from!==today||this.outlookSnapshot!==intel?.created){
+ this.outlook=dailyForecast(this.sql,intel)
+ this.outlookSnapshot=intel?.created
+ }
+ return this.outlook
+ }
  async chat(ip,q,previous,ids){
  if(!this.env.OPENAI_API_KEY)return {status:503}
  if(!this.limit('chat'+ip,4))return {status:429}
+ let body,forecast
+ if(forecastQuestion(q)){
+ forecast=this.forecast()
+ if(forecast.reason)return {forecast}
+ body=explanationRequest(forecast)
+ }else{
  const rows=new Map([...archiveFacts,...feedRows(this.snapshotData())].map(r=>[r.id,r]))
  const selected=ids.map(id=>rows.get(id)).filter(Boolean)
  if(!selected.length)return {status:400}
- const {body}=requestFor(q,previous,selected)
+ body=requestFor(q,previous,selected).body
+ }
  try{
  const res=await fetch('https://api.openai.com/v1/responses',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+this.env.OPENAI_API_KEY},body:JSON.stringify(body),signal:AbortSignal.timeout(30000)})
  if(!res.ok)return {status:502}
  const d=await res.json()
  const answer=d.output?.flatMap(o=>o.content||[]).filter(c=>c.type==='output_text').map(c=>c.text).join('\n')
- return answer?{answer}:{status:502}
+ return answer?{answer,forecast}:{status:502}
  }catch{return {status:502}}
  }
  async read(compact=false,previous=''){
  const intel=this.snapshotData()
  const runs=this.sql.exec('select info from runs order by at desc limit 24').toArray().map(r=>JSON.parse(r.info))
- if(compact&&intel?.created===previous)return {unchanged:true,runs}
- return {posts:(await this.ctx.storage.get('social')||[]).filter(p=>!withdrawn.has(p.link)),withdrawn:[...withdrawn],runs,rows:compact&&intel?[]:this.reports(),intel}
+ if(compact&&intel?.created===previous)return {unchanged:true,runs,forecast:this.forecast()}
+ return {forecast:this.forecast(),posts:(await this.ctx.storage.get('social')||[]).filter(p=>!withdrawn.has(p.link)),withdrawn:[...withdrawn],runs,rows:compact&&intel?[]:this.reports(),intel}
  }}
 const desk=e=>e.DB.getByName('news')
 export default {async scheduled(c,e){await desk(e).refresh(new Date(c.scheduledTime).toISOString())},async fetch(r,e){

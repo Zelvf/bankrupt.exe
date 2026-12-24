@@ -4,6 +4,18 @@
 
 An interactive globe of publicly reported attacks targeting banks. The Three.js frontend, Cloudflare Worker, SQLite-backed Durable Object and source adapters live in this repository.
 
+## Daily forecasts · Version 2.1
+
+Open [Outlook](https://bankruptdotexe.xyz/?view=Outlook) or choose **Daily forecast** in the chat bubble. The worldwide estimate covers distinct banking incidents first reported in the feed. It cannot identify future victims or predict the time of an attack.
+
+- The Worker uses the previous seven complete UTC days. It groups by bank incident ID and assigns each group to its earliest available publication. The daily estimate equals the count divided by seven, rounded to one decimal. The seven-day projection repeats the prior weekly total, starting today.
+- A current snapshot, at least three distinct incidents and feed articles on at least five days are required. Publication dates are a proxy for coverage. They do not prove that every source was continuously monitored. Empty days contribute zero. Selective or delayed reporting can bias these estimates.
+- Sensitivity checks separately remove the busiest and quietest days, then scale the remaining six days to seven. These scenarios carry no probability. Weekly historical comparisons use the current snapshot, so later additions and corrections may affect them. Typical error appears only with four or more eligible comparisons.
+- The first eligible calculation each UTC day is saved in SQLite by the scheduled Worker or a read. A new date starts at midnight UTC. History compares the last seven saved calendar days with updated first-report counts when feed coverage exists. Historical forecasts are never backfilled.
+- Forecast calculations make no model requests. Choosing **Explain forecast**, selecting the forecast prompt or asking for a forecast can trigger a metered OpenAI explanation using only aggregate figures. The server calculates the estimate itself. The existing chat rate limit applies.
+
+Run `node forecast-test.mjs` to test the estimator, snapshot persistence and rollover using an in-memory database.
+
 ## Version 2.0
 
 Press **A** for incident questions, **W** for the rotating War Room, **T** for recent processing runs and **Cmd/Ctrl + K** to find a bank or tool. Select a bank marker to explore a 3D model, follow the institution or ask about its reports. Watchlists are stored in the browser. The notification center shows three distinct recent banking incidents worldwide.

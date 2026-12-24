@@ -3,6 +3,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  const b=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
  const base=process.env.URL||'https://bankrupt.test'
  const live=!!process.env.URL
+ const forecast={from:new Date().toISOString().slice(0,10),through:new Date(Date.now()+6*86400000).toISOString().slice(0,10),daily:1.3,estimate:9,incidentIds:['L27','B_bz','B_psb','B_tw','B_cgd','B_arg','B_maha','B_buck','B_amp'],coverage:7,total:9,omitBusiest:7,omitQuietest:11,meanAbsoluteError:null,days:[0,2,1,0,2,3,1].map((count,i)=>({count,date:new Date(Date.now()+(i-7)*86400000).toISOString().slice(0,10),active:true}))}
  const out=process.env.SHOTS||'tests'
  fs.mkdirSync(out,{recursive:true})
  for(const width of [1440,390,1024]){
@@ -22,10 +23,11 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  const url=new URL(r.request().url())
  if(url.pathname==='/api/chat'){
  calls++
+ if(r.request().postDataJSON().q.includes('forecast'))return r.fulfill({json:{answer:'Simulated forecast explanation.'}})
  return r.fulfill({json:{answer:'A simulated response [1].'}})
  }
  if(live)return r.continue()
- if(url.pathname==='/api')return r.fulfill({json:{...require('./tests/feed.json'),chatEnabled:true}})
+ if(url.pathname==='/api')return r.fulfill({json:{...require('./tests/feed.json'),chatEnabled:true,forecast}})
  return r.fulfill({path:'public'+(url.pathname==='/'?'/index.html':url.pathname)})
  })
  await p.goto(base);await p.waitForSelector('.bankPin:visible');await p.waitForTimeout(500)
@@ -57,6 +59,33 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  assert.equal(await p.innerText('#address'),'AbBkpmV3W7LdADZuAb5wMAps4kp2jNJJSzW4t1eZpump')
  const click=a=>p.locator('[data-a="'+a+'"]:visible').first().click()
  const close=()=>p.keyboard.press('Escape')
+ await click('go:Outlook')
+ await p.waitForSelector('.forecast')
+ await p.waitForFunction(()=>document.querySelector('.fcBars')||document.querySelector('.forecast')?.textContent.includes('Too little recent coverage'))
+ await shot('outlook')
+ assert.ok(await p.evaluate(()=>document.body.scrollWidth<=innerWidth))
+ if(await p.locator('.fcNumber').count()){
+ assert.equal(await p.locator('.fcBars i').count(),7)
+ assert.equal(await p.locator('.fcNumber').count(),2)
+ assert.ok(await p.locator('.forecast details:last-child .case').count()>0)
+ await p.locator('.fcHistory summary').click()
+ assert.ok(await p.locator('.fcHistory[open]').count())
+ await p.locator('.fcHistory summary').click()
+ assert.equal(calls,0)
+ await click('explainForecast')
+ await p.getByText('Simulated forecast explanation.').waitFor()
+ assert.equal(calls,1)
+ await click('showForecast')
+ await bubble.click()
+ await click('clearChat')
+ await p.getByText('Daily forecast',{exact:true}).click()
+ await p.getByText('Simulated forecast explanation.').waitFor()
+ assert.equal(calls,2)
+ await click('clearChat')
+ await close()
+ }
+ await click('go:Overview')
+ assert.deepEqual(errors,[])
  if(width===1024){await p.close();continue}
  await click('hub:watch');await click('addWatch');await close()
  await click('hub:watch');assert.ok(await p.locator('#hub .chip').count());await close()

@@ -20,7 +20,7 @@ const file=join(dir,'worker.mjs')
 writeFileSync(file,packed.outputFiles[0].contents)
 const {default:worker,Desk}=await import(pathToFileURL(file).href).finally(()=>{unlinkSync(file);rmdirSync(dir)})
 const env={OPENAI_API_KEY:'simulated',DB:{getByName:()=>desk}}
-const desk=new Desk({storage:{sql:{exec:()=>{}}}},env)
+const desk=new Desk({storage:{sql:{exec:()=>({toArray:()=>[]})}}},env)
 const r={org:'Belize Bank',id:'B_bz',c:['BZ'],cat:'Disruption',coverage:'Feed',date:'2026-01-10',impact:'Online services offline'}
 desk.cache={created:'2026-01-11',events:[r,{...r,id:'A1',org:'Food Bank'}],articles:[{title:'Bank report',id:r.id,link:'https://example.org/report',date:r.date}]}
 const make=(path,options)=>worker.fetch(new Request('https://example.org/api/'+path,options),env)
@@ -49,6 +49,34 @@ assert.equal((await make('chat',{...opts,headers:{...opts.headers,Origin:'https:
 for(let i=0;i<4;i++)assert.equal((await (await make('chat',opts)).json()).answer,'Example [1]')
 assert.equal((await make('chat',opts)).status,429)
 assert.equal(prompts,4)
+// A forecast shares the chat limiter and only uses server-side aggregate data.
+const question=JSON.stringify({q:'Forecast next week',ids:[],estimate:9999})
+const forecastOpts={...opts,body:question,headers:{...opts.headers,'Content-Length':String(question.length),'CF-Connecting-IP':'192.0.2.44'}}
+assert.equal((await make('chat',{...forecastOpts,headers:{...forecastOpts.headers,'CF-Connecting-IP':'local'}})).status,429)
+desk.cache={created:new Date().toISOString(),events:[],articles:[]}
+assert.ok((await (await make('chat',forecastOpts)).json()).forecast.reason)
+assert.equal(prompts,4)
+const created=new Date().toISOString()
+desk.cache={created,events:[],articles:[]}
+desk.outlook=null
+for(let n=1;n<=7;n++){
+ const id='B_day'+n
+ desk.cache.events.push({...r,id})
+ desk.cache.articles.push({id,date:new Date(Date.now()-86400000*n).toISOString()})
+}
+globalThis.fetch=async(url,request)=>{
+ const payload=JSON.parse(request.body)
+ assert.equal(payload.model,'gpt-5.4-mini')
+ assert.equal(payload.store,false)
+ assert.equal(JSON.parse(payload.input).estimate,7)
+ assert.doesNotMatch(payload.input,/Belize|9999|Forecast next week/)
+ prompts++
+ return Response.json({output:[{content:[{type:'output_text',text:'Weekly pace explained.'}]}]})
+}
+const outlook=await (await make('chat',forecastOpts)).json()
+assert.equal(outlook.forecast.estimate,7)
+assert.equal(outlook.answer,'Weekly pace explained.')
+assert.equal(prompts,5)
 delete env.OPENAI_API_KEY
 assert.equal((await make('chat',opts)).status,503)
 console.log('Public API, incident filtering, analyst, index, ledger, origins, disabled key and rate limits passed with mocked inference.')
