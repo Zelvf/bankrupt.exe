@@ -9,7 +9,9 @@ import {commandFor,pollCommands,commandStatus} from './commands.mjs'
 import {queueScheduled,composePost} from './post-drafts.mjs'
 import {onDemand,enrich} from './bulletins.mjs'
 import {renderImage} from './art/render.mjs'
-import {reviewed} from './reviewed.mjs'
+import {reviewed as allReviews} from './reviewed.mjs'
+// Keep the pre-release fixtures separate from the opt-in Cambodia alert.
+const reviewed=allReviews.filter(r=>!r.reviewedAlert)
 import {DAY,HOUR} from './fresh.mjs'
 const now=Date.parse('2026-12-24T11:50:00Z')
 const config={chat:'123456789',token:'12345678:'+'t'.repeat(36),from:1,bot:'BankruptExeDraftsBot'}

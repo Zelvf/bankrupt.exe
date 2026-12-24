@@ -581,3 +581,26 @@ dialog::backdrop{background:#00090870;backdrop-filter:blur(2px)}
 #heatScale span:nth-child(2){border-color:#94d93b}
 #heatScale span:nth-child(3){border-color:#ffb026}
 #heatScale span:nth-child(4){border-color:#ff3b18}
+
+/* Persistent compact copy control, below chat and clear of the safe area. */
+#contract{position:fixed;inset:auto var(--chat-x) calc(10px + env(safe-area-inset-bottom)) auto;z-index:8;border:0;background:none}
+#copyAddress{padding:0 10px;gap:7px;min-height:31px;border:1px solid #51ff9d52;background:#031810ed;border-radius:9px;box-shadow:0 3px 16px #0005;touch-action:manipulation}
+#copyAddress svg{width:13px;height:13px}
+#copyAddress .caLabel{font-size:10px;padding:0;background:none;border:0;line-height:1;color:#5df49d}
+.caShort{font:11px var(--mono);color:#d6fce5}
+#address{display:none;position:absolute;bottom:calc(100% + 6px);right:0;width:max-content;max-width:calc(100vw - 2 * var(--chat-x));padding:9px 11px;font-size:11px;border:1px solid #55ee9477;border-radius:8px;background:#041910;box-shadow:0 6px 28px #0009}
+#copyAddress:is(:hover,:focus-visible,.manual) #address{display:block}
+#contract:has(#copyAddress:is(:hover,:focus-visible,.manual)){z-index:10}
+#copyAddress.copied .caShort{color:#63ffa0}
+#chatBubble{bottom:calc(51px + env(safe-area-inset-bottom))}
+#arrival:not(:empty){bottom:calc(127px + env(safe-area-inset-bottom))}
+body:has(dialog[open],#hero.war) #contract{visibility:hidden}
+header #clock{position:static;transform:none;white-space:nowrap}
+footer{padding-right:calc(var(--chat-x) + 168px)}
+@media(max-width:1250px){header #clock{display:none}}
+@media(max-width:600px){
+ #copyAddress{min-height:36px;padding:0 9px;gap:5px}
+ .caShort{font-size:10px}
+ #chatBubble{bottom:calc(55px + env(safe-area-inset-bottom))}
+ footer{padding-right:var(--pad);padding-bottom:120px}
+}

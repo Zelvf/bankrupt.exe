@@ -14,7 +14,7 @@ function entry(id,org,c,cat,confidence,impact,reports,fields={}){
   evidence:confidence==='Disclosed'?'Reviewed bank or regulator disclosure. Dates follow the linked publications.':'Reviewed coverage from multiple publishers. Dates follow the linked publications.',
   ...fields}
 }
-export const reviewVersion='2026-12-24.4'
+export const reviewVersion='2026-12-24.5'
 export const reviewed=[
  entry('indian_bank','Indian Bank','IN','Disruption','Corroborated',
   'Indian Bank took internet banking offline after a surge of malicious bot traffic. It restored access on December 23. Mobile banking remained available.',[
@@ -116,6 +116,14 @@ export const reviewed=[
   'The bank detected an intrusion on November 20 and confirmed that some customer data leaked. The attackers failed to complete fraudulent transactions. The bank temporarily suspended online access and transfers.',[
   source('2026-11-23','fr','Banque Delubac & Cie','https://www.delubac.com/actualites/presse/intrusion-informatique-la-banque-delubac-cie-a-rapidement-maitrise-lincident/','Banque Delubac confirms customer data exposure after intrusion')
  ],{aliases:['Banque Delubac','Delubac & Cie'],attackDate:'2026-11-20'}),
+ entry('kh_20261224','Banks in Cambodia','KH','Intrusion','Corroborated',
+  'Cambodia’s central bank governor reported that intruders accessed systems at several banks and moved funds from customer accounts. The regulator announced a two-week limit of KHR 2 million per interbank transfer or cross-institution KHQR payment starting December 25. The affected banks were not named.',[
+  source('2026-12-24T11:56:00+07:00','en','Kiripost','https://kiripost.com/stories/cybercriminals-infiltrated-several-cambodian-banks-it-systems-made-illegal-fund-transfers','Cambodian central bank governor confirms intrusions and unauthorized transfers'),
+  source('2026-12-24','en','Kampucheathmey Daily','https://en.kampucheathmey.com/national/1154126/','Cambodia announces transfer limits following intrusions at several banks'),
+  source('2026-12-24','en','Agence Kampuchea Presse','https://www.akp.gov.kh/post/detail/390445','Regulator sets temporary limits on interbank transfers and cross-institution KHQR payments')
+ ],{aliases:['Cambodian banks','Several Cambodian banks'],aggregate:true,
+  relatedX:['https://x.com/BSCNews/status/2136123231945818114'],
+  reviewedAlert:'🚨 Cambodia’s central bank governor says hackers breached several banks and moved customer funds. From Dec 25, interbank transfers and cross-bank KHQR payments will be capped at about $500 per transaction for two weeks.'}),
  entry('boi_20261224','Bank of India','IN','Disruption','Disclosed',
   'Bank of India detected an attempted cyberattack in its Universal Application. It temporarily paused fund transfers and the addition of new payees across retail internet, mobile and corporate internet banking. The bank was investigating whether a few customers’ login credentials were compromised.',[
   source('2026-12-24T19:48:13+05:30','en','Bank of India via NSE','https://nsearchives.nseindia.in/corporate/BANKINDIA2_24122026194751_SKM_36726122414200.pdf','Bank of India pauses digital transfers after attempted cyberattack'),

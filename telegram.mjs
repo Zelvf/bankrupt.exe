@@ -103,6 +103,20 @@ function notification(chat,text){
  return {chat_id:chat,text,link_preview_options:{is_disabled:true},allow_paid_broadcast:false,
   reply_markup:{inline_keyboard:[[{text:'Open private inbox',url:previewUrl}]]}}
 }
+// Deliberately opted-in fresh editorial confirmations only. Imports stay silent.
+function confirmedReview(desk,prefix,since,now){
+ const intel=desk.snapshotData?.()
+ if(!intel||!(Date.parse(intel.created)>=since))return
+ for(const r of intel.events||[]){
+  if(!r.reviewedAlert||!r.backfill)continue
+  const p=intel.articles.filter(a=>a.id===r.id).sort((a,b)=>b.date.localeCompare(a.date))
+  if(!p.length||p.some(a=>!(Date.parse(a.date)>now-DAY&&Date.parse(a.date)<=now)))continue
+  const id=prefix+'verified:'+r.id
+  if(desk.sql.exec("SELECT 1 FROM tg_delivery WHERE id=? AND state!='retry'",id).toArray().length)continue
+  return {id,draft:{text:r.reviewedAlert,state:'preview',incident:r.id,source:p[0].link,related:r.relatedX?.[0]},
+   context:'Verified · '+p.slice(0,2).map(a=>a.source).join(' + ')}
+ }
+}
 function nextMessage(desk,c,now){
  const {sql}=desk
  // One connection test per pairing. Never replay the archive.
@@ -113,7 +127,7 @@ function nextMessage(desk,c,now){
  const since=Math.max(c.from,now-DAY)
  const prefix=c.group?'group:':''
  const verified=enabled(sql)
- const news=verified?nextVerified(sql,prefix,since,now):nextNews(sql,prefix,since,now)
+ const news=verified?nextVerified(sql,prefix,since,now)||confirmedReview(desk,prefix,since,now):nextNews(sql,prefix,since,now)
  if(news){
   const body=telegramMessage(c.chat,news.draft,c.group,news.comment)
   if(body&&news.draft.related)body.reply_markup.inline_keyboard.push([{text:'Related X lead · Unverified',url:news.draft.related}])

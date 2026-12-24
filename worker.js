@@ -104,7 +104,12 @@ export class Desk extends DurableObject{
  }
  async xBegin(){return begin(this)}
  async xComplete(state,code){return complete(this,state,code)}
- async xStatus(){return {commands:commandStatus(this.sql),editorial:editorialStatus(this.sql),gnews:gnewsStatus(this.sql,this.env),...await inspect(this),monitor:monitorStatus(this),telegram:telegramStatus(this),news:newsStatus(this.sql),verification:verificationStatus(this.sql)}}
+ async xStatus(){
+ const contextDelivery=this.sql.exec(`SELECT a.post,t.state, t.id LIKE 'group:%' AS paired
+  FROM research_alerts a LEFT JOIN tg_delivery t ON t.id IN ('research:'||a.gid,'group:research:'||a.gid)
+  WHERE a.seen>? ORDER BY a.seen DESC LIMIT 200`,Date.now()-86400000).toArray()
+ const confirmedDelivery=this.sql.exec("SELECT id,state FROM tg_delivery WHERE id LIKE '%verified:%' ORDER BY attempt DESC LIMIT 30").toArray()
+ return {contextDelivery,confirmedDelivery,commands:commandStatus(this.sql),editorial:editorialStatus(this.sql),gnews:gnewsStatus(this.sql,this.env),...await inspect(this),monitor:monitorStatus(this),telegram:telegramStatus(this),news:newsStatus(this.sql),verification:verificationStatus(this.sql)}}
  async excludedAuthor(){return (await this.ctx.storage.get('x:grant'))?.owner||null}
  async researchBatch(items){
   const ack=this.ctx.storage.transactionSync(()=>{

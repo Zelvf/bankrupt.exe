@@ -6,7 +6,9 @@ import {initTelegram,deliverTelegram} from './telegram.mjs'
 import {activate} from './verification.mjs'
 import {runEditorial,editorialStatus} from './editorial.mjs'
 import {weeklySummary,supportedCases,dayMs} from './weekly.mjs'
-import {reviewed} from './reviewed.mjs'
+import {reviewed as allReviews} from './reviewed.mjs'
+// Keep the pre-release fixtures separate from the opt-in Cambodia alert.
+const reviewed=allReviews.filter(r=>!r.reviewedAlert)
 const now=Date.parse('2026-12-24T10:50:00Z')
 const c={from:1,chat:'123456789',token:'12345678:'+'t'.repeat(36),bot:'BankruptExeDraftsBot'}
 function create(rows=reviewed,t=now){
@@ -160,3 +162,11 @@ mode='ok'
 await runEditorial(release,releaseTime)
 assert.equal(requests.length,beforeRelease)
 console.log('Older stories and manual preview excluded from automatic articles.')
+const at=Date.parse('2026-12-24T21:15:00Z')
+const kh=create(allReviews,at)
+const startCount=sent.length
+await deliverTelegram(kh,at)
+await deliverTelegram(kh,at+65000)
+assert.equal(sent.length,startCount+2)
+assert.ok(sent.slice(-2).every(s=>s.text.includes('Cambodia')&&s.text.includes('Verified')))
+assert.equal(new Set(sent.slice(-2).map(s=>s.chat_id)).size,2)
