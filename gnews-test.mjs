@@ -39,7 +39,7 @@ const topics=new Set()
 globalThis.fetch=async(url,options)=>{
  const u=new URL(url)
  assert.equal(u.origin+u.pathname,'https://gnews.io/api/v4/search')
- assert.equal(options.redirect,'error')
+ assert.equal(options.redirect,'manual')
  assert.ok(!url.includes(env.GNEWS_API_KEY))
  assert.equal(options.headers['X-Api-Key'],env.GNEWS_API_KEY)
  assert.equal(u.searchParams.get('max'),'25')

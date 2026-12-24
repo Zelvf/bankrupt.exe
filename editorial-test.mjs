@@ -33,6 +33,7 @@ const valid={headline:'Indian Bank restores online access',paragraphs:[
 globalThis.fetch=async(url,opts)=>{
  const body=JSON.parse(opts.body)
  if(url==='https://api.openai.com/v1/responses'){
+  assert.equal(opts.redirect,'manual')
   assert.equal(body.model,'gpt-5.4')
   assert.equal(body.store,false)
   assert.ok(!body.input.includes('https://'))
@@ -151,3 +152,13 @@ await runEditorial(interrupted,now+61000)
 assert.equal(editorialStatus(interrupted.sql).jobs[0].state,'ready')
 assert.equal(editorialStatus(interrupted.sql).jobs[0].attempts,2)
 console.log('Private editorial scheduling, evidence gates, Monday totals, concentration alerts, retries and two Telegram destinations passed with simulated providers.')
+
+const releaseTime=Date.parse('2026-12-24T11:30:00Z')
+const release=create(reviewed,releaseTime)
+const beforeRelease=requests.length
+mode='ok'
+await runEditorial(release,releaseTime)
+const nextRecords=JSON.parse(requests[beforeRelease].input).records
+assert.ok(nextRecords.length)
+assert.ok(nextRecords.every(r=>!['Indian Bank','Lawson Bank'].includes(r.bank)))
+console.log('Manual preview subjects excluded from first automated article.')

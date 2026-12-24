@@ -106,7 +106,7 @@ export async function ingestGNews(sql,env,world,now=Date.now()){
   in:'title,description',nullable:'description,content,image',truncate:'content'})
  let status=0,seen=0,added=0,overlap=0,resume=0
  try{
-  const res=await fetch(url.href,{redirect:'error',headers:{'X-Api-Key':env.GNEWS_API_KEY},signal:AbortSignal.timeout(6500)})
+  const res=await fetch(url.href,{redirect:'manual',headers:{'X-Api-Key':env.GNEWS_API_KEY},signal:AbortSignal.timeout(6500)})
   status=res.status
   if(!res.ok){
    const retry=res.headers.get('Retry-After')
