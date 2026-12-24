@@ -34,7 +34,7 @@ export async function globe(el,C,choose,tip){
  const scene=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,.01,30)
  cam.position.z=10
  const loader=new T.TextureLoader()
- let sunTime=0,links=[],city='',showHeat=false
+ let burst=new Set(),sunTime=0,links=[],city='',showHeat=false
  const uniforms={reveal:{value:1},sunDir:{value:new T.Vector3(1,0,0)},night:{value:loader.load('/night.jpg',()=>dirty=true)},land:{value:texture},heightMap:{value:loader.load('/height.jpg',()=>dirty=true)},photo:{value:loader.load('/earth.jpg',()=>dirty=true)},mode:{value:0}}
  const mat=new T.ShaderMaterial({uniforms,vertexShader:`
  varying vec2 v;varying vec3 n;
@@ -142,6 +142,7 @@ export async function globe(el,C,choose,tip){
  const initials=label.split(' · ')[0].split(/ +/).filter(x=>/^[A-Z]/.test(x)).slice(0,2).map(x=>x[0]).join('')
  node.dataset.monogram=initials||key
  node.classList.toggle('fresh',recent.has(key))
+ node.classList.toggle('burst',burst.has(key))
  node.setAttribute('aria-label',label);node.dataset.hint=label
  }
  }
@@ -236,6 +237,7 @@ export async function globe(el,C,choose,tip){
  const stamp=Date.now(),days=stamp/864e5
  const tilt=23.44*Math.sin(((stamp-Date.UTC(new Date(stamp).getUTCFullYear(),2,20))/864e5)/365.2422*2*Math.PI)
  uniforms.sunDir.value.setFromSphericalCoords(1,(90-tilt)*rad,(.5-days%1)*Math.PI*2).applyQuaternion(sphere.quaternion)
+ if(!entering)el.style.setProperty('--radar-size',2*R+'px')
  aura.style.width=aura.style.height=(2*r)+'px'
  aura.style.opacity=(entering?ease(clamp((progress-.78)/.22,0,1)):1)*Math.max(0,1-Math.abs(r/R-1)*12)
  Object.assign(cam,{left:-cx/r,right:(viewWidth-cx)/r,top:(cy+topPad)/r,bottom:(cy+topPad-viewHeight)/r})
@@ -327,6 +329,7 @@ export async function globe(el,C,choose,tip){
  if(action==='focus'||action==='spin'&&val)city=''
  if(action==='mode')showHeat=val===4
  if(action==='data')counts=val
+ if(action==='burst'){burst=val;for(const [k,node] of pins)node.classList.toggle('burst',burst.has(k))}
  if(action==='recent')recent=val
  if(action==='banks')updatePins(val)
  if(action==='mode')uniforms.mode.value=val

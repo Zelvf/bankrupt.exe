@@ -80,3 +80,24 @@ assert.equal(prompts,5)
 delete env.OPENAI_API_KEY
 assert.equal((await make('chat',opts)).status,503)
 console.log('Public API, incident filtering, analyst, index, ledger, origins, disabled key and rate limits passed with mocked inference.')
+
+env.OPENAI_API_KEY='mock'
+const askPDF=async(ids,extra={})=>{
+ const body=JSON.stringify({ids,...extra})
+ return make('report',{...opts,body,headers:{...opts.headers,'Content-Length':String(body.length),'CF-Connecting-IP':'192.0.2.71'}})
+}
+assert.equal((await askPDF(['B_day1'])).status,503)
+env.REPORT_AI='on'
+assert.equal((await askPDF(['B_day1','B_day1'])).status,400)
+assert.equal((await askPDF([])).status,400)
+globalThis.fetch=async(url,request)=>{
+ const payload=JSON.parse(request.body)
+ assert.equal(payload.store,false)
+ assert.doesNotMatch(payload.input,/unauthorized/)
+ assert.equal(JSON.parse(payload.input).evidence[0].bank,'Belize Bank')
+ return Response.json({output:[{content:[{type:'output_text',text:'Test analysis [1]'}]}]})
+}
+assert.equal((await (await askPDF(['B_day1'],{prompt:'unauthorized'})).json()).answer,'Test analysis [1]')
+assert.equal((await askPDF(['B_day2'])).status,200)
+assert.equal((await askPDF(['B_day2'])).status,429)
+console.log('PDF generation gates, input limits and simulated analysis checks passed.')

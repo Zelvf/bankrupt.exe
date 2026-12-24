@@ -13,3 +13,4 @@ tests/*.png
 coverage/
 dist/
 tests/runs.txt
+tests/*.pdf

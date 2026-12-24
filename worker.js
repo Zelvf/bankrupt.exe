@@ -1,3 +1,4 @@
+import {publishEdition,summarize} from './editions.mjs'
 import {forecastQuestion,dailyForecast,explanationRequest} from './forecast.mjs'
 import archiveFacts from './archive-facts.json'
 import {limiter,apiResponse,feedRows,requestFor} from './services.mjs'
@@ -9,7 +10,7 @@ import {snapshot} from './pipeline.js'
 export class Desk extends DurableObject{
  sql=this.ctx.storage.sql
  constructor(ctx,env){super(ctx,env)
- this.sql.exec('CREATE TABLE IF NOT EXISTS daily_outlook(day TEXT PRIMARY KEY,body TEXT);CREATE TABLE IF NOT EXISTS intelligence(id INTEGER PRIMARY KEY,body TEXT);CREATE TABLE IF NOT EXISTS reports(url TEXT PRIMARY KEY,data TEXT,seen TEXT);CREATE TABLE IF NOT EXISTS revisions(url TEXT,data TEXT,seen TEXT);CREATE TABLE IF NOT EXISTS runs(at TEXT PRIMARY KEY,info TEXT)')}
+ this.sql.exec('CREATE TABLE IF NOT EXISTS morning(day TEXT PRIMARY KEY,body TEXT);CREATE TABLE IF NOT EXISTS daily_outlook(day TEXT PRIMARY KEY,body TEXT);CREATE TABLE IF NOT EXISTS intelligence(id INTEGER PRIMARY KEY,body TEXT);CREATE TABLE IF NOT EXISTS reports(url TEXT PRIMARY KEY,data TEXT,seen TEXT);CREATE TABLE IF NOT EXISTS revisions(url TEXT,data TEXT,seen TEXT);CREATE TABLE IF NOT EXISTS runs(at TEXT PRIMARY KEY,info TEXT)')}
  async refresh(slot){
  const {rows,errors,posts}=await collect(slot,(await this.ctx.storage.get('nextSearch')||0)>Date.now())
  if(posts)await this.ctx.storage.put('social',posts)
@@ -49,6 +50,7 @@ export class Desk extends DurableObject{
  this.sql.exec('insert or replace into runs values(?,?)',at,JSON.stringify({slot,at,errors,count,added,revised,events,total:this.sql.exec('select count(*) n from reports').one().n}))
  })
  this.forecast()
+ await publishEdition(this)
  }
  reports(){return this.sql.exec('select * from reports order by seen desc limit 5000').toArray().filter(r=>!withdrawn.has(r.url)).map(r=>({...JSON.parse(r.data),seen:r.seen}))}
  snapshotData(){
@@ -68,6 +70,15 @@ export class Desk extends DurableObject{
  this.outlookSnapshot=intel?.created
  }
  return this.outlook
+ }
+ async report(ip,ids){
+ if(!this.env.OPENAI_API_KEY||this.env.REPORT_AI!=='on')return {status:503}
+ if(!this.limit('chat'+ip,4)||!this.limit('pdf'+ip,2))return {status:429}
+ const rows=new Map([...archiveFacts,...feedRows(this.snapshotData())].map(r=>[r.id,r]))
+ const selected=ids.map(id=>rows.get(id))
+ if(selected.some(r=>!r))return {status:400}
+ const answer=await summarize(this.env.OPENAI_API_KEY,selected)
+ return answer?{answer}:{status:502}
  }
  async chat(ip,q,previous,ids){
  if(!this.env.OPENAI_API_KEY)return {status:503}
@@ -94,8 +105,9 @@ export class Desk extends DurableObject{
  async read(compact=false,previous=''){
  const intel=this.snapshotData()
  const runs=this.sql.exec('select info from runs order by at desc limit 24').toArray().map(r=>JSON.parse(r.info))
- if(compact&&intel?.created===previous)return {unchanged:true,runs,forecast:this.forecast()}
- return {forecast:this.forecast(),posts:(await this.ctx.storage.get('social')||[]).filter(p=>!withdrawn.has(p.link)),withdrawn:[...withdrawn],runs,rows:compact&&intel?[]:this.reports(),intel}
+ const edition=this.edition??=JSON.parse(this.sql.exec('SELECT body FROM morning ORDER BY day DESC LIMIT 1').toArray()[0]?.body||'null')
+ if(compact&&intel?.created===previous)return {unchanged:true,runs,forecast:this.forecast(),edition}
+ return {edition,forecast:this.forecast(),posts:(await this.ctx.storage.get('social')||[]).filter(p=>!withdrawn.has(p.link)),withdrawn:[...withdrawn],runs,rows:compact&&intel?[]:this.reports(),intel}
  }}
 const desk=e=>e.DB.getByName('news')
 export default {async scheduled(c,e){await desk(e).refresh(new Date(c.scheduledTime).toISOString())},async fetch(r,e){
@@ -107,16 +119,22 @@ export default {async scheduled(c,e){await desk(e).refresh(new Date(c.scheduledT
  const out=await desk(e).publicData(ip,r.url)
  return Response.json(out,{status:out.status||(out.error?400:200),headers})
  }
- if(url.pathname==='/api/chat'){
+ if(url.pathname==='/api/chat'||url.pathname==='/api/report'){
  if(!e.OPENAI_API_KEY)return Response.json({disabled:true},{status:503})
  if(r.method!=='POST'||r.headers.get('Origin')!==url.origin||r.headers.get('Content-Type')!=='application/json'||Number(r.headers.get('Content-Length')||Infinity)>8192)return new Response(null,{status:403})
  const input=await r.json().catch(()=>null)
+ if(url.pathname==='/api/report'){
+ const ids=input?.ids
+ if(!Array.isArray(ids)||!ids.length||ids.length>8||new Set(ids).size!==ids.length||ids.some(id=>typeof id!=='string'||id.length>120))return new Response(null,{status:400})
+ const result=await desk(e).report(ip,ids)
+ return Response.json(result,{status:result.status||200,headers:{'Cache-Control':'no-store'}})
+ }
  if(typeof input?.q!=='string'||!input.q.trim()||input.q.length>500||!Array.isArray(input.ids)||input.ids.length>6||!input.ids.every(id=>typeof id==='string'))return new Response(null,{status:400})
  const result=await desk(e).chat(ip,input.q,String(input.previous||'').slice(0,300),input.ids)
  return Response.json(result,{status:result.status||200,headers:{'Cache-Control':'no-store'}})
  }
  if(url.pathname==='/api'){
  const data=await desk(e).read(r.headers.has('X-Intel'),r.headers.get('X-Intel'))
- return Response.json({...data,chatEnabled:!!e.OPENAI_API_KEY},{headers:{'Cache-Control':'no-store'}})
+ return Response.json({...data,chatEnabled:!!e.OPENAI_API_KEY,reportAI:!!e.OPENAI_API_KEY&&e.REPORT_AI==='on'},{headers:{'Cache-Control':'no-store'}})
  }
  return e.ASSETS.fetch(r)}}

@@ -4,6 +4,24 @@
 
 An interactive globe of publicly reported attacks targeting banks. The Three.js frontend, Cloudflare Worker, SQLite-backed Durable Object and source adapters live in this repository.
 
+## Intelligence workspace · Version 3.0
+
+Open [Workspace](https://bankruptdotexe.xyz/?view=Workspace) using the second navigation icon or press **D**. The existing globe remains the landing view.
+
+- **My desk** saves selection filters on this browser. Watchlist matching uses saved bank, country and group labels. The catch-up panel compares the last visit with current incident IDs, confidence and source links. Clearing site storage also clears these preferences and the visit history.
+- **Daily brief** captures the previous UTC day's public banking coverage on the first eligible import after midnight. SQLite holds one edition per day. Multiple publications about one incident count as one first report or one follow-up. Later coverage can change live records. TextRank selects up to three representative headlines and keeps their source numbers.
+- **Network** connects named groups to historical bank reports. Open a node to investigate its source. These are reported associations, and attribution can be disputed.
+- **Compare** shows first reports on a shared scale and separates losses by currency. Multi-country incidents count once in each affected country. Coverage and disclosure practices vary. Missing amounts and record counts remain unknown.
+- **Reports** makes PDFs in the browser using pdf-lib. Filter by bank, country, category, watchlist and UTC date range. Totals cover the selection. The source appendix covers up to 40 recent incidents and the optional TextRank summary selects from these entries.
+
+Select a bank marker on the globe for its exposure history, source-linked incident timeline, downloadable 1200 × 630 PNG and direct incident link. Stages reflect published wording. The radar highlights new bank reports for 45 seconds. Use its globe control to pause it. Reduced-motion settings suppress the sweep and count-up animations.
+
+### Optional language model summaries
+
+By default, the daily edition and PDF summarizer use TextRank without external inference. The existing chat configuration is independent. With a Worker secret named `OPENAI_API_KEY`, separate opt-in variables `BRIEFING_AI=on` and `REPORT_AI=on` enable billable OpenAI requests. Set only the features you intend to fund. The daily job claims its edition before a model call and keeps the local summary on failure. On-demand generation accepts up to eight distinct bank incident IDs, retrieves records server-side and shares the chat rate limit, with an additional two reports per minute per IP. Rate limits do not cap overall spend.
+
+Run `npm run check`, `npm run test:workspace` and `npm run test:terminal` for release checks. Use `TEXT_ONLY=1 npm run test:workspace` to exercise TextRank exports. Browser tests use intercepted model requests. Build both browser bundles with `npm run build`.
+
 ## Globe and forecast models · Version 2.2
 
 The main globe shows the provisional worldwide daily and seven-day forecasts. Click the forecast to see the data behind it. Other tabs keep the globe visible but inactive. The opening Atlantic camera pullback plays once on a normal page load and respects the device’s reduced-motion setting. Run `node intro-test.cjs` and `npm run test:terminal` for motion and interface checks.

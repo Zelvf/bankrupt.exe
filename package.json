@@ -1,16 +1,17 @@
 {
   "name": "bankocalypse",
-  "version": "2.2.1",
+  "version": "3.0.0",
   "description": "Bankrupt.exe public bank incident observatory",
   "main": "index.js",
   "scripts": {
     "test": "node qa.cjs",
-    "build": "node prepare-facts.mjs && esbuild app.js --bundle --minify --outfile=public/app.js",
+    "build": "node prepare-facts.mjs && esbuild exports.mjs --supported:template-literal=false --legal-comments=inline --bundle --minify --format=esm --outfile=public/exports.js && esbuild app.js --bundle --external:./exports.js --minify --outfile=public/app.js",
     "dev": "wrangler dev",
     "deploy": "npm run build && wrangler deploy",
     "preview": "node preview.cjs",
-    "check": "node auto-test.mjs && node intelligence-test.mjs && npm run build && node services-test.mjs && node forecast-test.mjs",
-    "test:terminal": "node terminal-test.cjs"
+    "check": "node auto-test.mjs && node intelligence-test.mjs && npm run build && node services-test.mjs && node forecast-test.mjs && node desk-test.mjs",
+    "test:terminal": "node terminal-test.cjs",
+    "test:workspace": "node workspace-test.cjs"
   },
   "keywords": [],
   "author": "",
@@ -22,6 +23,7 @@
     "d3-geo": "^3.1.2",
     "fast-xml-parser": "^5.12.1",
     "lucide": "^1.96.0",
+    "pdf-lib": "^1.17.1",
     "three": "^0.188.0",
     "topojson-client": "^3.1.0",
     "world-atlas": "^2.0.2",
