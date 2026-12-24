@@ -1,7 +1,7 @@
 import wasm from '@resvg/resvg-wasm/index_bg.wasm'
 import {renderAlbum} from './art/render.mjs'
 import {pollCommands,commandStatus} from './commands.mjs'
-import {queueHourly} from './bulletins.mjs'
+import {queueScheduled} from './post-drafts.mjs'
 import {researchResponse} from './library.mjs'
 import {runEditorial,editorialStatus} from './editorial.mjs'
 import {ingestGNews,gnewsStatus,serviceWatch} from './gnews.mjs'
@@ -91,7 +91,7 @@ export class Desk extends DurableObject{
    const key=[intel?.created,this.edition?.date,this.outlook?.from].join('|')
    if(key!==this.lastXSync){enqueue(this,prior,intel);this.lastXSync=key}
   }catch{console.warn('Draft sync failed. Bank monitoring continues.')}
-  try{queueHourly(this)}catch{console.warn('Hourly summary unavailable')}
+  try{await queueScheduled(this)}catch{console.warn('Scheduled post unavailable')}
   try{await deliverTelegram(this)}catch{console.warn('Private draft queue unavailable.')}
   try{await pollCommands(this)}catch{console.warn('Command polling unavailable')}
   try{await deliverAlbums(this,d=>renderAlbum(wasm,d))}catch{console.warn('Image queue unavailable')}

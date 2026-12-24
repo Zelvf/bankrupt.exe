@@ -54,6 +54,7 @@ async function load([source,url,lang,host],world,privateOnly=false){
   }
   const item={title,summary,link:u.href,date,lang:lang||'en',source:publisher,search,domain}
   if(relevant(item))articles.push(item)
+  else if(!search&&item.lang==='en'&&/\b(?:bank|banking|atm|banks)\b/i.test(title)&&/\b(?:fraud|scams?|outage|security|restores?|resumes?)\b/i.test(title))(world.headlines??=[]).push(item)
  }
  if(privateOnly)return []
  if(lang&&lang!=='en'){

@@ -17,6 +17,7 @@ const one=(sql,q,...args)=>sql.exec(q,...args).toArray()[0]
 const wire=/\b(?:Reuters|Associated Press|Agence France.Presse|AFP|Bloomberg|Press Trust of India|PTI)\b/i
 const hostGroups=new Map([['bbc.co.uk','bbc.com'],['therecord.media','recordedfuture.com'],['bleepingcomputer.com','bleepingcomputer.com']])
 const indexDomains=new Set(('reuters.com apnews.com bbc.com bbc.co.uk therecord.media securityweek.com databreachestoday.com databreaches.net bleepingcomputer.com thehackernews.com infosecurity-magazine.com bankinfosecurity.com bankingdive.com finextra.com thedailyStar.net tbsnews.net aljazeera.net aljazeera.com channelnewsasia.com cyberdefence24.pl security.nl techcabal.com indianexpress.com abc.net.au cbc.ca bloomberg.com ft.com cnbc.com lemonde.fr elpais.com globo.com heise.de security-next.com ithome.com.tw ndtv.com thehindu.com timesofindia.indiatimes.com cybernews.com cybersecurity360.it').toLowerCase().split(' '))
+export const trustedPublisher=domain=>indexDomains.has(domain)
 function publisher(item){
  const u=new URL(item.link)
  if(u.protocol!=='https:'||u.username||u.password)return

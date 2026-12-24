@@ -6,7 +6,8 @@ import {initLeads} from './x-leads.mjs'
 import {initTelegram,deliverTelegram,deliverAlbums,recipients} from './telegram.mjs'
 import {activate,nextVerified} from './verification.mjs'
 import {commandFor,pollCommands,commandStatus} from './commands.mjs'
-import {onDemand,queueHourly,enrich} from './bulletins.mjs'
+import {queueScheduled,composePost} from './post-drafts.mjs'
+import {onDemand,enrich} from './bulletins.mjs'
 import {renderAlbum} from './art/render.mjs'
 import {reviewed} from './reviewed.mjs'
 import {DAY,HOUR} from './fresh.mjs'
@@ -25,7 +26,7 @@ sql.exec("INSERT INTO tg_delivery VALUES('hello:1',1,'delivered',0,1)")
 const desk={sql,env:{TELEGRAM_DRAFTS:JSON.stringify(config)},snapshotData:()=>intel}
 const snapshot=rows=>({created:new Date(now).toISOString(),events:rows.map(({reports,...r})=>r),articles:rows.flatMap(r=>r.reports.map(p=>({...p,id:r.id})))})
 let intel=snapshot(reviewed)
-const post=onDemand(desk,'post',now)
+const post=await composePost(desk,now,'private')
 assert.match(post.text,/Indian Bank/)
 assert.ok(post.buttons[0][0].copy_text.text.length<=256)
 assert.match(onDemand(desk,'article',now).text,/Indian Bank/)
@@ -43,7 +44,7 @@ const old=JSON.stringify([{article:{date:new Date(now-DAY-10).toISOString()}}])
 sql.exec("INSERT INTO v_cases VALUES('old','old',?,?,?)",now,old,JSON.stringify({text:'OLD'}))
 assert.equal(nextVerified(sql,'group:',0,now),undefined)
 sql.exec('DELETE FROM v_cases')
-queueHourly(desk,now);queueHourly(desk,now+15000)
+await queueScheduled(desk,now);await queueScheduled(desk,now+15000)
 assert.equal(sql.exec('SELECT * FROM editorial_jobs').toArray().length,1)
 const calls=[],msg=(text,chat=Number(group))=>({message_id:101,date:Math.floor(now/1000),text,from:{id:Number(config.chat),is_bot:false},chat:{id:chat,type:chat<0?'supergroup':'private',title:'Bankrupt'}})
 const list=recipients(desk)
@@ -72,7 +73,7 @@ globalThis.fetch=async(url,options)=>{
 await deliverTelegram(desk,now)
 assert.equal(calls.length,1)
 assert.equal(calls[0].body.chat_id,group)
-assert.match(calls[0].body.text,/No new verified story/)
+assert.match(calls[0].body.text,/Discussion idea/)
 const render=d=>renderAlbum(wasm,d)
 await deliverAlbums(desk,render,now)
 await deliverAlbums(desk,render,now+5000)
@@ -101,7 +102,9 @@ await deliverAlbums(desk,render,now+150000)
 assert.equal(attempt,3)
 assert.equal(photos.get('chat_id'),group)
 assert.equal(sql.exec("SELECT state FROM tg_media WHERE id='group:cmd:7'").toArray()[0].state,'check manually')
-queueHourly(desk,now+HOUR)
+await queueScheduled(desk,now+HOUR)
+assert.equal(sql.exec('SELECT * FROM editorial_jobs').toArray().length,1)
+await queueScheduled(desk,now+2*HOUR)
 assert.equal(sql.exec('SELECT * FROM editorial_jobs').toArray().length,2)
 assert.equal(sql.exec('SELECT * FROM x_drafts').toArray().length,0)
-console.log('Freshness, group-only hourly scheduling, chat allowlists, command receipts, three 5:2 PNGs, uncertain sends and replay checks passed.')
+console.log('Freshness, group-only two-hour scheduling, chat allowlists, command receipts, three 5:2 PNGs, uncertain sends and replay checks passed.')

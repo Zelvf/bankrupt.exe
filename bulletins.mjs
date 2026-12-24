@@ -12,7 +12,7 @@ const place=k=>countries[k]?.[0]||k
 const button=(text,url)=>[{text:text.slice(0,50),url}]
 const unique=xs=>[...new Set(xs)]
 const short=v=>v.length<=256?[[{text:'Copy post',copy_text:{text:v}}]]:[]
-const rowsFor=(desk,now)=>supportedCases(feedRows(desk.snapshotData()),now)
+export const rowsFor=(desk,now)=>supportedCases(feedRows(desk.snapshotData()),now)
  .filter(r=>currentCase(r,now)&&r.reports.every(p=>safeSource(p.link)))
 const links=r=>[...new Map(r.reports.map(p=>[p.source,p.link]))].slice(0,3)
  .map(([source,url])=>button(source+' ↗',url)).concat([button('Read case',root+'#incident='+encodeURIComponent(r.id))])
@@ -52,7 +52,7 @@ function pulse(sql,now){
   factLabel:'Past 60 minutes',facts:[['Feeds responding',String(feeds)],['Distinct headlines',String(reports)],['New cases verified',String(cases)]]}
  return {text:text+'\n\n'+(cases?'Monitoring summary':'No new verified story · Monitoring only'),buttons:[...short(text),button('Live dashboard',root)],art,expires:now+HOUR,topic:'pulse'}
 }
-function service(sql,now,used){
+export function service(sql,now,used){
  const s=serviceWatch(sql,now,DAY-1).find(s=>!used.has(s.country+'|'+s.topic))
  if(!s)return
  const topic=s.country+'|'+s.topic,where=place(s.country)
@@ -61,25 +61,14 @@ function service(sql,now,used){
  return {text,buttons:[...short(text),...s.links.map(p=>button(p.source,p.link))],expires:oldest+DAY,topic,
   art:{label:'Service watch',stamp:stamp(oldest),codes:[s.country],headline:s.topic+' in '+where,meta:'Cause unconfirmed',factLabel:'Reporting context',facts:[['Country',where],['Publishers','2'],['Cause','Unconfirmed']]}}
 }
-function history(sql,now){
+export function history(sql,now){
  const seen=new Set(['B_indian_bank','B_lawson'])
- for(const row of sql.exec("SELECT subject,kind FROM editorial_jobs WHERE created>? AND kind IN ('article','hourly')",now-DAY).toArray()){
+ for(const row of sql.exec("SELECT subject,kind FROM editorial_jobs WHERE created>? AND kind IN ('article','hourly','two-hour')",now-DAY).toArray()){
   if(row.kind==='article')for(const id of JSON.parse(row.subject))seen.add(id)
   else seen.add(row.subject)
  }
  for(const r of sql.exec("SELECT id FROM v_cases WHERE notice IS NOT NULL AND created>?",now-DAY).toArray())seen.add(r.id)
  return seen
-}
-export function queueHourly(desk,now=Date.now()){
- const {sql}=desk
- if(!desk.env.TELEGRAM_DRAFTS||!one(sql,'SELECT 1 FROM tg_group WHERE singleton=1'))return
- const slot=Math.floor(now/HOUR)
- if(one(sql,"SELECT 1 FROM editorial_jobs WHERE kind='hourly' AND created>? LIMIT 1",now-HOUR+15000))return
- const used=history(sql,now),r=rowsFor(desk,now).find(r=>!used.has(r.id))
- const item=(r&&single(r,now))||service(sql,now,used)||pulse(sql,now)
- sql.exec("INSERT OR IGNORE INTO editorial_jobs(id,kind,created,subject,state,body) VALUES(?, 'hourly',?,?,'ready',?)",
-  'hourly:'+slot,now,item.topic,JSON.stringify(item))
- sql.exec("DELETE FROM editorial_jobs WHERE kind='hourly' AND created<?",now-7*DAY)
 }
 export function enrich(desk,item,now){
  if(!item||!(item.expires>now))return

@@ -27,6 +27,7 @@ const outlets=[
  ['Globo','globo.com'],['Folha','uol.com.br folha.uol.com.br'],['Agência Brasil','ebc.com.br'],['Público','publico.pt'],['RTP','rtp.pt']
 ]
 const trusted=new Map(outlets.flatMap(([source,hosts])=>hosts.split(' ').map(host=>[host,source])))
+export const knownOutlet=host=>trusted.get(host)
 const wires=[['Reuters',/\breuters\b/i],['AP',/\b(?:Associated Press|AP)\b/],['Bloomberg',/\bbloomberg\b/i],['AFP',/\b(?:afp|agence france.presse)\b/i],['Canadian Press',/\b(?:canadian press|presse canadienne)\b/i],['PTI',/\b(?:pti|press trust of india)\b/i]]
 const normalize=t=>t.toLowerCase().normalize('NFKD').replace(/\p{M}/gu,'').replace(/[^a-z0-9]+/g,' ').trim()
 const mentions=(text,term)=>(' '+text+' ').includes(' '+term+' ')
