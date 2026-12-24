@@ -4,6 +4,16 @@
 
 An interactive globe of publicly reported attacks targeting banks. The Three.js frontend, Cloudflare Worker, SQLite-backed Durable Object and source adapters live in this repository.
 
+## Telegram draft delivery
+
+The scheduled job sends new editorial drafts to one paired private Telegram chat. The X publisher is disconnected. Posting is manual. The bot accepts no commands that change the recipient and exposes no webhook. Other users starting the bot cannot subscribe.
+
+The TELEGRAM_DRAFTS Worker secret holds the bot credential, bot username, verified positive private chat ID and pairing timestamp in milliseconds. Pair using a random one-time message from the intended chat, verify the bot identity and match the sender to the chat. Keep the secret outside Git. Delete this secret to stop deliveries. Revoke the credential through BotFather if compromised.
+
+One connection notice precedes new drafts. Each minute, the next eligible draft is sent with links where available. Drafts created before pairing or older than 24 hours are excluded. Copy buttons appear when the complete text fits Telegram’s limit. Longer drafts can be copied from the message. If X monitoring is later approved and enabled, unverified leads generate only a private inbox notification. No X content is forwarded.
+
+Delivery IDs are claimed before sending. Only explicit rate limits and rejected button formats permit a retry. An ambiguous response is marked for manual inspection. The authenticated owner preview shows the latest delivery status. Paid broadcasts are disabled.
+
 ## Private X monitoring · disabled
 
 [Owner inbox](https://bankruptdotexe.xyz/api/x/preview) · [Operation and cost controls](X-MONITOR.md)

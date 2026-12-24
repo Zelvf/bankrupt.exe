@@ -1,8 +1,9 @@
+import {initTelegram,deliverTelegram,telegramStatus} from './telegram.mjs'
 import {initLeads,purge} from './x-leads.mjs'
 import {settings} from './x-rules.mjs'
 import {monitorStatus,tick} from './x-monitor.mjs'
 import {begin,complete,xRoute,configured} from './x-oauth.mjs'
-import {initX,enqueue,dispatch,inspect} from './x-outbox.mjs'
+import {initX,enqueue,inspect} from './x-outbox.mjs'
 import {publishEdition,summarize} from './editions.mjs'
 import {forecastQuestion,dailyForecast,explanationRequest} from './forecast.mjs'
 import archiveFacts from './archive-facts.json'
@@ -17,9 +18,13 @@ export class Desk extends DurableObject{
  constructor(ctx,env){super(ctx,env)
  initX(this.sql)
  initLeads(this.sql)
+ initTelegram(this.sql)
  this.sql.exec('CREATE TABLE IF NOT EXISTS morning(day TEXT PRIMARY KEY,body TEXT);CREATE TABLE IF NOT EXISTS daily_outlook(day TEXT PRIMARY KEY,body TEXT);CREATE TABLE IF NOT EXISTS intelligence(id INTEGER PRIMARY KEY,body TEXT);CREATE TABLE IF NOT EXISTS reports(url TEXT PRIMARY KEY,data TEXT,seen TEXT);CREATE TABLE IF NOT EXISTS revisions(url TEXT,data TEXT,seen TEXT);CREATE TABLE IF NOT EXISTS runs(at TEXT PRIMARY KEY,info TEXT)')}
  async refresh(slot){
- if(slot.slice(11,16)==='00:00')purge(this.sql)
+ if(slot.slice(11,16)==='00:00'){
+  purge(this.sql)
+  this.sql.exec("DELETE FROM tg_delivery WHERE id NOT LIKE 'hello:%' AND attempt<?",Date.now()-32*86400000)
+ }
  const {rows,errors,posts}=await collect(slot,(await this.ctx.storage.get('nextSearch')||0)>Date.now())
  if(posts)await this.ctx.storage.put('social',posts)
  if(errors.includes('Bank search'))await this.ctx.storage.put('nextSearch',Date.now()+15*60000)
@@ -60,18 +65,18 @@ export class Desk extends DurableObject{
  })
  this.forecast()
  await publishEdition(this)
- if(configured(this.env)){
+ if(configured(this.env)||this.env.TELEGRAM_DRAFTS){
   try{
    const intel=this.snapshotData()
    const key=[intel?.created,this.edition?.date,this.outlook?.from].join('|')
    if(key!==this.lastXSync){enqueue(this,prior,intel);this.lastXSync=key}
-   await dispatch(this)
-  }catch{console.warn('X draft sync failed. Bank monitoring continues.')}
+  }catch{console.warn('Draft sync failed. Bank monitoring continues.')}
+  try{await deliverTelegram(this)}catch{console.warn('Private draft queue unavailable.')}
  }
  }
  async xBegin(){return begin(this)}
  async xComplete(state,code){return complete(this,state,code)}
- async xStatus(){return {...await inspect(this),monitor:monitorStatus(this)}}
+ async xStatus(){return {...await inspect(this),monitor:monitorStatus(this),telegram:telegramStatus(this)}}
  async xMonitor(){return tick(this)}
  reports(){return this.sql.exec('select * from reports order by seen desc limit 5000').toArray().filter(r=>!withdrawn.has(r.url)).map(r=>({...JSON.parse(r.data),seen:r.seen}))}
  snapshotData(){
