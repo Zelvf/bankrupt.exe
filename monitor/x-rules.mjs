@@ -1,3 +1,4 @@
+import {spectatorRule} from './spectator.mjs'
 import {exclude} from './recovery.mjs'
 import {bankRules} from '../bank-coverage.mjs'
 import {financeRules} from '../finance-coverage.mjs'
@@ -26,7 +27,7 @@ const extra=[
 ]
 export function rules(profile){
  if(!['pilot','extended'].includes(profile))throw Error('Unknown rule profile')
- return [...primary,...local,...financeRules,...bankRules,...(profile==='extended'?extra:[])].map(([tag,value])=>({tag:'k2t.'+tag,value:value+exclude+' -is:retweet -is:reply'}))
+ return [...primary,...local,...financeRules,...bankRules,spectatorRule,...(profile==='extended'?extra:[])].map(([tag,value])=>({tag:'k2t.'+tag,value:value+exclude+' -is:retweet -is:reply'}))
 }
 export function credentialReady(env){
  return typeof env.X_STREAM_BEARER==='string'&&/^[A-Za-z0-9%_.~+\/=-]{45,768}$/.test(env.X_STREAM_BEARER)

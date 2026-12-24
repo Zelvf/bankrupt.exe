@@ -40,8 +40,17 @@ export function connected(desk,filters,now=Date.now()){
  const db=desk.sql,old=one(db,'SELECT beat,version FROM recovery WHERE id=1')
  const version=JSON.stringify(filters)
  if(old.version!==version){
-  db.exec('DELETE FROM gaps')
-  db.exec('INSERT INTO gaps VALUES(NULL,?,?,0,NULL,1)',now-4*hour,now)
+  // An appended source gets one small lookback page. Existing gaps keep
+  // their original positions and all reservations use the same two meters.
+  const index=queries(filters).findIndex(r=>r.tag==='k2t.spectator')
+  const before=filters.filter(r=>r.tag!=='k2t.spectator')
+  if(index>=0&&old.version===JSON.stringify(before)){
+   db.exec('INSERT INTO gaps VALUES(NULL,?,?,?,NULL,2)',now-4*hour,now,index)
+   if(old.beat&&now-old.beat>12000)db.exec('INSERT INTO gaps VALUES(NULL,?,?,0,NULL,0)',Math.max(old.beat-10000,now-6*hour),now)
+  }else{
+   db.exec('DELETE FROM gaps')
+   db.exec('INSERT INTO gaps VALUES(NULL,?,?,0,NULL,1)',now-4*hour,now)
+  }
  }else if(old.beat&&now-old.beat>12000){
   db.exec('INSERT INTO gaps VALUES(NULL,?,?,0,NULL,0)',Math.max(old.beat-10000,now-6*hour),now)
  }
@@ -60,11 +69,11 @@ export async function recover(desk,opts,filters){
   const db=desk.sql,queue=queries(filters)
   db.exec('DELETE FROM gaps WHERE stop<?',Date.now()-6*hour)
   for(let i=0;i<6;i++){
-   const now=Date.now(),job=one(db,'SELECT * FROM gaps WHERE stop<=? ORDER BY initial,stop,id LIMIT 1',now-30000)
+   const now=Date.now(),job=one(db,'SELECT * FROM gaps WHERE stop<=? ORDER BY initial=2 DESC,initial,stop,id LIMIT 1',now-30000)
    if(!job)return
    const s=summary(db),used=one(db,'SELECT n FROM x_meter WHERE start=?',opts.from)?.n||0
    if(s.retry>now)return
-   if(job.initial&&s.used>=40){db.exec('DELETE FROM gaps WHERE id=?',job.id);db.exec("UPDATE recovery SET state='initial allowance used'");continue}
+   if(job.initial===1&&s.used>=40){db.exec('DELETE FROM gaps WHERE id=?',job.id);db.exec("UPDATE recovery SET state='initial allowance used'");continue}
    if(s.used+page>limit||used+page+30>opts.cap){
     db.exec("UPDATE recovery SET state='live allowance protected'")
     return
@@ -99,7 +108,7 @@ export async function recover(desk,opts,filters){
    }
    for(let k=0;k<items.length;k+=3)await Promise.all(items.slice(k,k+3).map(packet=>desk.review(packet,Date.now())))
    const token=data.meta.next_token
-   if(!token&&job.idx+1>=queue.length)db.exec('DELETE FROM gaps WHERE id=?',job.id)
+   if(job.initial===2||(!token&&job.idx+1>=queue.length))db.exec('DELETE FROM gaps WHERE id=?',job.id)
    else db.exec('UPDATE gaps SET idx=?,token=? WHERE id=?',job.idx+(token?0:1),token||null,job.id)
    db.exec("UPDATE recovery SET matched=matched+?,retry=0,state='checked'",items.length)
    if(items.length)return

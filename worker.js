@@ -7,7 +7,7 @@ import {runEditorial,editorialStatus} from './editorial.mjs'
 import {ingestGNews,recoverMarkets,startRecovery,gnewsStatus,serviceWatch} from './gnews.mjs'
 import {activate,reconcile,publicCases,xSignal,verificationStatus} from './verification.mjs'
 import {startNews,stageNews,editNews,newsStatus} from './news.mjs'
-import {initTelegram,deliverTelegram,deliverImages,telegramStatus,pairBankrupt} from './telegram.mjs'
+import {initTelegram,deliverResearch,deliverTelegram,deliverImages,telegramStatus,pairBankrupt} from './telegram.mjs'
 import {initLeads,purge} from './x-leads.mjs'
 import {settings} from './x-rules.mjs'
 import {monitorStatus,tick} from './x-monitor.mjs'
@@ -18,6 +18,7 @@ import {forecastQuestion,dailyForecast,explanationRequest} from './forecast.mjs'
 import archiveFacts from './archive-facts.json'
 import {limiter,apiResponse,feedRows,requestFor} from './services.mjs'
 import {DurableObject,WorkerEntrypoint} from 'cloudflare:workers'
+import {updatesForNews} from './live-news.mjs'
 import {queueAlerts} from './research-alerts.mjs'
 // Never infer withdrawal from an item rolling out of RSS.
 const withdrawn=new Set([])
@@ -57,6 +58,7 @@ export class Desk extends DurableObject{
   try{await editNews(this.sql,this.env.AI)}catch{console.warn('World news editing unavailable.')}
  }
  if(posts)await this.ctx.storage.put('social',posts)
+ this.liveNews=null
  if(!world?.pause&&errors.includes('Bank search'))await this.ctx.storage.put('nextSearch',Date.now()+15*60000)
  const at=new Date().toISOString()
  let added=0,count=0,revised=0,changed=false,events=[],prior
@@ -119,6 +121,14 @@ export class Desk extends DurableObject{
  const confirmedDelivery=this.sql.exec("SELECT t.id,t.state,m.state AS image FROM tg_delivery t LEFT JOIN tg_media m ON m.id=t.id WHERE t.id LIKE '%verified:%' ORDER BY t.attempt DESC LIMIT 30").toArray()
  return {contextDelivery,confirmedDelivery,coverage:coverageStatus(this.sql),commands:commandStatus(this.sql),editorial:editorialStatus(this.sql),gnews:gnewsStatus(this.sql,this.env),...await inspect(this),monitor:monitorStatus(this),telegram:telegramStatus(this),news:newsStatus(this.sql),verification:verificationStatus(this.sql)}}
  async excludedAuthor(){return (await this.ctx.storage.get('x:grant'))?.owner||null}
+ async alarm(){await this.dispatchResearch()}
+ async dispatchResearch(){
+  const due=await deliverResearch(this)
+  if(Number.isFinite(due)){
+   const existing=await this.ctx.storage.getAlarm()
+   if(!existing||existing>due)await this.ctx.storage.setAlarm(due)
+  }
+ }
  async researchBatch(items){
   const ack=this.ctx.storage.transactionSync(()=>{
    activate(this.sql)
@@ -126,6 +136,10 @@ export class Desk extends DurableObject{
    for(const item of items)if(item&&ids.includes(item.gid))xSignal(this.sql,item)
    return ids
   })
+  if(ack.length){
+   this.liveNews=null
+   this.ctx.waitUntil(this.dispatchResearch().catch(()=>console.warn('Telegram delivery deferred')))
+  }
   const status=telegramStatus(this)
   return {ack,privateReady:!!status.configured,groupReady:!!status.group}
  }
@@ -190,8 +204,12 @@ export class Desk extends DurableObject{
  const intel=this.snapshotData()
  const runs=this.sql.exec('select info from runs order by at desc limit 24').toArray().map(r=>JSON.parse(r.info))
  const edition=this.edition??=JSON.parse(this.sql.exec('SELECT body FROM morning ORDER BY day DESC LIMIT 1').toArray()[0]?.body||'null')
- if(compact&&intel?.created===previous)return {unchanged:true,serviceSignals,runs,forecast:this.forecast(),edition}
- return {serviceSignals,edition,forecast:this.forecast(),posts:(await this.ctx.storage.get('social')||[]).filter(p=>!withdrawn.has(p.link)),withdrawn:[...withdrawn],runs,rows:compact&&intel?[]:this.reports(),intel}
+ const now=Date.now()
+ if(!this.liveNews||now-this.liveNews.at>=15000)this.liveNews={at:now,items:updatesForNews(this.sql,now)}
+ const updates=this.liveNews.items
+ const posts=(await this.ctx.storage.get('social')||[]).filter(p=>!withdrawn.has(p.link))
+ if(compact&&intel?.created===previous)return {unchanged:true,updates,posts,serviceSignals,runs,forecast:this.forecast(),edition}
+ return {serviceSignals,edition,forecast:this.forecast(),posts,updates,withdrawn:[...withdrawn],runs,rows:compact&&intel?[]:this.reports(),intel}
  }}
 const desk=e=>e.DB.getByName('news')
 // Only available to explicitly bound Cloudflare services. No public HTTP route.

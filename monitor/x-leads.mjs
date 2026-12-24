@@ -1,3 +1,4 @@
+import {alertPlace,spectator} from './spectator.mjs'
 import {researchBanks} from '../bank-coverage.mjs'
 import {financeTarget,financialDecision} from '../finance-coverage.mjs'
 import {disclosure} from '../x-evidence.mjs'
@@ -106,6 +107,7 @@ function cluster(lead,text){
  return {institutions,family,change,scope}
 }
 function groupsTogether(a,b){
+ if(a.review==='NATIONAL'||b.review==='NATIONAL')return a.review===b.review&&a.cc===b.cc
  if(a.disclosure||b.disclosure)return false
  if(a.sector||b.sector)return !!(a.sector&&b.sector&&a.firm&&a.firm===b.firm&&a.review===b.review&&a.money===b.money&&a.event?.change===b.event?.change)
  if(worthy(a.review)!==worthy(b.review))return false
@@ -129,11 +131,21 @@ export function ingest(sql,item,now,decision,copy){
  const old=sql.exec('SELECT post,group_id FROM x_leads WHERE root=?',root).toArray()[0]
  if(old&&BigInt(old.post)>=BigInt(d.id))return
  let lead=classify(item)
+ const place=alertPlace(item)
+ if(decision==='NATIONAL'){
+  if(!place)return
+  lead={bank:'',country:place.cc,cc:place.cc,place:place.subject,kind:'Sector context',lane:'Context',source:'News account',ai:'No AI mention',money:'',draft:''}
+  if(!copy?.text?.includes(place.subject))copy=null
+ }
+
  if(!lead&&decision){
   const sender=(item.matching_rules||[]).map(t=>bankAccounts.get(t.tag?.slice(11))).find(Boolean)
   lead={bank:sender||'',country:'',kind:!worthy(decision)?'For review':decision==='NOTICE'?'Service notice':'Cyber incident',lane:decision==='UPDATE'?'Possible update':decision==='NOTICE'?'Service notice':'Unverified lead',source:sender?'Bank account':'Public report',ai:'No AI mention',money:'',draft:''}
  }
  if(lead&&decision){
+  if(spectator(item)){lead.spectator=true;lead.source='News account'}
+  const published=Date.parse(d.created_at)
+  if(Number.isFinite(published)&&published<=now+30000)lead.published=Math.min(now,published)
   if(financialDecision(decision)||lead.sector&&worthy(decision)){
    const target=financeTarget(d.note_tweet?.text||d.text||'')
    lead.bank=''
@@ -143,7 +155,7 @@ export function ingest(sql,item,now,decision,copy){
    if(!financialDecision(decision))decision=decision==='UPDATE'?'FINANCE_UPDATE':'FINANCE'
   }
   lead.review=decision
-  if(!lead.sector)lead.disclosure=disclosure(item,decision,'k2t.notice.',now)
+  if(!lead.sector&&decision!=='NATIONAL')lead.disclosure=disclosure(item,decision,'k2t.notice.',now)
   if(!worthy(decision))lead.draft=''
   else{
    if(lead.sector&&copy&&!copy.firm)copy=null
@@ -165,7 +177,7 @@ export function ingest(sql,item,now,decision,copy){
   return !prior.some(r=>r.group_id===row.group_id&&
    (r.seen<now-DAY||(!lead.event&&lead.bank&&JSON.parse(r.body).bank&&JSON.parse(r.body).bank!==lead.bank)))
  })
- sql.exec('INSERT OR REPLACE INTO x_leads VALUES(?,?,?,?,?)',root,d.id,lead.disclosure?d.id:related?.group_id||(old?d.id:root),now,JSON.stringify(lead))
+ sql.exec('INSERT OR REPLACE INTO x_leads VALUES(?,?,?,?,?)',root,d.id,lead.disclosure?d.id:decision==='NATIONAL'&&old?old.group_id:related?.group_id||(old?d.id:root),now,JSON.stringify(lead))
 }
 export function privateGroups(sql,now=Date.now()){
  const groups=new Map()

@@ -453,12 +453,24 @@ function updateCenter(){
  if(focused&&prev)[...center.querySelectorAll('[data-a]')].find(n=>n.dataset.a===prev)?.focus({preventScroll:true})
  if(center.matches(':popover-open'))markSeen();else updateBadge()
 }
-async function refresh(){
+let inProgress
+function refresh(){
+ if(!inProgress)inProgress=fetchUpdates().finally(()=>{inProgress=null})
+ return inProgress
+}
+async function fetchUpdates(){
  try{const res=await fetch('/api',{headers:{'X-Intel':data.intel?.created||'initial'},signal:AbortSignal.timeout(15000)})
  if(!res.ok)return
  const d=await res.json()
  const rollover=d?.forecast?.from!==data.forecast?.from||d?.forecast?.reason!==data.forecast?.reason
  const deskChange=d?.edition?.date!==data.edition?.date||d?.edition?.summary!==data.edition?.summary||d?.reportAI!==data.reportAI
+ if(d?.unchanged){
+  const socialChanged=['updates','posts'].some(k=>Array.isArray(d[k])&&JSON.stringify(data[k])!==JSON.stringify(d[k]))
+  if(socialChanged){
+   for(const k of ['updates','posts'])if(Array.isArray(d[k]))data[k]=d[k]
+   if(page==='News')showPage()
+  }
+ }
  if(d?.unchanged&&JSON.stringify(data.serviceSignals||[])!==JSON.stringify(d.serviceSignals||[])){
  data.serviceSignals=d.serviceSignals||[]
  if(page==='Overview'&&$('.rdRibbon'))$('.rdRibbon').outerHTML=lab.ribbon()
@@ -470,7 +482,7 @@ async function refresh(){
  if(d?.unchanged&&rollover&&page==='Overview')html('#homeProjection',globeForecast())
  if(d?.runs&&hub.open&&activePanel==='console'){data.runs=d.runs;html('#hub .inside',consoleBody())}
  if(!d||d.unchanged){if(page==='Overview'&&!playing&&!roomItems.length&&!inReplay)mapData();return}
- const changed=deskChange||rollover||d.intel?.created!==data.intel?.created||['rows','posts','withdrawn'].some(k=>JSON.stringify(d[k])!==JSON.stringify(data[k]))
+ const changed=deskChange||rollover||d.intel?.created!==data.intel?.created||['rows','posts','updates','withdrawn'].some(k=>JSON.stringify(d[k])!==JSON.stringify(data[k]))
  data=d;try{localStorage.desk=JSON.stringify(d)}catch{}
  if(changed){ingest();desk.capture();render(false);if(roomItems.length)roomItems=filtered.filter(r=>r.date&&C[r.c[0]]).sort(byDate).slice(0,12)}else{desk.capture();if(page==='Overview'&&!inReplay)mapData()}
  }catch{/* Retain the last successful snapshot. */}
@@ -631,9 +643,18 @@ function showPage(){
  if(page==='Incidents'||page==='News'){
  const isNews=page==='News'
  if(isNews){
- actions=tool('articles','Newspaper','Articles',!posts?'on':'')+tool('posts','Radio','Social posts',posts?'on':'')
- items=posts?(data.posts||[]).map(p=>({...p,article:visible.find(n=>n.link===p.link)})).filter(p=>p.article):visible
- body=btn('hub:watchdesk',icon('Radio')+' Service watch · Bank notices and service updates','chip')+'<p>'+(posts?'Publisher posts on Bluesky · same-source links provide context, not independent corroboration.':'Chronological coverage includes unclassified news. Automated incidents are provisional. Several headlines can refer to one incident.')+'</p>'
+ actions=tool('articles','Newspaper','Latest news',!posts?'on':'')+tool('posts','Radio','Social posts',posts?'on':'')
+ const published=new Set(news.map(p=>p.link))
+ const live=(data.updates||[]).filter(r=>{
+  if(published.has(r.link)||Date.parse(r.date)<=Date.now()-day)return false
+  if((f.start&&r.date.slice(0,10)<f.start)||(f.end&&r.date.slice(0,10)>f.end))return false
+  if(f.q&&!(r.title+' '+r.source+' '+(r.label||'')).toLowerCase().includes(f.q.toLowerCase()))return false
+  if(f.country&&f.country!==r.cc||f.region&&f.region!==C[r.cc]?.[1]||f.banks&&!r.bank)return false
+  return !Object.keys(fields).some(k=>k!=='country'&&k!=='region'&&f[k])
+ })
+ const bluesky=(data.posts||[]).map(p=>({...p,article:visible.find(n=>n.link===p.link)})).filter(p=>p.article)
+ items=(posts?[...live.filter(p=>p.social),...bluesky]:[...visible,...live.map(r=>({...r,supplement:true}))]).sort((a,b)=>b.date.localeCompare(a.date))
+ body=btn('hub:watchdesk',icon('Radio')+' Service watch · Bank notices and service updates','chip')+'<p>'+(posts?'Selected X reports and publisher posts on Bluesky.':'Latest reporting and selected X updates.')+' Unverified reports do not count as bank attacks.</p>'
  }else{
  actions='<select id="sort" aria-label="Sort incidents">'+['Newest','Oldest','Organization'].map(v=>'<option '+(sort===v?'selected':'')+'>'+v+'</option>').join('')+'</select>'
  items=[...filtered].sort((a,b)=>sort==='Organization'?a.org.localeCompare(b.org):sort==='Newest'?b.date.localeCompare(a.date):a.date.localeCompare(b.date))
@@ -642,6 +663,10 @@ function showPage(){
  pg=Math.min(pg,Math.max(0,Math.ceil(items.length/12)-1))
  body+='<div class="card" style="margin-top:18px">'+items.slice(pg*12,pg*12+12).map(r=>{
  if(!isNews)return btn('detail:'+r.id,'<small>'+esc(r.period||r.date||'Undated')+'</small><span>'+esc(r.title)+'</span><span class="dim">'+esc(r.c.length>1?r.c.length+' countries':locations(r))+'</span><span>'+tag(r)+'</span>'+icon('ChevronRight'),'listrow')
+ if(r.social||r.supplement){
+  const badge=r.social?'Unverified':r.label
+  return '<article class="story liveStory"><div class="meta">'+esc(r.source)+' · '+time(r.date)+' <span class="tag">'+esc(badge)+'</span></div><h2>'+(r.cc?flag(r.cc)+' ':'')+esc(r.title)+'</h2>'+external(r.link,r.social?'View original on X':'Read source')+'</article>'
+ }
  const p=r.article||r
  return '<article class="story"><div class="meta">'+esc(posts?'@bleepingcomputer.com':p.source)+' · '+time(r.date)+' '+tag(p.item)+'</div><h2>'+esc(p.title)+'</h2><p>'+esc(brief(p))+'</p>'+external(r.url||r.link,posts?'View post':'Read source')+(posts?external(p.link,'Related article'):'')+(p.id?btn('detail:'+p.id,'Incident details','link'):'')+(p.item&&isBank(p.item)?relatedMarkup(p.item,esc):'')+'</article>'
  }).join('')+(items.length?'<div class="line" style="margin-top:20px">'+(pg?tool('prev','ArrowLeft','Previous'):'<span></span>')+'<small>Page '+(pg+1)+' / '+Math.ceil(items.length/12)+'</small>'+(items.length>12*(pg+1)?tool('next','ArrowRight','Next'):'<span></span>')+'</div>':empty())+'</div>'
@@ -755,7 +780,7 @@ function globePick(k,pin=false){
  return setCountry(k)
 }
 function setCountry(k){if(k==='list')return quick('country');spin=false;send('spin',false);update({country:k,region:''})}
-function go(v){page=v;pg=0;render();window.scrollTo(0,0)}
+function go(v){page=v;pg=0;render();if(v==='News')refresh();window.scrollTo(0,0)}
 document.onclick=e=>{
  const b=e.target.closest('button');if(!b)return
  if(b.dataset.go)return go(b.dataset.go)
@@ -904,7 +929,8 @@ async function start(){
  mapData();send('mode',mode);if(focus)send('focus',focus)
 }
 start().catch(e=>{console.error(e);html('#toast','Some assets failed to load. Reconnect and refresh.')})
-setInterval(()=>{if(!document.hidden){document.querySelectorAll('[data-time]').forEach(t=>t.textContent=age(t.dataset.time));refresh()}},30000)
+let pollCount=0
+setInterval(()=>{if(!document.hidden){document.querySelectorAll('[data-time]').forEach(t=>t.textContent=age(t.dataset.time));if(++pollCount%3===0||page==='News')refresh()}},10000)
 window.addEventListener('online',refresh)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()})
 

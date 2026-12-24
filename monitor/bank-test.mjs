@@ -10,7 +10,7 @@ const after=rules('pilot')
 let active=oldRules('pilot')
 assert.equal(active.length,23)
 assert.deepEqual(after.slice(0,23),active)
-assert.equal(after.length,26)
+assert.equal(after.length,27)
 assert.ok(after.every(r=>r.value.length<=1024&&r.value.endsWith(' -is:retweet -is:reply')))
 assert.equal(new Set(after.map(r=>r.tag)).size,after.length)
 let adds=0
@@ -37,9 +37,9 @@ const desk={sql,env:{X_STREAM_BEARER:'fake',AI:{run:async(_,req)=>{
 }}}}
 await provision(desk,'pilot');await provision(desk,'pilot')
 assert.equal(adds,1)
-assert.equal(desk.verifiedFilters,26)
+assert.equal(desk.verifiedFilters,27)
 async function test(id,text,ref){
- const packet={data:{id:String(id),text,referenced_tweets:ref?[{type:ref}]:[]},matching_rules:after.slice(23)}
+ const packet={data:{id:String(id),text,referenced_tweets:ref?[{type:ref}]:[]},matching_rules:after.slice(23,26)}
  const code=await screen(desk,packet,Date.now())
  if(code)ingest(sql,packet,Date.now(),code)
  if(worthy(code))await flush(desk)
@@ -65,4 +65,4 @@ assert.equal(sent.length,4)
 verdict='UNCLEAR'
 await test(8,'Bank temporarily suspended transfers for maintenance.')
 assert.equal(sent.length,4)
-console.log('23 -> 26 append-only upgrade, mocked AI review, multi-rule, cross-source, quote and transfer grouping tests passed.')
+console.log('23 -> 27 append-only upgrade, mocked AI review, multi-rule, cross-source, quote and transfer grouping tests passed.')

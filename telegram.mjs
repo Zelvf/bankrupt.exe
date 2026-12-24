@@ -199,6 +199,26 @@ export async function deliverTelegram(desk,now=Date.now()){
  const results=await Promise.allSettled(destinations.map(dest=>deliverTo(desk,dest,now)))
  if(results.some(r=>r.status==='rejected'))throw Error('Telegram queue unavailable')
 }
+// A service-binding callback can beat the next scheduled run. Both paths
+// must take the same per-chat SQL claim before doing any network I/O.
+export async function deliverResearch(desk,now=Date.now()){
+ const cut=desk.sql.exec("SELECT v FROM tg_cursor WHERE k='xLeadStart'").toArray()[0]?.v
+ if(!cut)return
+ const pending=await Promise.all(recipients(desk).map(async c=>{
+  const prefix=c.group?'group:':''
+  const since=Math.max(cut,c.from,now-DAY)
+  const next=()=>nextAlert(desk.sql,c.chat,prefix,since,Date.now())
+  const task=next()
+  if(!task)return
+  const filter=c.group?"id LIKE 'group:%'":"id NOT LIKE 'group:%'"
+  const last=desk.sql.exec('SELECT max(attempt) AS stamp,max(retry) AS retry FROM tg_delivery WHERE '+filter).toArray()[0]
+  const due=Math.max((last?.stamp||0)+4000,last?.retry||0)
+  if(due>now)return due
+  await sendClaimed(desk,c,task,now)
+  if(next())return Math.max(now+4100,Date.now()+200)
+ }))
+ return Math.min(...pending.filter(Boolean))
+}
 async function deliverTo(desk,c,now){
  const {sql}=desk
  if(now<c.from)return
@@ -207,6 +227,10 @@ async function deliverTo(desk,c,now){
  if(sql.exec('SELECT 1 FROM tg_delivery WHERE '+filter+' AND (attempt>? OR retry>?) LIMIT 1',now-15000,now).toArray().length)return
  const task=nextMessage(desk,c,now)
  if(!task)return
+ return sendClaimed(desk,c,task,now)
+}
+async function sendClaimed(desk,c,task,now){
+ const {sql}=desk
  const claim=sql.exec(`INSERT INTO tg_delivery VALUES(?,?,'check manually',0,1)
  ON CONFLICT(id) DO UPDATE SET attempt=excluded.attempt,state='check manually',retry=0,tries=tries+1
  WHERE state='retry' AND retry<=? RETURNING tries`,task.id,now,now).toArray()[0]

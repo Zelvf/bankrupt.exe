@@ -41,6 +41,7 @@ export function candidate(raw,post,decision,official,created,now){
  const label=decision==='UPDATE'||decision==='FINANCE_UPDATE'?'update':d.label==='breaking'&&!fresh?'alert':d.label
  const reason=official?'notice':d.reason==='notice'?'attribution':d.reason
  const result={label,reason,text}
+ if(decision==='NATIONAL'&&(!/alert|threat level/i.test(text)||/\b(?:banks?|banking|breach|theft|fraud|hacked|customers?)\b/i.test(text)))return
  if(financialDecision(decision)){
   if(/\b(?:the bank|a bank|banking institution)\b/i.test(text))return
   const firm=companyKey(d.company,text,post)||companyKey(financeTarget(text)?.key,text,post)
@@ -55,7 +56,7 @@ export async function compose(ai,packet,decision,now=Date.now()){
  const post=packet.data.note_tweet?.text||packet.data.text
  const tag=packet.matching_rules?.find(t=>t.tag?.startsWith('k2t.notice.'))?.tag
  const official=financialDecision(decision)?'':bankAccounts.get(tag?.slice(11))||''
- const style=financialDecision(decision)?'For this nonbank financial services report, also return company as a fourth string field. Use the exact company name from the source in both company and text. Use reportedly, state only the reported development and never call the company a bank. Never infer loss, exposure or customer impact.':official?'This is the bank’s own statement. Start text with "'+official+' says".':'This is third-party reporting. Include the word "reportedly" in text. Never speak as the bank.'
+ const style=decision==='NATIONAL'?'A national cyber threat alert. State the country and alert change with explicit attribution. No bank, fraud, monetary, AI causation or breach claims.':financialDecision(decision)?'For this nonbank financial services report, also return company as a fourth string field. Use the exact company name from the source in both company and text. Use reportedly, state only the reported development and never call the company a bank. Never infer loss, exposure or customer impact.':official?'This is the bank’s own statement. Start text with "'+official+' says".':'This is third-party reporting. Include the word "reportedly" in text. Never speak as the bank.'
  let input=0,output=0
  for(let attempt=0;attempt<2;attempt++){
   let timer
@@ -74,6 +75,7 @@ export async function compose(ai,packet,decision,now=Date.now()){
 
 // When drafting fails, preserve the source context and avoid adding specifics.
 export function fallback(lead){
+ if(lead.review==='NATIONAL')return {label:'alert',reason:'attribution',text:'The Spectator Index reports a higher national cyber threat alert level in '+lead.place+'.'}
  if(lead.sector){
   const label=lead.review==='FINANCE_UPDATE'?'update':'alert'
   const target=lead.sector.toLowerCase()

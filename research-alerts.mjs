@@ -1,3 +1,5 @@
+import countries from './public/countries.json' with {type:'json'}
+import {flag} from './cyber-briefs.mjs'
 import {sectors} from './finance-coverage.mjs'
 import {quoteButton,quoteComment,quoteSection} from './quote-comment.mjs'
 // The private service supplies categories, source IDs and a bounded original draft.
@@ -23,6 +25,8 @@ export function queueAlerts(sql,items,now=Date.now()){
  sql.exec('DELETE FROM research_alerts WHERE seen<?',now-day)
  for(const item of items){
   if(!item||!id(item.post)||!id(item.gid)||!Number.isSafeInteger(item.seen)||item.seen<now-day||item.seen>now+30000||!types.has(item.kind)||!lanes.has(item.lane))continue
+  const cc=item.spectator===true&&item.kind==='Sector context'&&item.lane==='Context'&&flag(item.cc)?item.cc:undefined
+  const published=Number.isSafeInteger(item.published)&&item.published<=item.seen?item.published:undefined
   const finance=item.lane==='Financial services'
   if(finance&&(!sectors.has(item.sector)||item.bank||item.disclosure))continue
   const bank=!finance&&known.has(item.bank)?item.bank:undefined
@@ -32,11 +36,11 @@ export function queueAlerts(sql,items,now=Date.now()){
    item.lane==='Context'?'Sector news. No individual incident confirmed.':
    item.lane==='Possible update'?'Possible follow-up to an earlier incident. Verify before sharing.':
    'Check the source before sharing. The scope and cause are unconfirmed.'
-  const note=['Unverified X lead · '+(sector||bank||'Bank unidentified'),item.kind+(aiClaims.has(item.ai)?' · '+item.ai:''),caution].join('\n')
+  const note=['Unverified X lead · '+(countries[cc]?.[0]||sector||bank||'Bank unidentified'),item.kind+(aiClaims.has(item.ai)?' · '+item.ai:''),caution].join('\n')
   const added=sql.exec('INSERT OR IGNORE INTO research_alerts VALUES(?,?,?,?) RETURNING gid',item.gid,item.post,item.seen,note).toArray()[0]
   if(added&&formatDraft(item.copy)){
    const {label,reason,text}=item.copy
-   sql.exec('INSERT INTO alert_copy VALUES(?,?,?)',added.gid,JSON.stringify({label,reason,text,kind:item.kind,lane:item.lane,bank,sector,ai:aiClaims.has(item.ai)?item.ai:undefined}),item.seen)
+   sql.exec('INSERT INTO alert_copy VALUES(?,?,?)',added.gid,JSON.stringify({label,reason,text,kind:item.kind,lane:item.lane,bank,sector,cc,published,spectator:item.spectator===true,ai:aiClaims.has(item.ai)?item.ai:undefined}),item.seen)
   }
   accepted.push(item.gid)
  }
@@ -49,11 +53,17 @@ export function nextAlert(sql,chat,prefix,since,now){
  const row=sql.exec('SELECT body FROM alert_copy WHERE gid=?',r.gid).toArray()[0]
  const copy=row&&JSON.parse(row.body)
  const draft=copy&&formatDraft(copy)
+ if(copy?.cc&&draft&&flag(copy.cc)){
+  const brief=flag(copy.cc)+' '+copy.text
+  const text=['Unverified X report · @spectatorindex',brief,'National cyber alert · No bank attack established',url].join('\n\n')
+  return {id:prefix+'research:'+r.gid,body:{chat_id:chat,text,allow_paid_broadcast:false,link_preview_options:{is_disabled:false,url},
+   reply_markup:{inline_keyboard:[[{text:'Copy draft',copy_text:{text:brief}},{text:'View original on X',url}]]}}}
+ }
  const comment=draft?.mode==='quote'?quoteComment(copy):null
  const original={text:'View original on X',url}
  const advice=comment?quoteSection(comment):draft&&'Post standalone · '+draft.why
  const heading=copy?.sector?'Unverified X lead · '+copy.sector+'\nCheck the source before posting.':'Unverified X lead · Check the source before posting.'
- const text=draft?[heading,draft.tweet,advice,url].join('\n\n'):r.note+'\n\n'+url
+ const text=draft?[heading+(copy?.spectator?' · @spectatorindex':''),draft.tweet,advice,url].join('\n\n'):r.note+'\n\n'+url
  const buttons=comment?[quoteButton(comment),original]:draft?[{text:'Copy draft',copy_text:{text:draft.tweet}},original]:[original,{text:'Copy note',copy_text:{text:r.note}}]
  return {id:prefix+'research:'+r.gid,body:{chat_id:chat,text,allow_paid_broadcast:false,link_preview_options:{is_disabled:false,url,show_above_text:false},
   reply_markup:{inline_keyboard:comment?[buttons,[{text:'Copy summary',copy_text:{text:draft.tweet}}]]:[buttons]}}}
