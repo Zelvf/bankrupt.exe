@@ -113,16 +113,17 @@ function investigate(sql,now,backupOnly=false){
  // Search the same market on a different transport after repeated failures.
  const failure=one(sql,`SELECT f.source,f.lang FROM news_feeds f JOIN coverage_routes c USING(source)
  LEFT JOIN investigation i ON i.identity='feed:'||f.source
- WHERE c.fails>=2 AND f.source NOT LIKE 'GNews · %' AND (i.checked IS NULL OR i.checked<?)
- ORDER BY c.started LIMIT 1`,now-3600000)
+ WHERE (c.fails>=2 OR (c.fails>=1 AND f.success IS NULL)) AND f.source NOT LIKE 'GNews · %' AND (i.checked IS NULL OR i.checked<?)
+ ORDER BY i.checked IS NULL DESC,i.checked,c.started LIMIT 1`,now-3600000)
  if(failure){
   const name=routes.find(r=>r[0]===failure.source)?.[4]||failure.source.split(' · ')[1]
   const m=marketSearches.find(r=>r[0]===failure.source)
   const q=failure.source==='NSE India'?'(bank OR banks) AND (NSE OR BSE OR exchange OR India) AND (breach OR hacked OR cyberattack OR "cyber incident")':
+   failure.source==='Nasdaq Company News'?'(bank OR banking OR banks) AND (Nasdaq OR SEC OR "8-K" OR "US bank") AND (breach OR cyberattack OR intrusion OR hacked)':
    failure.source==='Resona Bank'?'(りそな銀行 OR "Resona Bank") AND (不正アクセス OR 情報漏えい OR サイバー攻撃 OR breach OR hack)':
    name?'"'+name+'" AND (breach OR hack OR cyberattack OR intrusion OR ransomware OR "unauthorized access")':
    m?.[2]||recoveryTopics.find(([region])=>region.split('-').includes(failure.lang))?.[1]||topics[0][1]
-  return {identity:'feed:'+failure.source,route:'backup',topic:'backup',q,from:now-day,until:now}
+  return {identity:'feed:'+failure.source,route:'backup',topic:'backup-'+failure.source,q,from:now-day,until:now}
  }
  if(backupOnly)return
  const pending=one(sql,`SELECT v.identity,json_extract(v.body,'$.org') org FROM v_signals v
@@ -198,7 +199,20 @@ export async function recoverMarkets(sql,env,world){
 // Validate all three windows immediately after initial installation. The
 // persisted marker survives rollouts, restarts and short log retention.
 export async function startRecovery(sql,env,world){
- if(!env.GNEWS_API_KEY||!world||one(sql,"SELECT 1 FROM x_state WHERE k='windowsChecked'"))return
+ if(!env.GNEWS_API_KEY||!world)return
+ if(one(sql,"SELECT 1 FROM x_state WHERE k='windowsChecked'")){
+  // Test an unused fallback promptly. Stay inside the same reserve even
+  // when an entire region fails. No repeated warmup after recovery.
+  const t=Date.now()
+  const plan=investigate(sql,t,true)
+  if(!plan||one(sql,'SELECT 1 FROM investigation WHERE identity=?',plan.identity))return
+  const start=Math.floor(t/day)*day
+  if(one(sql,'SELECT count(*) n FROM gnews_log WHERE at>=? AND (slot<0 OR slot%3=2)',start).n>=40)return
+  if(one(sql,'SELECT resume FROM gnews_log ORDER BY at DESC LIMIT 1')?.resume>t)return
+  await new Promise(resolve=>setTimeout(resolve,1300))
+  await search(sql,env,world,Date.now(),-Math.floor(t/minute),plan.topic,plan.q,null,false,plan)
+  return
+ }
  const now=Date.now()
  if(one(sql,'SELECT count(*) n FROM gnews_log WHERE at>=? AND (slot<0 OR slot%3=2)',Math.floor(now/day)*day).n>37)return
  for(const offset of [1,3,5]){
@@ -278,5 +292,6 @@ export function gnewsStatus(sql,env,now=Date.now()){
  coalesce(sum(added),0) candidates,coalesce(sum(overlap),0) overlapping FROM gnews_log WHERE at>=?`,Math.floor(now/day)*day)
  const recent=one(sql,`SELECT count(v.link) evidence,count(DISTINCT v.matched) casesWithEvidence
  FROM gnews_sources g JOIN v_signals v ON v.link=g.link WHERE g.at>=?`,now-10*day)
- return {configured:true,quota,today,serviceGroups:serviceWatch(sql,now).length,last:one(sql,'SELECT * FROM gnews_log ORDER BY at DESC LIMIT 1'),last10Days:recent}
+ const backups=sql.exec("SELECT substr(identity,6) source,checked FROM investigation WHERE identity LIKE 'feed:%' AND checked>? ORDER BY checked DESC",now-day).toArray()
+ return {configured:true,quota,today,backups,serviceGroups:serviceWatch(sql,now).length,last:one(sql,'SELECT * FROM gnews_log ORDER BY at DESC LIMIT 1'),last10Days:recent}
 }

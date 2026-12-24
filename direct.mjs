@@ -120,7 +120,7 @@ export async function directFeed(route,now=Date.now()){
   const item={title:bank?bank+' · '+title:title,lang,summary,link:canonical(link.href),date:new Date(t).toISOString(),
    source,direct:true,domain:link.hostname.replace(/^www\./,''),bank,dateOnly:i.dateOnly}
   if(kind==='sitemap'&&!/intrusion|cyberatta|piratage|fuite/i.test(title))continue
-  if(relevant(item)||kind==='nse'&&/\bbank\b/i.test(title)&&/cyber|security incident|unauthor|data breach/i.test(summary+' '+link.pathname))
+  if(relevant(item)||kind==='tdnet'&&/りそな|フィナンシャル|バンク|ほくほく|みずほ/.test(title)&&/不正アクセス|情報漏|サイバー攻撃/.test(title)||kind==='nse'&&/\bbank\b/i.test(title)&&/cyber|security incident|unauthor|data breach/i.test(summary+' '+link.pathname))
     items.push(item)
  }catch{continue}
  if(!seen)throw Error('No valid entries')
