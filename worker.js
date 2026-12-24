@@ -101,6 +101,7 @@ export class Desk extends DurableObject{
  async xBegin(){return begin(this)}
  async xComplete(state,code){return complete(this,state,code)}
  async xStatus(){return {commands:commandStatus(this.sql),editorial:editorialStatus(this.sql),gnews:gnewsStatus(this.sql,this.env),...await inspect(this),monitor:monitorStatus(this),telegram:telegramStatus(this),news:newsStatus(this.sql),verification:verificationStatus(this.sql)}}
+ async excludedAuthor(){return (await this.ctx.storage.get('x:grant'))?.owner||null}
  async researchBatch(items){
   const ack=this.ctx.storage.transactionSync(()=>{
    activate(this.sql)
@@ -178,6 +179,7 @@ export class Desk extends DurableObject{
 const desk=e=>e.DB.getByName('news')
 // Only available to explicitly bound Cloudflare services. No public HTTP route.
 export class ResearchRelay extends WorkerEntrypoint {
+ async excludedAuthor(){return desk(this.env).excludedAuthor()}
  async accept(items){return desk(this.env).researchBatch(items)}
 }
 export default {async scheduled(c,e){

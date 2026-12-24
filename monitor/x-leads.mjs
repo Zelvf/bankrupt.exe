@@ -1,0 +1,190 @@
+import {researchBanks} from '../bank-coverage.mjs'
+import {financeTarget,financialDecision} from '../finance-coverage.mjs'
+import {disclosure} from '../x-evidence.mjs'
+import {fallback} from './editor.mjs'
+import {formatDraft} from '../draft-format.mjs'
+import {worthy} from './screen.mjs'
+import {banks} from '../signals.mjs'
+import {bankAccounts} from './x-rules.mjs'
+const norm=value=>String(value||'').normalize('NFKD').toLowerCase().replace(/(\p{Script=Latin})\p{M}+/gu,'$1').normalize('NFC').replace(/\p{Cf}/gu,'').replace(/[αа]/g,'a').replace(/[^\p{L}\p{N}]+/gu,' ').trim()
+const aliases=[...banks,...researchBanks,['Crédit Mutuel Arkéa','FR','Arkéa'],['Maybank','MY','Maybank2u'],['Commonwealth Bank','AU','CommBank'],['Westpac','AU'],['Nationwide','GB','Nationwide Building Society']]
+ .flatMap(([bank,,...names])=>[bank,...names].map(a=>[norm(a),bank])).sort(([a],[b])=>b.length-a.length)
+function mentions(s,a){
+ return /[一-鿿]/u.test(a)?s.includes(a):(' '+s+' ').includes(' '+a+' ')
+}
+function identify(s){
+ return aliases.find(([a])=>mentions(s,a))?.[1]
+}
+const transferPause=/\b(?:(?:suspended|halted|paused) (?:online )?(?:(?:funds?|money) )?transfers|transfers (?:suspended|halted)|suspended (?:digital|internet) banking)\b/
+const transactionReport=/\bunauthori[sz]ed (?:transactions|transfers)\b/
+const categories=[
+ ['Ransomware',/ransomware|rancongiciel/],
+ ['Theft',/heist|cyberbraquage|stolen|diverted|detourne|frauduleuses|vol de \d/],
+ ['Data exposure',/breach|data leaks?|fuite de donnees|filtracion de datos|vazamento de dados|datenleck|kebocoran data|情報漏洩|数据泄露/],
+ ['Disruption',/disruption|ddos|outage|unavailability|suspendus|gangguan/],
+ ['Cyber incident',/cyber ?attack|cyberattaque|piratage|cyberangriff|hackerangriff|ciberataque|ataque cibernetico|(?:serangan|insiden) siber|サイバー攻撃|網路攻擊|网络攻击|hacked|security incident|cyber incident/]
+]
+function amount(text){
+ const m=text.toLowerCase().match(/(\$|€|usd|eur)\s*([\d,.]+)\s*(million|m\b)?|([\d,.]+)\s*millions?\s*(?:d['’])?(euros?|dollars?|usd|eur)/)
+ if(!m)return ''
+ const n=Number((m[2]||m[4]).replaceAll(',',''))*(m[3]||m[4]?1e6:1)
+ return Number.isSafeInteger(n)&&n>0?(/€|eur/.test(m[1]||m[5])?'EUR':'USD')+n:''
+}
+export function classify(item){
+ if(item.data.in_reply_to_user_id||item.data.referenced_tweets?.some(t=>['replied_to','retweeted'].includes(t.type)))return null
+ const text=item.data.note_tweet?.text||item.data.text
+ if(typeof text!=='string')return null
+ const s=norm(text.slice(0,12000).replace(/https?:\/\/\S+/g,' '))
+ const tags=(item.matching_rules||[]).map(x=>x.tag||'')
+ const handle=tags.find(t=>t.startsWith('k2t.notice.'))?.slice(11)
+ const sender=bankAccounts.get(handle)
+ const bank=sender||identify(s)||''
+ const named=!!bank
+ const country=/\bfrench\b|\bfrance\b/.test(s)?'FR':/\baustralia/.test(s)?'AU':''
+ const context=/heightened alert|cash on hand|emergency cash|encryption standards|\d+ banks in \d+ countries|disclosed cyberattacks/.test(s)
+ const target=financeTarget(s)
+ const pause=transferPause.test(s),transactions=transactionReport.test(s)
+ const category=categories.find(([,r])=>r.test(s))?.[0]||(transactions?'Investigation':pause?'Disruption':null)
+ const caution=/precaution|safeguard|safety measure|mbbalert|keselamatan|maintenance/.test(s)
+ const routine=/scheduled maintenance|planned maintenance/.test(s)&&!/cyber|security incident|precaution|siber/.test(s)
+ const follow=/prejudice|mis(?:es)? en examen|parquet|recover(?:ed|y)|losses|arrested/.test(s)
+ if(routine||/\b(food|blood|river|power|seed) bank|crypto giveaway|airdrop|buy now|join my telegram/.test(s))return null
+ if(!named&&!context&&!target&&!/\b(banks?|banking|atms?|bancos?|banques?|banken|perbankan|credit union)\b|銀行|银行/.test(s))return null
+ if(!context&&!category&&!caution&&!follow&&!/fraud|cybersecurity incident|unauthori[sz]ed access/.test(s))return null
+ const disputed=/denies|no evidence|no (?:data )?breach|not hacked|unfounded|hoax|dement|rumou?r|simulation|hypothetical/.test(s)
+ const ai=!/\b(ai|artificial intelligence|deepfake|intelligence artificielle|inteligencia artificial|ia)\b/.test(s)?'No AI mention':
+  /no evidence|denies|not (?:using|used)|unconfirmed/.test(s)?'AI disputed':
+  /defen[cs]e|prevent|protect|detect/.test(s)?'Possible defensive AI':'AI mentioned · unverified'
+ const lane=context?'Context':disputed?'Check claim':caution?'Service notice':!named?'Unverified lead':follow?'Possible update':'Bank lead'
+ const kind=context?'Sector context':caution?'Service notice':category||'Investigation'
+ const source=sender?'Bank account':(tags.includes('k2t.news')||tags.includes('k2t.press')||tags.includes('k2t.bankwire'))?'News account':'Public report'
+ const money=amount(text)
+ const description=lane==='Service notice'?'A service precaution has been reported. This alone does not establish a breach.':
+  lane==='Check claim'?'The reported incident is disputed. Check the latest statement before drawing conclusions.':
+  lane==='Possible update'?'New reporting may update an earlier incident. The impact remains under review.':
+  'We are checking a report concerning '+kind.toLowerCase()+'. The scope and cause remain unverified.'
+ const draft=context||!named?'':bank+' · '+description+(ai==='AI mentioned · unverified'?' AI involvement has not been verified.':'')
+ if(target&&!named&&!context)return {bank:'',country,kind,lane:'Financial services',source,ai,money,draft:'',sector:target.sector,firm:target.key}
+ // Keep a report covering two different banks distinct from a single-bank
+ // alert. Avoid storing post text or collapsing separate material updates.
+ const transferKey=named&&(pause||transactions)?
+  [bank,pause,transactions,...new Set(aliases.filter(([a])=>mentions(s,a)).map(([,name])=>name))].join('|'):undefined
+ return {bank,country,kind,lane,source,ai,money,draft,transferKey}
+}
+const DAY=86400000
+export function initLeads(sql){
+ sql.exec('CREATE TABLE IF NOT EXISTS x_once(singleton INTEGER PRIMARY KEY CHECK(singleton=1),issued INTEGER NOT NULL,started INTEGER NOT NULL);CREATE TABLE IF NOT EXISTS x_leads(root TEXT PRIMARY KEY,post TEXT,group_id TEXT,seen INTEGER,body TEXT);CREATE INDEX IF NOT EXISTS x_lead_time ON x_leads(seen);CREATE TABLE IF NOT EXISTS x_meter(start INTEGER PRIMARY KEY,n INTEGER)')
+}
+// Preserve a sorted set of institutions. Longest names consume their spans
+// first so State Bank of India never becomes a second Bank of India hit.
+function names(text,bank){
+ let rest=' '+norm(text.replace(/https?:\/\/\S+/g,' '))+' '
+ const found=new Set()
+ for(const [alias,canonical] of aliases){
+  const needle=/[一-鿿]/u.test(alias)?alias:' '+alias+' '
+  if(rest.includes(needle)){
+   found.add(canonical)
+   rest=rest.replaceAll(needle,' ')
+  }
+ }
+ if(!found.size&&bank)found.add(bank)
+ return [...found].sort()
+}
+function cluster(lead,text){
+ const institutions=names(text,lead.bank)
+ const t=norm(text)
+ const family=/ransomware|rancongiciel/.test(t)?'ransom':
+  /\bddos\b|denial of service/.test(t)?'ddos':
+  /transfers?|transactions?|payee|beneficiar|qr payments?|mobile banking|internet banking/.test(t)?'payments':
+  /data (?:leak|breach|exposure)|records leaked/.test(t)?'data':
+  /\bheist\b|stolen funds/.test(t)?'theft':lead.kind
+ const change=/\b(restored|resumed|reopened|back online)\b/.test(t)?'restored':
+  /\b(denied|denies|correction|retracted)\b/.test(t)?'correction':
+  /\b(arrested|charged|indicted)\b/.test(t)?'arrest':
+  /\b(confirmed|confirms)\b/.test(t)&&lead.review==='UPDATE'?'confirmed':''
+ const scope=t.match(/\b(\d{2,}) (customers|accounts|records|clients)\b/)?.[0]||''
+ return {institutions,family,change,scope}
+}
+function groupsTogether(a,b){
+ if(a.disclosure||b.disclosure)return false
+ if(a.sector||b.sector)return !!(a.sector&&b.sector&&a.firm&&a.firm===b.firm&&a.review===b.review&&a.money===b.money&&a.event?.change===b.event?.change)
+ if(worthy(a.review)!==worthy(b.review))return false
+ if(['Context','Check claim'].includes(a.lane)||['Context','Check claim'].includes(b.lane))return false
+ if(a.money&&b.money&&a.money!==b.money)return false
+ if(a.bank&&b.bank&&worthy(a.review)){
+  const x=a.event||cluster(a,a.copy?.text||''),y=b.event||cluster(b,b.copy?.text||'')
+  if(!x.institutions.length||x.institutions.join('|')!==y.institutions.join('|'))return false
+  if(a.review!==b.review||x.change!==y.change||(x.scope&&x.scope!==y.scope)||(a.money&&!b.money))return false
+  if(x.family===y.family)return true
+  return [x.family,y.family].every(f=>['Cyber incident','payments','Disruption','Investigation','Service notice'].includes(f))
+ }
+ if(a.kind!==b.kind)return false
+ if(a.transferKey||b.transferKey)return !!(a.transferKey&&a.transferKey===b.transferKey&&a.review===b.review)
+ if(a.bank&&b.bank)return a.bank===b.bank && (a.kind!=='Cyber incident'||!!a.money)
+ return !!(a.country&&a.country===b.country&&a.money&&a.money===b.money)
+}
+export function ingest(sql,item,now,decision,copy){
+ const d=item.data,root=d.edit_history_tweet_ids?.[0]||d.id
+ if(!/^\d{1,22}$/.test(root)||!/^\d{1,22}$/.test(d.id))return
+ const old=sql.exec('SELECT post,group_id FROM x_leads WHERE root=?',root).toArray()[0]
+ if(old&&BigInt(old.post)>=BigInt(d.id))return
+ let lead=classify(item)
+ if(!lead&&decision){
+  const sender=(item.matching_rules||[]).map(t=>bankAccounts.get(t.tag?.slice(11))).find(Boolean)
+  lead={bank:sender||'',country:'',kind:!worthy(decision)?'For review':decision==='NOTICE'?'Service notice':'Cyber incident',lane:decision==='UPDATE'?'Possible update':decision==='NOTICE'?'Service notice':'Unverified lead',source:sender?'Bank account':'Public report',ai:'No AI mention',money:'',draft:''}
+ }
+ if(lead&&decision){
+  if(financialDecision(decision)||lead.sector&&worthy(decision)){
+   const target=financeTarget(d.note_tweet?.text||d.text||'')
+   lead.bank=''
+   lead.lane='Financial services'
+   lead.sector=target?.sector||'Financial services'
+   lead.firm=copy?.firm||target?.key
+   if(!financialDecision(decision))decision=decision==='UPDATE'?'FINANCE_UPDATE':'FINANCE'
+  }
+  lead.review=decision
+  if(!lead.sector)lead.disclosure=disclosure(item,decision,'k2t.notice.',now)
+  if(!worthy(decision))lead.draft=''
+  else{
+   if(lead.sector&&copy&&!copy.firm)copy=null
+   lead.copy=formatDraft(copy)?{label:copy.label,reason:copy.reason,text:copy.text}:fallback(lead)
+   lead.backup=!formatDraft(copy)
+   lead.draft=formatDraft(lead.copy)?.tweet||''
+  }
+ }
+ if(!lead){
+  if(old)sql.exec('DELETE FROM x_leads WHERE root=?',root)
+  return
+ }
+ if(worthy(decision)&&!lead.sector)lead.event=cluster(lead,d.note_tweet?.text||d.text||'')
+ const prior=sql.exec('SELECT group_id,body,seen FROM x_leads WHERE seen>? AND root<>? ORDER BY seen DESC LIMIT 1000',now-2*DAY,root).toArray()
+ const related=prior.find(row=>{
+  const other=JSON.parse(row.body)
+  if(!groupsTogether(lead,other))return false
+  // Anchor the window at the first report, not the latest repeat.
+  return !prior.some(r=>r.group_id===row.group_id&&
+   (r.seen<now-DAY||(!lead.event&&lead.bank&&JSON.parse(r.body).bank&&JSON.parse(r.body).bank!==lead.bank)))
+ })
+ sql.exec('INSERT OR REPLACE INTO x_leads VALUES(?,?,?,?,?)',root,d.id,lead.disclosure?d.id:related?.group_id||(old?d.id:root),now,JSON.stringify(lead))
+}
+export function privateGroups(sql,now=Date.now()){
+ const groups=new Map()
+ for(const row of sql.exec('SELECT * FROM x_leads WHERE seen>? ORDER BY seen DESC LIMIT 500',now-7*DAY).toArray()){
+  const lead=JSON.parse(row.body)
+  let group=groups.get(row.group_id)
+  if(!group){
+   group={...lead,seen:row.seen,links:[],claims:[]}
+   groups.set(row.group_id,group)
+  }
+  if(worthy(lead.review))group.review=lead.review
+  if(!group.bank&&lead.bank)Object.assign(group,lead)
+  group.links.push('https://x.com/i/status/'+row.post)
+  if(!group.claims.includes(lead.ai))group.claims.push(lead.ai)
+ }
+ return [...groups.values()].slice(0,40)
+}
+export function purge(sql,now=Date.now()){
+ sql.exec('DELETE FROM x_leads WHERE seen<?',now-7*DAY)
+ // The single claimed meter is cumulative, including across restarts and cleanup.
+ sql.exec('DELETE FROM x_meter WHERE start<? AND start NOT IN (SELECT started FROM x_once)',now-32*DAY)
+}
