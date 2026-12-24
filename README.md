@@ -6,11 +6,13 @@ An interactive globe of publicly reported attacks targeting banks. The Three.js 
 
 ## Telegram draft delivery
 
-The scheduled job sends new editorial drafts to one paired private Telegram chat. The X publisher is disconnected. Posting is manual. The bot accepts no commands that change the recipient and exposes no webhook. Other users starting the bot cannot subscribe.
+The scheduled job sends new editorial drafts to the paired private Telegram chat and, when paired, the Bankrupt group. The X publisher is disconnected. Posting is manual. The bot accepts no commands that change the recipient and exposes no webhook. Other users starting the bot cannot subscribe.
 
 The TELEGRAM_DRAFTS Worker secret holds the bot credential, bot username, verified positive private chat ID and pairing timestamp in milliseconds. Pair using a random one-time message from the intended chat, verify the bot identity and match the sender to the chat. Keep the secret outside Git. Delete this secret to stop deliveries. Revoke the credential through BotFather if compromised.
 
-One connection notice precedes new drafts. Each minute, the next eligible draft is sent with links where available. Drafts created before pairing or older than 24 hours are excluded. Copy buttons appear when the complete text fits Telegram’s limit. Longer drafts can be copied from the message. If X monitoring is later approved and enabled, unverified leads generate only a private inbox notification. No X content is forwarded.
+To pair Bankrupt, the private chat owner must add the bot to the group. Run the authenticated owner command node x-owner.mjs pair-bankrupt within an hour. The Worker checks the invitation, exact bot and group, four-member count and send permissions. Only one group can be bound. Its ID is held in the Durable Object, never in public settings. Removing the bot from the group stops group delivery.
+
+One connection notice in private chat precedes new drafts. Group delivery starts with the first new editorial draft after pairing. Each destination has an independent ledger and retry schedule. Each minute, the next eligible draft is sent with links where available. Drafts created before pairing or older than 24 hours are excluded. Copy buttons appear when the complete text fits Telegram’s limit. Longer drafts can be copied from the message. If X monitoring is later approved and enabled, unverified leads generate only a private inbox notification in the owner chat. No X content is forwarded.
 
 Delivery IDs are claimed before sending. Only explicit rate limits and rejected button formats permit a retry. An ambiguous response is marked for manual inspection. The authenticated owner preview shows the latest delivery status. Paid broadcasts are disabled.
 

@@ -1,4 +1,4 @@
-import {initTelegram,deliverTelegram,telegramStatus} from './telegram.mjs'
+import {initTelegram,deliverTelegram,telegramStatus,pairBankrupt} from './telegram.mjs'
 import {initLeads,purge} from './x-leads.mjs'
 import {settings} from './x-rules.mjs'
 import {monitorStatus,tick} from './x-monitor.mjs'
@@ -77,6 +77,7 @@ export class Desk extends DurableObject{
  async xBegin(){return begin(this)}
  async xComplete(state,code){return complete(this,state,code)}
  async xStatus(){return {...await inspect(this),monitor:monitorStatus(this),telegram:telegramStatus(this)}}
+ async pairTelegramGroup(){return pairBankrupt(this)}
  async xMonitor(){return tick(this)}
  reports(){return this.sql.exec('select * from reports order by seen desc limit 5000').toArray().filter(r=>!withdrawn.has(r.url)).map(r=>({...JSON.parse(r.data),seen:r.seen}))}
  snapshotData(){

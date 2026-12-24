@@ -37,7 +37,7 @@ export function preview(data){
  </style></head><body><main><header><strong>Bankrupt<em>.exe</em></strong><small>Private · ${esc(data.mode)}</small></header>
  <h1>X drafts</h1><div class="intro">@Bankruptexe · ${data.connected?'Connected':'Disconnected'} · ${when(Date.now())}</div>
  <p class="intro">Manual posting only. Opening this page never sends a post.</p>
- ${data.telegram?.configured?'<aside><div class="top"><b>Telegram drafts</b><a href="https://t.me/BankruptExeDraftsBot" target="_blank" rel="noopener noreferrer">Open bot ↗</a></div><div class="meta">'+esc(data.telegram.state)+' · '+esc(data.telegram.delivered)+' alerts in the last 32 days'+(data.telegram.last?' · '+when(data.telegram.last):'')+'</div>New drafts go to your paired private chat. Review each source before sharing.</aside>':''}
+ ${data.telegram?.configured?'<aside><div class="top"><b>Telegram drafts</b><a href="https://t.me/BankruptExeDraftsBot" target="_blank" rel="noopener noreferrer">Open bot ↗</a></div><div class="meta">'+esc(data.telegram.state)+' · '+esc(data.telegram.delivered)+' alerts in the last 32 days'+(data.telegram.last?' · '+when(data.telegram.last):'')+'</div>'+(data.telegram.group?'New drafts go to your private chat and the Bankrupt group. Private leads stay in your inbox.<div class="meta">Bankrupt · '+esc(data.telegram.group.state)+' · '+esc(data.telegram.group.delivered)+' drafts in the last 32 days</div>':'New drafts go to your paired private chat.')+' Review each source before sharing.</aside>':''}
  ${inbox(data.monitor)}<h2>Editorial drafts</h2>
  <section>${data.drafts.map(card).join('')||'<article>Waiting for the next eligible update. Earlier incidents are excluded.</article>'}</section></main></body></html>`
 }

@@ -15,6 +15,8 @@ async function call(path){
 if(action==='status'){
  const data=await call('status')
  console.log(JSON.stringify(data,null,2))
+}else if(action==='pair-bankrupt'){
+ console.log((await call('pair-bankrupt')).state)
 }else if(action==='connect'){
  let origin,claimed=false
  const nonce=randomBytes(32).toString('hex')
@@ -40,4 +42,4 @@ if(action==='status'){
  })
  server.listen(0,'127.0.0.1',()=>{origin='http://127.0.0.1:'+server.address().port;console.log(origin+'/connect')})
  setTimeout(()=>server.close(),600000).unref()
-}else throw Error('Expected status or connect.')
+}else throw Error('Expected status, pair-bankrupt or connect.')

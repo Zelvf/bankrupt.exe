@@ -70,3 +70,64 @@ assert.ok(html.includes('Open bot'))
 assert.equal(releaseAllowsPosts,false)
 assert.ok(!readFileSync('worker.js','utf8').includes('dispatch('))
 console.log('Telegram private chat, first-run cutoff, duplicates, timeouts, throttling, protected leads and X disconnect passed. Mock network only.')
+
+const {pairBankrupt}=await import('./telegram.mjs')
+const groupChat={id:-234567890,type:'group',title:'Bankrupt'}
+const me={id:12345678,username:config.bot,is_bot:true}
+const invite={date:Math.floor(Date.now()/1000),chat:groupChat,from:{id:Number(chat)},new_chat_members:[me]}
+let updates=[],groupSent=[],memberCount=4
+const normal=globalThis.fetch
+globalThis.fetch=async (url,opts)=>{
+ const path=new URL(url).pathname.split('/').pop()
+ if(path==='getUpdates')return Response.json({ok:true,result:updates})
+ if(path==='getChat')return Response.json({ok:true,result:groupChat})
+ if(path==='getChatMember')return Response.json({ok:true,result:{user:me,status:'member'}})
+ if(path==='getChatMemberCount')return Response.json({ok:true,result:memberCount})
+ const msg=JSON.parse(opts.body)
+ if(msg.chat_id===chat)return normal(url,opts)
+ assert.equal(path,'sendMessage')
+ assert.equal(msg.chat_id,String(groupChat.id))
+ groupSent.push(msg)
+ if(mode==='group-limit')return Response.json({ok:false,parameters:{retry_after:90}},{status:429})
+ return Response.json({ok:true,result:{message_id:42,chat:groupChat}})
+}
+for(const extra of [{from:{id:100}},{date:0},{chat:{...groupChat,title:'Bankrupt copy'}},{new_chat_members:[]}]){
+ updates=[{message:{...invite,...extra}}]
+ assert.equal((await pairBankrupt(desk)).state,'invitation unavailable')
+}
+updates=[{message:invite},{message:{...invite,chat:{...groupChat,id:-1234}}}]
+assert.equal((await pairBankrupt(desk)).state,'ambiguous invitation')
+updates=[{message:invite}]
+memberCount=9
+assert.equal((await pairBankrupt(desk)).state,'membership changed')
+memberCount=4
+assert.equal((await pairBankrupt(desk)).state,'paired')
+assert.equal((await pairBankrupt(desk)).state,'paired')
+await send(11)
+assert.equal(groupSent.length,0)
+add('both',from+12*60000)
+const privateCount=sent.length
+await Promise.all([send(12),send(12)])
+assert.equal(sent.length,privateCount+1)
+assert.equal(groupSent.length,1)
+assert.equal(groupSent[0].text,'both')
+assert.equal(groupSent[0].reply_markup.inline_keyboard[0][0].copy_text.text,'both')
+assert.equal(row('group:both').state,'delivered')
+mode='group-limit'
+add('throttled group',from+13*60000);await send(13)
+assert.equal(row('group:throttled group').state,'retry')
+assert.equal(row('throttled group').state,'delivered')
+mode='ok'
+add('independent',from+14*60000);await send(14)
+assert.equal(row('independent').state,'delivered')
+assert.equal(groupSent.length,2)
+await send(15);await send(16)
+assert.equal(telegramStatus(desk).group.delivered,3)
+assert.equal(sent.length,privateCount+3)
+sql.exec('INSERT INTO x_leads VALUES(?,?,?,?,?)','103','103','103',from+17*60000,JSON.stringify({draft:'Private lead'}))
+await send(17)
+assert.equal(groupSent.length,4)
+assert.ok(!JSON.stringify(groupSent).includes('/api/x/preview'))
+assert.ok(!JSON.stringify(telegramStatus(desk)).includes(String(groupChat.id)))
+assert.match(preview({telegram:telegramStatus(desk),drafts:[],mode:'preview only'}),/Bankrupt group/)
+console.log('Verified both Telegram queues, group ownership checks, independent retries, no backlog and no private alerts in groups.')

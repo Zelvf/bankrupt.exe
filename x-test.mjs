@@ -34,6 +34,8 @@ globalThis.fetch=async(url,options)=>{
 assert.equal((await request('status','b'.repeat(64))).status,404)
 assert.equal((await request('connect','bad')).status,404)
 assert.equal((await request('post')).status,404)
+assert.equal((await request('pair-bankrupt','b'.repeat(64))).status,404)
+assert.equal((await request('pair-bankrupt',env.X_OWNER_KEY,'GET')).status,404)
 assert.equal((await request('callback?code=abc&state=bad','','GET')).status,404)
 const u=new URL((await (await request('connect')).json()).url)
 assert.equal(u.origin,'https://x.com')
