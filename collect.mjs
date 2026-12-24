@@ -1,3 +1,4 @@
+import {regional,searches,cleanText,relevant} from './news-sources.mjs'
 import {XMLParser} from 'fast-xml-parser'
 import {translate,partners,filings,notices} from './signals.mjs'
 const feeds={'The Record':'https://therecord.media/feed','SecurityWeek':'https://www.securityweek.com/feed/','DataBreaches':'https://www.databreaches.net/feed/'}
@@ -8,38 +9,68 @@ const extra={
  'GBHackers News':'https://gbhackers.com/feed/',
  'Love FM Belize':'https://lovefm.com/feed/',
  'Cyber Security News':'https://cybersecuritynews.com/feed/','The Hacker News':'https://feeds.feedburner.com/TheHackersNews','Infosecurity Magazine':'https://www.infosecurity-magazine.com/rss/news/','Bank search':'https://news.google.com/rss/search?q='+'%22bank%22%20%28%22cyberattack%22%20OR%20%22hacked%22%20OR%20%22data%20breach%22%29%20when%3A1d'+'&hl=en-US&gl=US&ceid=US:en'}
-async function load([source,url,lang]){
- for(let n=0;n<2;n++)try{
- const res=await fetch(url,{signal:AbortSignal.timeout(8500),headers:{'User-Agent':'Bankrupt.exe/2.0 RSS reader'}})
+async function load([source,url,lang,host],world,privateOnly=false){
+ const search=source==='Bank search'||source.startsWith('News search ')
+ const attempts=privateOnly?1:2
+ const articles=[]
+ let seen=0
+ for(let n=0;n<attempts;n++)try{
+ const res=await fetch(url,{signal:AbortSignal.timeout(privateOnly?5500:8500),headers:{'User-Agent':'Bankrupt.exe/2.0 RSS reader'}})
+ if(res.status===429&&search&&world){
+  const retry=res.headers.get('retry-after')
+  const until=Number.isFinite(Number(retry))?Date.now()+Number(retry)*1000:Date.parse(retry)
+  world.pause=Math.max(world.pause,Date.now()+900000,until||0)
+  throw Error('Rate limited')
+ }
  if(!res.ok)throw Error('HTTP '+res.status)
  const xml=await res.text()
  if(xml.length>1500000||/<!ENTITY/i.test(xml))throw Error()
  const doc=new XMLParser({parseTagValue:false,ignoreAttributes:!lang,processEntities:true}).parse(xml)
  const items=doc.rss?.channel?.item||doc.feed?.entry
- if(!items)throw Error('Invalid feed')
+ if(!items){
+  if(search&&doc.rss?.channel?.title){world?.checks.push({source,lang:lang||'en',seen:0,ok:true});return []}
+  throw Error('Invalid feed')
+ }
  const rows=[items].flat().flatMap(i=>{
  try{
  const u=new URL(i.link?.['@_href']||i.link)
- if(u.protocol!='https:'||u.hostname.replace(/^www\./,'')!=(source==='The Hacker News'?'thehackernews.com':new URL(url).hostname.replace(/^www\./,''))||u.username||u.password)return []
+ const hostname=u.hostname.replace(/^www\./,'')
+ const expected=host||(source==='The Hacker News'?'thehackernews.com':new URL(url).hostname.replace(/^www\./,''))
+ const bbc=source.startsWith('BBC ')&&['bbc.com','bbc.co.uk'].includes(hostname)
+ if(u.protocol!=='https:'||(!bbc&&hostname!==expected)||u.username||u.password)return []
  u.hash='';u.search=''
- const date=new Date(lang==='zh'&&/^.{10} .{5}$/.test(i.pubDate)?i.pubDate.replace(' ','T')+':00+08:00':i.pubDate||i.updated).toISOString()
+ const date=new Date(lang==='zh'&&/^.{10} .{5}$/.test(i.pubDate)?i.pubDate.replace(' ','T')+':00+08:00':i.pubDate||i.published||i.updated).toISOString()
  if(Date.parse(date)>Date.now()||!i.title)return []
- const search=source==='Bank search'
- const publisher=search?String(i.source||'Google News').slice(0,100):source
- let title=(i.title['#text']||i.title).replace(/<[^>]*>/g,'').replace(/&amp;/g,'&').trim()
+ const publisher=search?cleanText(i.source,100)||'Google News':source
+ let title=cleanText(i.title,400)
+ if(search&&title.endsWith(' - '+publisher))title=title.slice(0,-publisher.length-3)
+ if(!title)return []
+ seen++
+ if(world&&Date.parse(date)>=world.since&&u.href.length<=1024){
+  const summary=search?'':cleanText(i.description||i.summary||i['content:encoded'],780)
+  const item={title,summary,link:u.href,date,lang:lang||'en',source:publisher,search}
+  if(relevant(item))articles.push(item)
+ }
+ if(privateOnly)return []
  if(lang&&lang!=='en'){
  const fields=translate(title)
  return fields&&Date.now()-Date.parse(date)<30*864e5?[{source,link:u.href,date,title,lang,...fields}]:[]
  }
- if(search&&title.endsWith(' - '+publisher))title=title.slice(0,-publisher.length-3)
  if((extra[source]||lang==='en')&&(!/\b(?:banks?|banque|banco|hsbc|barclays|santander|jpmorgan|wells fargo|arkéa)\b/i.test(title)||!/(?:cyber.?attack|hack|breach|ransomware|cyber incident|intrusion|data leak|ddos)/i.test(title)))return []
  if((extra[source]||lang==='en')&&(Date.now()-Date.parse(date)>7*864e5||/\b(?:no breach|no cyberattack|preventing|fight against|prevention|precaution|no evidence of)\b/i.test(title)))return []
  if(search&&/\b(?:cash|warning|advises?|alert|fears?|how to|risks?|tips|scams?|audit|bank accounts?|bank details|insurance|trojan|phishing|banking malware|preparedness|refund|seeks|simulation|drill|food bank|blood bank)\b/i.test(title))return []
  return [{link:u.href,source:publisher,title:title.slice(0,240),date,...(search?{origin:'search'}:{})}]
  }catch{return []}})
- if(rows.length||(lang||extra[source])&&items)return rows
+ if(rows.length||(lang||extra[source])&&items){
+  world?.items.push(...articles)
+  world?.checks.push({source,lang:lang||'en',seen,ok:seen>0})
+  return rows
+ }
  throw Error()
- }catch(e){if(n){console.warn(source,e.name,e.message.slice(0,90));throw Error(source)};await new Promise(r=>setTimeout(r,800))}
+ }catch(e){if(n===attempts-1||e.message==='Rate limited'){
+  world?.checks.push({source,lang:lang||'en',seen:0,ok:false})
+  if(privateOnly)return []
+  console.warn(source,e.name,e.message.slice(0,90));throw Error(source)};await new Promise(r=>setTimeout(r,800))}
 }
  async function social(){
  try{
@@ -53,22 +84,34 @@ async function load([source,url,lang]){
  }catch{throw Error('Bluesky')}
  }
 
-export async function collect(slot,skipSearch=false){
+export async function collect(slot,skipSearch=false,world=null){
  const sources={...feeds,...extra}
  if(skipSearch)delete sources['Bank search']
  const minute=Math.floor(Date.parse(slot)/60000)
- const jobs=Object.entries(sources).map(load)
- // Stagger the larger international feeds and issuer filings.
- for(let j=0;j<3;j++){
- const [source,lang,url]=partners[(minute%3)*3+j]
- jobs.push(load([source,url,lang]))
+ const jobs=Object.entries(sources).map(entry=>load(entry,world))
+ // Poll lightweight international feeds each minute. Stagger larger sources.
+ for(const [j,[source,lang,url]] of partners.entries()){
+  if(!world&&Math.floor(j/3)!==minute%3)continue
+  if(world&&lang==='pt'&&minute%3!==0)continue
+  jobs.push(load([source,url,lang],world))
  }
- if(minute%15===0)jobs.push(load(['Greater Belize Media','https://www.greaterbelize.com/feed/','en']))
+ if(world){
+  for(const [i,[source,lang,url,host]] of regional.entries()){
+   if(i%3===minute%3)jobs.push(load([source,url,lang,host],world,true))
+  }
+  if(!skipSearch)for(const [i,[source,lang,url]] of searches.entries()){
+   if(i%9===minute%9)jobs.push(load([source,url,lang],world,true))
+  }
+ }
+ if(minute%15===0)jobs.push(load(['Greater Belize Media','https://www.greaterbelize.com/feed/','en'],world))
  if(minute%5===0)jobs.push(readSEC(filings[Math.floor(minute/5)%filings.length]))
  const results=await Promise.allSettled([...jobs,social()])
  const posts=results.at(-1).value?.posts
  const errors=results.filter(r=>r.status==='rejected').map(r=>r.reason.message)
  const rows=results.flatMap(r=>r.status==='fulfilled'?r.value.rows||r.value:[])
+ if(world)for(const row of results.at(-1).value?.rows||[]){
+  if(Date.parse(row.date)>=world.since&&relevant(row))world.items.push({...row,lang:'en',summary:''})
+ }
  return {rows,errors,posts}
 }
 async function readSEC(issuer){

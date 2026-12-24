@@ -16,6 +16,14 @@ One connection notice in private chat precedes new drafts. Group delivery starts
 
 Delivery IDs are claimed before sending. Only explicit rate limits and rejected button formats permit a retry. An ambiguous response is marked for manual inspection. The authenticated owner preview shows the latest delivery status. Paid broadcasts are disabled.
 
+### International news for Telegram
+
+The minute cron reuses core RSS results and reads native headlines and short publisher summaries before the public incident matcher. It polls eight smaller international feeds every minute, Canaltech and each of 27 regional feeds every three minutes, and two of 18 regional Google News searches per minute. The separate US search runs each minute. Searches pause on throttling. Direct feeds keep running. Publication, syndication, source availability, AI processing and the chat queue affect actual delivery time.
+
+With TELEGRAM_DRAFTS and the Workers AI binding enabled, the private queue checks English and regional reporting for concrete bank incidents. Initial lookback is 30 minutes. Later polls accept reports up to six hours old. Workers AI runs GPT-OSS-120B on candidate headlines and available excerpts, never on chat credentials. Model usage may be billable. A search result may have only a headline. Unclear material is held. The Worker validates the named bank against the supplied text, checks numbers and draft length, and constructs links from feed data. A draft is an editorial suggestion, and the source still needs human review.
+
+Each tick can review four candidates. Exact links and normalized titles are filtered first. Matching bank names and reporting stages are grouped for 72 hours. This can merge unrelated incidents at one bank or miss aliases, and a recovery or correction can generate an update. Deduplication is separate from X monitoring. The private queue takes precedence over a template for the same URL. Each paired chat gets a copy button for English text and a separate source button. This path cannot publish to X or add incidents to the public map. Feed health and aggregate queue counts are available through authenticated owner status. Run node news-test.mjs to exercise the flow with synthetic reports and mocked delivery.
+
 ## Private X monitoring · approval required
 
 [Owner inbox](https://bankruptdotexe.xyz/api/x/preview) · [Operation and cost controls](X-MONITOR.md)

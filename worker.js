@@ -1,3 +1,4 @@
+import {startNews,stageNews,editNews,newsStatus} from './news.mjs'
 import {initTelegram,deliverTelegram,telegramStatus,pairBankrupt} from './telegram.mjs'
 import {initLeads,purge} from './x-leads.mjs'
 import {settings} from './x-rules.mjs'
@@ -26,9 +27,15 @@ export class Desk extends DurableObject{
   purge(this.sql)
   this.sql.exec("DELETE FROM tg_delivery WHERE id NOT LIKE 'hello:%' AND attempt<?",Date.now()-32*86400000)
  }
- const {rows,errors,posts}=await collect(slot,(await this.ctx.storage.get('nextSearch')||0)>Date.now())
+ const world=this.env.AI&&this.env.TELEGRAM_DRAFTS?startNews(this.sql):null
+ const {rows,errors,posts}=await collect(slot,(await this.ctx.storage.get('nextSearch')||0)>Date.now(),world)
+ if(world?.pause)await this.ctx.storage.put('nextSearch',world.pause)
+ if(world){
+  try{this.ctx.storage.transactionSync(()=>stageNews(this.sql,world))}
+  catch{console.warn('World news staging unavailable.')}
+ }
  if(posts)await this.ctx.storage.put('social',posts)
- if(errors.includes('Bank search'))await this.ctx.storage.put('nextSearch',Date.now()+15*60000)
+ if(!world?.pause&&errors.includes('Bank search'))await this.ctx.storage.put('nextSearch',Date.now()+15*60000)
  const at=new Date().toISOString()
  let added=0,count=0,revised=0,changed=false,events=[],prior
  this.ctx.storage.transactionSync(()=>{
@@ -72,12 +79,13 @@ export class Desk extends DurableObject{
    const key=[intel?.created,this.edition?.date,this.outlook?.from].join('|')
    if(key!==this.lastXSync){enqueue(this,prior,intel);this.lastXSync=key}
   }catch{console.warn('Draft sync failed. Bank monitoring continues.')}
+  if(world)try{await editNews(this.sql,this.env.AI)}catch{console.warn('World news editing unavailable.')}
   try{await deliverTelegram(this)}catch{console.warn('Private draft queue unavailable.')}
  }
  }
  async xBegin(){return begin(this)}
  async xComplete(state,code){return complete(this,state,code)}
- async xStatus(){return {...await inspect(this),monitor:monitorStatus(this),telegram:telegramStatus(this)}}
+ async xStatus(){return {...await inspect(this),monitor:monitorStatus(this),telegram:telegramStatus(this),news:newsStatus(this.sql)}}
  async researchBatch(items){
   const ack=queueAlerts(this.sql,items)
   if(ack.length)await deliverTelegram(this).catch(()=>{})
