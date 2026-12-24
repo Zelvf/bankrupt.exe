@@ -1,0 +1,86 @@
+// Editorial review of bank disclosures and reporting from 24 Nov through
+// 24 Dec 2026. Store the publication time, never the time of this import.
+// Midnight UTC denotes a date-only document. Keep translated titles concise.
+const source=(date,lang,source,link,title)=>({
+ date:new Date(date.length===10?date+'T00:00:00Z':date).toISOString(),
+ ...(date.length===10?{dateOnly:true}:{}),lang,source,link,title
+})
+function entry(id,org,c,cat,confidence,impact,reports,fields={}){
+ reports.sort((a,b)=>b.date.localeCompare(a.date))
+ const first=reports.at(-1)
+ return {id:'B_'+id,org,c:[c],cat,confidence,impact,reports,date:first.date.slice(0,10),
+  title:first.title,backfill:true,links:[],coverage:'Feed',sector:'Finance',actor:'Unknown',motive:'Unknown',
+  publishers:new Set(reports.map(p=>p.source)).size,
+  evidence:confidence==='Disclosed'?'Reviewed bank or regulator disclosure. Dates follow the linked publications.':'Reviewed coverage from multiple publishers. Dates follow the linked publications.',
+  ...fields}
+}
+export const reviewVersion='2026-12-24.1'
+export const reviewed=[
+ entry('indian_bank','Indian Bank','IN','Disruption','Corroborated',
+  'Indian Bank took internet banking offline after a surge of malicious bot traffic. It restored access on December 23. Mobile banking remained available.',[
+  source('2026-12-23T18:53:00+05:30','en','Moneycontrol','https://www.moneycontrol.com/news/business/banks/indian-bank-restores-internet-banking-after-bot-based-attacks-target-platform-14110328.html','Indian Bank restores online banking after bot attacks'),
+  source('2026-12-23T22:48:00+05:30','en','The Financial Express','https://www.financialexpress.com/business/banking-finance-indian-bank-restores-internet-banking-after-security-maintenance-4417750/','Indian Bank attributes internet banking outage to malicious traffic')
+ ]),
+ entry('sangsangin','Sangsangin Plus Savings Bank','KR','Data breach','Corroborated',
+  'The bank notified customers of exposed account information. December coverage expanded the reported scope of a November intrusion. The two notices are grouped because reporting differs on whether there was a second attack.',[
+  source('2026-12-18T16:46:00+09:00','ko','SBS Biz','https://biz.sbs.co.kr/amp/article/20000353796','Sangsangin Plus Savings Bank reports exposure of customer account information'),
+  source('2026-12-18','ko','DailySecu','https://www.dailysecu.com/news/articleView.html?idxno=210349','Further findings widen the scope of the Sangsangin Plus breach')
+ ],{aliases:['상상인플러스저축은행']}),
+ entry('woori','Woori Bank','KR','Data breach','Corroborated',
+  'An intrusion into the bank’s application system for partner services exposed 14,175 records covering employees and applicants. Woori said bank customers were unaffected.',[
+  source('2026-12-17T14:50:44+09:00','en','The Herald Business','https://biz.heraldcorp.com/article/10972834','Woori Bank reports a breach of its partner application system'),
+  source('2026-12-17T16:40:00+09:00','en','The Korea Times','https://www.koreatimes.co.kr/business/banking-finance/20261217/woori-sc-bank-korea-hit-by-data-breaches-amid-lingering-ai-hacking-threats','Woori says exposed records belonged to employees and partner applicants')
+ ],{aliases:['우리은행'],recordCount:14175,records:'14,175 employee and applicant records',ai:'The Herald Business reported suspected AI assistance.'}),
+ entry('sc_korea','Standard Chartered Bank Korea','KR','Data breach','Disclosed',
+  'The bank confirmed that unusual queries on December 13 exposed online banking identifiers and account numbers for 236 customers. It reported no evidence of misuse at disclosure.',[
+  source('2026-12-17','ko','Standard Chartered Bank Korea','https://www.standardchartered.co.kr/url/lms/notice/privacy/privacy_noti.html','SC Bank Korea confirms exposure of data for 236 customers'),
+  source('2026-12-17T14:13:00+09:00','ko','Yonhap','https://www.yna.co.kr/view/AKR20261217100152002','SC Bank Korea identifies an online banking add-on as the affected service')
+ ],{customers:236,aliases:['SC제일은행','SC First Bank','SC Bank Korea']}),
+ entry('sony','Sony Bank','JP','Data breach','Disclosed',
+  'Sony Bank detected unauthorized access to its website on December 15. Names, addresses and bank account details of 121 customers were exposed. The bank found no resulting unauthorized transactions.',[
+  source('2026-12-17','ja','Sony Bank','https://sonybank.jp/info/2026/1217-02.html','Sony Bank confirms website breach affecting 121 customers')
+ ],{customers:121,aliases:['ソニー銀行']}),
+ entry('lawson','Lawson Bank','JP','Intrusion','Corroborated',
+  'Lawson Bank detected unauthorized access on December 15 to its ATM rewards and stamp services. It suspended affected features while investigating whether information was exposed.',[
+  source('2026-12-17','ja','Security Measures Lab','https://rocket-boys.co.jp/security-measures-lab/lawson-bank-pontama-atm-cyberattack-service-suspension-20261217/','Lawson Bank suspends ATM loyalty features following unauthorized access'),
+  source('2026-12-18','ja','Selectra Japan','https://selectra.jp/money/news/lawson-bank-pontama-atm-unauthorized-access-2026','Lawson Bank pauses point awards and coupon issuance')
+ ],{aliases:['ローソン銀行']}),
+ entry('hartford_al','First National Bank of Hartford','US','Intrusion','Disclosed',
+  'The Alabama bank detected unauthorized network activity on September 6 and notified affected people in December. Investigators could not rule out copying of files. The bank reported no evidence of related fraud at disclosure.',[
+  source('2026-12-10','en','First National Bank of Hartford via Massachusetts','https://www.mass.gov/doc/2026-2209-first-national-bank-of-hartford/download','First National Bank of Hartford discloses unauthorized access to its network')
+ ]),
+ entry('kdb','Korea Development Bank','KR','Data breach','Corroborated',
+  'An attack on the bank’s retirement pension and banking website on December 3 exposed information about 216 customers. No financial loss was reported.',[
+  source('2026-12-07T17:24:00+09:00','ko','SBS Biz','https://biz.sbs.co.kr/amp/article/20000351266','Korea Development Bank reports exposure of customer information'),
+  source('2026-12-10T09:36:00+09:00','ko','Yonhap','https://www.yna.co.kr/view/AKR20261210036851002','Investigators report 216 customers affected at Korea Development Bank')
+ ],{customers:216,aliases:['KDB','산업은행','한국산업은행']}),
+ entry('hokkoku','Hokkoku Bank','JP','Data breach','Disclosed',
+  'Unauthorized access on December 1–2 exposed details associated with 10,368 branch appointment bookings. This is a booking count and may include repeat visitors.',[
+  source('2026-12-03','ja','Hokkoku Bank via CCI Group','https://www.ccig.co.jp/news/20261203-2/','Hokkoku Bank discloses a breach of its branch reservation system')
+ ],{records:'10,368 appointment bookings',aliases:['北國銀行','Hokkoku Ginko']}),
+ entry('jeju_documents','Jeju Bank','KR','Data breach','Corroborated',
+  'The first of two November attacks exposed documents concerning seven corporate clients and 20 employees of partner firms. The later attack involved a different service for enrollment.',[
+  source('2026-11-30T17:24:00+09:00','ko','MoneyToday','https://www.mt.co.kr/finance/2026/11/30/2026113016401080158','Jeju Bank document breach affects corporate clients and partner staff'),
+  source('2026-12-08T13:56:00+09:00','ko','Digital Daily via Nate','https://m.news.nate.com/view/20261208n18307','Regulator reviews Jeju Bank’s first breach and separate enrollment incident')
+ ],{aliases:['제주은행'],ai:'Reporting described suspected use of AI agents.'}),
+ entry('jeju_enrollment','Jeju Bank','KR','Data breach','Corroborated',
+  'A second attack on November 28–29 targeted remote enrollment for corporate customers, around two weeks after the document breach. Early reporting confirmed exposure for one customer.',[
+  source('2026-12-08T16:34:52+09:00','en','Seoul Economic Daily','https://en.sedaily.com/finance/2026/12/08/fss-launches-on-site-inspection-of-jeju-bank-over-data-leak','Jeju Bank faces regulatory review after a second November attack'),
+  source('2026-12-08T18:09:00+09:00','ko','SBS Biz','https://biz.sbs.co.kr/amp/article/20000351550','Supervisors investigate two separate Jeju Bank intrusions')
+ ],{aliases:['제주은행'],ai:'Reporting described suspected use of AI agents.'}),
+ entry('jeonbuk','Jeonbuk Bank','KR','Data breach','Corroborated',
+  'An attack on the bank’s mobile product application service on November 24 exposed personal information of 462 customers and five employees.',[
+  source('2026-11-27T10:28:00+09:00','ko','CBS No Cut News','https://www.nocutnews.co.kr/news/6613546','Jeonbuk Bank reports exposure of customer and staff information'),
+  source('2026-11-27T17:28:00+09:00','ko','Financial News','https://www.fnnews.com/news/202611271653094732','Jeonbuk Bank notifies customers after a mobile website attack')
+ ],{customers:462,aliases:['전북은행','JB Bank'],ai:'Korean coverage reported use of an AI agent.'}),
+ entry('suhyup','Sh Suhyup Bank','KR','Data breach','Corroborated',
+  'Unauthorized queries on the bank’s website exposed personal details of 54 customers on November 25–26. The bank stopped the affected lookup service.',[
+  source('2026-11-27T09:47:00+09:00','ko','iNews24','https://inews24.com/view/2031098','Sh Suhyup Bank discloses a customer information leak'),
+  source('2026-11-27T16:17:41+09:00','ko','MTN','https://news.mtn.co.kr/article/2026112716120592389','Sh Suhyup Bank blocks unauthorized access affecting 54 customers')
+ ],{customers:54,aliases:['수협은행','Sh수협은행','Suhyup Bank']}),
+ entry('banpara','Banpará','BR','Intrusion','Disclosed',
+  'Pará state police confirmed an intrusion on November 23. Unauthorized Pix transfers moved BRL 8,494,558 from a state treasury account. The transferred amount is not a confirmed final loss.',[
+  source('2026-11-24T21:43:00-03:00','pt','Banpará via Agência Pará','https://agenciapara.com.br/nota/12110/banpara-adota-medidas-em-caso-de-movimentacao-financeira-suspeita','Banpará flags suspicious Pix transfers from a state account'),
+  source('2026-12-17T12:20:00-03:00','pt','Pará state government','https://agenciapara.com.br/noticia/81164/policia-civil-deflagra-operacao-em-quatro-estados-e-prende-suspeitos-de-desvios-no-banpara','Pará police confirm the Banpará system intrusion')
+ ],{aliases:['Banpara','Banco do Estado do Pará']})
+]

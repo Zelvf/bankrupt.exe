@@ -46,6 +46,7 @@ export function compareFeed(old,intel,now){
  const knownTitles=new Set(old.articles.map(p=>norm(p.title)))
  for(const r of feedRows(intel)){
   const prior=before.get(r.id),p=latest(r)
+  if(!prior&&r.backfill)continue
   if(!validLink(p)||!(Date.parse(p.date)<=now+300000&&Date.parse(p.date)>now-2*DAY))continue
   const hasNew=!knownURLs.has(p.link)&&!knownTitles.has(norm(p.title))
   if(!prior&&(!hasNew||Date.parse(r.reports.at(-1).date)<now-2*DAY))continue

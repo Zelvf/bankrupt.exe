@@ -15,7 +15,7 @@ import {queueAlerts} from './research-alerts.mjs'
 // Never infer withdrawal from an item rolling out of RSS.
 const withdrawn=new Set([])
 import {collect} from './collect.mjs'
-import {snapshot} from './pipeline.js'
+import {snapshot,reviewVersion} from './pipeline.js'
 export class Desk extends DurableObject{
  sql=this.ctx.storage.sql
  constructor(ctx,env){super(ctx,env)
@@ -53,7 +53,7 @@ export class Desk extends DurableObject{
  else added++
  this.sql.exec('insert or replace into reports values(?,?,?)',row.link,data,at)
  }
- if(promoted||changed||new Date(slot).getUTCMinutes()===0||!this.sql.exec('select id from intelligence where id=4').toArray().length){
+ if(promoted||changed||this.snapshotData()?.reviewVersion!==reviewVersion||new Date(slot).getUTCMinutes()===0||!this.sql.exec('select id from intelligence where id=4').toArray().length){
  const intel=snapshot(this.reports(),[...withdrawn],publicCases(this.sql),this.snapshotData()||snapshot([], [...withdrawn]))
  const old=this.snapshotData()
  prior=old

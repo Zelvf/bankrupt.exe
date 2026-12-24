@@ -3,6 +3,27 @@ import seed from './public/seed.json'
 import C from './public/countries.json'
 import {isBank,bankAlerts} from './bank-targets.mjs'
 import {trends,warnings} from './signals.mjs'
+import {reviewed,reviewVersion} from './reviewed.mjs'
+import {eventKey} from './news-editor.mjs'
+import {canonical} from './incident.mjs'
+export {reviewVersion}
+
+// Compare the review against already published and concurrently verified
+// incidents. Separate incidents within the reviewed batch have distinct IDs.
+const reviewedIds=new Set(reviewed.map(r=>r.id))
+const identities=r=>[r.org,...(r.aliases||[])].map(name=>eventKey(name,name)).filter(Boolean)
+function additions(all,verified){
+ const banks=[...all.filter(isBank),...verified]
+ const ids=new Set(banks.map(r=>r.id))
+ const links=new Set(banks.flatMap(r=>r.reports.map(p=>canonical(p.link))))
+ const other=banks.filter(r=>!reviewedIds.has(r.id))
+ return reviewed.filter(event=>{
+  if(ids.has(event.id)||event.reports.some(p=>links.has(canonical(p.link))))return false
+  const keys=new Set(identities(event))
+  return !other.some(r=>r.c.includes(event.c[0])&&identities(r).some(k=>keys.has(k))&&
+   Math.abs(Date.parse(event.date)-Date.parse(r.date))<14*86400000)
+ })
+}
 export function snapshot(rows,withdrawn=[],verified=[],previous=null){
  let {all,news}=assemble([],seed,rows,withdrawn,C)
  // Keep the non-bank reporting stream live. A headline match alone cannot
@@ -22,7 +43,7 @@ export function snapshot(rows,withdrawn=[],verified=[],previous=null){
   all.push(...[...prior.values()].filter(r=>r.reports.length))
   news.push(...preserved.values())
  }
- for(const event of verified){
+ for(const event of [...additions(all,verified),...verified]){
   const existing=all.find(r=>r.id===event.id)
   const reports=existing?.reports||[]
   const extra=event.reports.filter(p=>!withdrawn.includes(p.link)&&!reports.some(r=>r.link===p.link))
@@ -36,9 +57,9 @@ export function snapshot(rows,withdrawn=[],verified=[],previous=null){
    else news.push({...report,id:row.id,item:row})
   }
  }
- if(previous||verified.length)news.sort((a,b)=>b.date.localeCompare(a.date))
+ news.sort((a,b)=>b.date.localeCompare(a.date))
  const banks=all.filter(isBank)
- return {version:2,created:new Date().toISOString(),warnings:warnings(banks,C),trends:trends(banks),latest:bankAlerts(banks).map(r=>r.id),
+ return {version:2,reviewVersion,created:new Date().toISOString(),warnings:warnings(banks,C),trends:trends(banks),latest:bankAlerts(banks).map(r=>r.id),
  history:all.filter(r=>r.coverage==='Archive'),events:all.filter(r=>r.coverage==='Feed').map(({reports,...r})=>r),
  articles:news.map(({item,...p})=>p)}
 }

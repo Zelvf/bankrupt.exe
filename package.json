@@ -9,7 +9,7 @@
     "dev": "wrangler dev",
     "deploy": "npm run build && wrangler deploy",
     "preview": "node preview.cjs",
-    "check": "node auto-test.mjs && node intelligence-test.mjs && npm run build && node services-test.mjs && node forecast-test.mjs && node desk-test.mjs && node x-test.mjs && node x-monitor-test.mjs && node telegram-test.mjs && node news-test.mjs && node verification-test.mjs",
+    "check": "node auto-test.mjs && node intelligence-test.mjs && npm run build && node services-test.mjs && node forecast-test.mjs && node desk-test.mjs && node x-test.mjs && node x-monitor-test.mjs && node telegram-test.mjs && node news-test.mjs && node verification-test.mjs && node reviewed-test.mjs",
     "test:terminal": "node terminal-test.cjs",
     "test:workspace": "node workspace-test.cjs"
   },
