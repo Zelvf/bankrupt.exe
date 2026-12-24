@@ -1,0 +1,16 @@
+name: Verify public disclosure feeds
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check public bank and exchange indexes
+        shell: bash
+        run: |
+          for url in 'https://nsearchives.nseindia.com/content/RSS/Online_announcements.xml' 'https://nsearchives.nseindia.in/content/RSS/Online_announcements.xml' 'https://www.resonabank.co.jp/about/newsrelease/' 'https://www.resona-gr.co.jp/holdings/news/'; do
+            curl -sS --max-time 12 --max-filesize 2000000 -o /tmp/index -w "$url %{http_code} %{size_download}\\n" "$url" || continue
+            grep -Eoc '<item>|/newsrelease_c/' /tmp/index || true
+          done
