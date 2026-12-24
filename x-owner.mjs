@@ -12,7 +12,9 @@ async function call(path){
  if(!res.ok)throw Error('Owner request failed ('+res.status+')')
  return res.json()
 }
-if(action==='status'){
+if(action==='verified-on'||action==='verified-off'){
+ console.log(JSON.stringify(await call(action)))
+}else if(action==='status'){
  const data=await call('status')
  console.log(JSON.stringify(data,null,2))
 }else if(action==='pair-bankrupt'){
@@ -42,4 +44,4 @@ if(action==='status'){
  })
  server.listen(0,'127.0.0.1',()=>{origin='http://127.0.0.1:'+server.address().port;console.log(origin+'/connect')})
  setTimeout(()=>server.close(),600000).unref()
-}else throw Error('Expected status, pair-bankrupt or connect.')
+}else throw Error('Expected status, verified-on, verified-off, pair-bankrupt or connect.')

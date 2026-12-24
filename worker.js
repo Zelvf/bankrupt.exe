@@ -12,6 +12,7 @@ import {initLeads,purge} from './x-leads.mjs'
 import {settings} from './x-rules.mjs'
 import {monitorStatus,tick} from './x-monitor.mjs'
 import {begin,complete,xRoute,configured} from './x-oauth.mjs'
+import {controlPublication,dispatchNews,publicationStatus} from './x-publication.mjs'
 import {initX,enqueue,inspect} from './x-outbox.mjs'
 import {publishEdition,summarize} from './editions.mjs'
 import {forecastQuestion,dailyForecast,explanationRequest} from './forecast.mjs'
@@ -97,6 +98,7 @@ export class Desk extends DurableObject{
  coverageReview(this.sql,this.snapshotData())
  this.sql.exec('insert or replace into runs values(?,?)',at,JSON.stringify({slot,at,errors,count,added,revised,events,total:this.sql.exec('select count(*) n from reports').one().n}))
  })
+ try{await dispatchNews(this)}catch{console.warn('Verified publishing check deferred')}
  this.forecast()
  await publishEdition(this)
  if(configured(this.env)||this.env.TELEGRAM_DRAFTS){
@@ -114,12 +116,14 @@ export class Desk extends DurableObject{
  }
  async xBegin(){return begin(this)}
  async xComplete(state,code){return complete(this,state,code)}
+ async xAuto(enable){return controlPublication(this,enable)}
  async xStatus(){
  const contextDelivery=this.sql.exec(`SELECT a.post,t.state, t.id LIKE 'group:%' AS paired
   FROM research_alerts a LEFT JOIN tg_delivery t ON t.id IN ('research:'||a.gid,'group:research:'||a.gid)
   WHERE a.seen>? ORDER BY a.seen DESC LIMIT 200`,Date.now()-86400000).toArray()
  const confirmedDelivery=this.sql.exec("SELECT t.id,t.state,m.state AS image FROM tg_delivery t LEFT JOIN tg_media m ON m.id=t.id WHERE t.id LIKE '%verified:%' ORDER BY t.attempt DESC LIMIT 30").toArray()
- return {contextDelivery,confirmedDelivery,coverage:coverageStatus(this.sql),commands:commandStatus(this.sql),editorial:editorialStatus(this.sql),gnews:gnewsStatus(this.sql,this.env),...await inspect(this),monitor:monitorStatus(this),telegram:telegramStatus(this),news:newsStatus(this.sql),verification:verificationStatus(this.sql)}}
+ const automatic=publicationStatus(this.sql)
+ return {automatic,contextDelivery,confirmedDelivery,coverage:coverageStatus(this.sql),commands:commandStatus(this.sql),editorial:editorialStatus(this.sql),gnews:gnewsStatus(this.sql,this.env),...await inspect(this),...(automatic.enabled?{mode:'Verified linked news'}:{}),monitor:monitorStatus(this),telegram:telegramStatus(this),news:newsStatus(this.sql),verification:verificationStatus(this.sql)}}
  async excludedAuthor(){return (await this.ctx.storage.get('x:grant'))?.owner||null}
  async alarm(){await this.dispatchResearch()}
  async dispatchResearch(){

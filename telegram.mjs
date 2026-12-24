@@ -124,7 +124,7 @@ function nextMessage(desk,c,now){
  const key='hello:'+c.from
  const welcome=sql.exec('SELECT state FROM tg_delivery WHERE id=?',key).toArray()[0]
  if(!c.group&&(!welcome||welcome.state==='retry'))return {id:key,body:notification(c.chat,
-  'Bankrupt.exe · Private drafts connected\n\nNew drafts will arrive here with source links when available. Tap Copy draft or copy the message, then review and post it yourself.\n\nAutomatic X posting is off.')}
+  'Bankrupt.exe · Private drafts connected\n\nNew drafts will arrive here with source links when available. Tap Copy draft or copy the message, then review and post it yourself.\n\nVerified news publishing is controlled separately.')}
  const since=Math.max(c.from,now-DAY)
  const prefix=c.group?'group:':''
  const verified=enabled(sql)

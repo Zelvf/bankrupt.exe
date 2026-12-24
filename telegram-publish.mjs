@@ -1,12 +1,13 @@
-// The only entry to X publishing is an explicit confirmation in the chat
-// for the exact preview. The scheduled outbox and stream never call this.
+// Manual Telegram submissions still require confirmation of the exact preview.
 import {accessForPosting,fingerprint} from './x-oauth.mjs'
 import {botCall,direct,recipients} from './telegram.mjs'
+import {initPublication} from './x-publication.mjs'
 import {DAY} from './fresh.mjs'
 const one=(sql,q,...args)=>sql.exec(q,...args).toArray()[0]
 const url='https://api.x.com/2/'
 const usage='Reply to a recent bot draft or your own text or captioned photo with /tweet. To attach a photo, reply to it with /tweet followed by your text. Anyone in the Bankrupt group can approve group previews.'
 export function initPublishing(sql){
+ initPublication(sql)
  sql.exec(`CREATE TABLE IF NOT EXISTS tg_publish(
   id TEXT PRIMARY KEY,owner TEXT,account TEXT,preview INTEGER,expires INTEGER,
   state TEXT,body TEXT,digest TEXT,remote TEXT);
@@ -71,6 +72,7 @@ export async function requestTweet(desk,c,owner,m,now){
  const grant=await desk.ctx.storage.get('x:grant')
  if(!grant?.owner)return fail('Reconnect @Bankruptexe with image permission before using /tweet. Nothing posted.','Submissions are unavailable right now. Nothing posted.')
  const digest=await fingerprint(text.trim().replace(/\s+/g,' '))
+ if(one(sql,"SELECT 1 FROM news_x WHERE state IN ('sent','uncertain') AND attempted>? AND ? IN (digest,plain,original)",now-DAY,digest))return fail('This story was already submitted automatically. Check @Bankruptexe before trying again.')
  const existing=one(sql,"SELECT state FROM tg_publish WHERE digest=? AND ((state IN ('pending','preparing') AND expires>?) OR (state IN ('uncertain','sent') AND expires>?))",digest,now,now-DAY)
  if(existing)return fail(['pending','preparing'].includes(existing.state)?'That tweet already has a preview. Confirm or cancel it in the original chat.':'That tweet was posted or its result was uncertain. Check @Bankruptexe before trying again.','Duplicate submission. No new preview was sent.')
  const id=crypto.randomUUID()

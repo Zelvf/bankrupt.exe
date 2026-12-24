@@ -80,11 +80,17 @@ export async function complete(desk,state,code){
  }catch{if(!await desk.ctx.storage.get('x:diagnostic'))await desk.ctx.storage.put('x:diagnostic','grant persistence');return false}
 }
 export async function accessForPosting(desk,expected){
+ if(!desk.postingToken)desk.postingToken=postingToken(desk).finally(()=>{desk.postingToken=null})
+ const {owner,token}=await desk.postingToken
+ if(expected&&owner!==expected)throw Error('Wrong X owner')
+ return token
+}
+async function postingToken(desk){
  const grant=await desk.ctx.storage.get('x:grant')
- if(!grant||!grant.owner||expected&&expected!==grant.owner)throw Error('Connect @Bankruptexe first')
+ if(!grant||!grant.owner)throw Error('Connect @Bankruptexe first')
  const account=await unseal(desk.env,grant.encrypted)
- if(grant.expires>Date.now()+90000)return account.access
- return exchange(desk,{grant_type:'refresh_token',refresh_token:account.refresh},grant)
+ const token=grant.expires>Date.now()+90000?account.access:await exchange(desk,{grant_type:'refresh_token',refresh_token:account.refresh},grant)
+ return {token,owner:grant.owner}
 }
 const sessionName='__Host-bexe-drafts'
 async function signature(env,time){
@@ -110,11 +116,12 @@ export async function xRoute(request,env,desk){
   if(!crypto.subtle.timingSafeEqual(bytes(proof),bytes(await signature(env,time))))return hidden()
   return new Response(preview(await desk.xStatus()),{headers:{...headers,'Content-Type':'text/html; charset=utf-8','Content-Security-Policy':headers['Content-Security-Policy']+"; style-src 'unsafe-inline'",'X-Robots-Tag':'noindex'}})
  }
- if(request.method!=='POST'||!['/api/x/connect','/api/x/status','/api/x/pair-bankrupt'].includes(u.pathname))return hidden()
+ if(request.method!=='POST'||!['/api/x/connect','/api/x/status','/api/x/verified-on','/api/x/verified-off','/api/x/pair-bankrupt'].includes(u.pathname))return hidden()
  const auth=request.headers.get('Authorization')||''
  if(!/^Bearer [a-f0-9]{64}$/.test(auth))return hidden()
  const [a,b]=await Promise.all([digest(auth),digest('Bearer '+env.X_OWNER_KEY)])
  if(!crypto.subtle.timingSafeEqual(a,b))return hidden()
+ if(['/api/x/verified-on','/api/x/verified-off'].includes(u.pathname))return Response.json(await desk.xAuto(u.pathname.endsWith('-on')),{headers})
  if(u.pathname==='/api/x/pair-bankrupt')return Response.json(await desk.pairTelegramGroup(),{headers})
  return Response.json(u.pathname.endsWith('/connect')?{url:await desk.xBegin()}:await desk.xStatus(),{headers})
 }

@@ -1,0 +1,91 @@
+import {DatabaseSync} from 'node:sqlite'
+import assert from 'node:assert/strict'
+import {timingSafeEqual} from 'node:crypto'
+import {begin,complete,xRoute} from './x-oauth.mjs'
+import {initX} from './x-outbox.mjs'
+import {initTelegram} from './telegram.mjs'
+import {activate,reconcile,publicCases} from './verification.mjs'
+import {dispatchNews,controlPublication,publicationStatus,linkedStory} from './x-publication.mjs'
+crypto.subtle.timingSafeEqual??=timingSafeEqual
+const db=new DatabaseSync(':memory:'),data=new Map()
+const sql={exec(q,...args){
+ if(q.includes(';')&&!args.length)return db.exec(q)
+ const v=db.prepare(q).all(...args)
+ return {toArray:()=>v}
+}}
+initX(sql);initTelegram(sql)
+const t=Date.now(),env={X_CLIENT_ID:'test',X_CLIENT_SECRET:'test',X_OWNER_KEY:'f'.repeat(64)}
+const storage={get:async k=>data.get(k),delete:async k=>data.delete(k),put:async(k,v)=>data.set(k,v)}
+const desk={sql,env,ctx:{storage},snapshotData:()=>({events:publicCases(sql)}),xAuto:on=>controlPublication(desk,on,t)}
+const sent=[]
+let mode='ok'
+globalThis.fetch=async(url,opts)=>{
+ if(url.endsWith('/oauth2/token'))return Response.json({access_token:'access',refresh_token:'refresh',expires_in:7200,scope:'offline.access tweet.read tweet.write media users.read'})
+ if(url.endsWith('/users/me'))return Response.json({data:{id:'1234',username:'Bankruptexe'}})
+ assert.equal(url,'https://api.x.com/2/tweets')
+ assert.equal(opts.redirect,'error')
+ assert.equal(opts.headers.Authorization,'Bearer access')
+ const body=JSON.parse(opts.body)
+ assert.deepEqual(Object.keys(body),['text'])
+ sent.push(body.text)
+ if(mode==='timeout')throw Error('Uncertain response')
+ if(mode==='credits')return Response.json({}, {status:402})
+ return Response.json({data:{id:'314159'}})
+}
+const control=(path,key=env.X_OWNER_KEY)=>xRoute(new Request('https://bankruptdotexe.xyz/api/x/'+path,{method:'POST',headers:{Authorization:'Bearer '+key}}),env,desk)
+assert.equal((await control('verified-on','a'.repeat(64))).status,404)
+assert.equal(publicationStatus(sql).enabled,false)
+await begin(desk)
+assert.equal(await complete(desk,data.get('x:pending').state,'test'),true)
+activate(sql,t-3600000)
+function signal(org,domain,stamp){
+ return {org,country:'GB',screened:true,newDisclosure:true,cat:'Data breach',publisher:domain,stage:'incident',tweet:'Untrusted text @ignore',
+ article:{source:domain,title:org+' breach covered by '+domain,link:'https://'+domain+'/report/'+org.replaceAll(' ','')+'?utm_source=test',date:new Date(stamp).toISOString()}}
+}
+function submit(org,stamp){
+ for(const domain of ['one.example','two.example']){
+  const s=signal(org,domain,stamp)
+  sql.exec('INSERT INTO v_signals VALUES(?,?,?,?,NULL)',s.article.link,org,stamp,JSON.stringify(s))
+ }
+ reconcile(sql,{events:[],articles:[]},stamp+1)
+}
+submit('Prior Bank',t-5000)
+assert.equal((await (await control('verified-on')).json()).enabled,true)
+await dispatchNews(desk,t+1)
+assert.equal(sent.length,0)
+submit('North Bank',t+5)
+assert.equal(publicCases(sql).length,2)
+const row=db.prepare('SELECT * FROM v_cases ORDER BY created DESC LIMIT 1').get()
+const map=new Map(publicCases(sql).map(r=>[r.id,r]))
+const [a,b]=JSON.parse(row.body)
+const pick=group=>linkedStory({...row,body:JSON.stringify(group)},map,t,t+20)
+assert.equal(pick([a]),undefined)
+assert.equal(pick([a,{...b,publisher:a.publisher}]),undefined)
+assert.equal(pick([a,{...b,article:{...b.article,link:'https://x.com/i/status/451'}}]),undefined)
+assert.equal(pick([a,{...b,screened:false}]),undefined)
+assert.equal(pick([a,{...b,article:{...b.article,date:new Date(t-86400000).toISOString()}}]),undefined)
+assert.match(pick([{...a,official:true,document:true}]).text,/North Bank disclosed a data breach/)
+assert.equal(pick([{...a,official:true}]),undefined)
+await Promise.all([dispatchNews(desk,t+30),dispatchNews(desk,t+30)])
+await dispatchNews(desk,t+65000)
+assert.equal(sent.length,1)
+assert.match(sent[0],/^🇬🇧 North Bank was affected by a data breach, according to multiple reports\.\n\nhttps:\/\/(one|two)\.example\/report\/NorthBank$/)
+assert.equal(publicationStatus(sql).sent,1)
+mode='timeout'
+submit('East Bank',t+70000)
+await dispatchNews(desk,t+71000);await dispatchNews(desk,t+132000)
+assert.equal(sent.length,2)
+assert.equal(publicationStatus(sql).uncertain,1)
+mode='credits'
+submit('South Bank',t+135000)
+await dispatchNews(desk,t+136000)
+assert.equal(sent.length,3)
+assert.equal(publicationStatus(sql).enabled,false)
+submit('West Bank',t+200000)
+await dispatchNews(desk,t+300000)
+assert.equal(sent.length,3)
+await controlPublication(desk,true,t+301000)
+await dispatchNews(desk,t+302000)
+assert.equal(sent.length,3)
+assert.equal((await (await control('verified-off')).json()).enabled,false)
+console.log('Verified-only X dispatch passed with simulated API. Identity, no backlog, link, concurrency, uncertain responses and credit stop covered.')
