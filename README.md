@@ -14,7 +14,7 @@ Open [Workspace](https://bankruptdotexe.xyz/?view=Workspace) using the second na
 - **Compare** shows first reports on a shared scale and separates losses by currency. Multi-country incidents count once in each affected country. Coverage and disclosure practices vary. Missing amounts and record counts remain unknown.
 - **Reports** makes PDFs in the browser using pdf-lib. Filter by bank, country, category, watchlist and UTC date range. Totals cover the selection. The source appendix covers up to 40 recent incidents and the optional TextRank summary selects from these entries.
 
-Select a bank marker on the globe for its exposure history, source-linked incident timeline, downloadable 1200 × 630 PNG and direct incident link. Stages reflect published wording. The radar highlights new bank reports for 45 seconds. Use its globe control to pause it. Reduced-motion settings suppress the sweep and count-up animations.
+Select a bank marker on the globe for its exposure history, source-linked incident timeline, downloadable 1200 × 630 PNG and direct incident link. Stages reflect published wording. New bank reports highlight the affected markers for 45 seconds. Reduced-motion settings suppress count-up animations.
 
 ### Optional language model summaries
 

@@ -237,7 +237,6 @@ export async function globe(el,C,choose,tip){
  const stamp=Date.now(),days=stamp/864e5
  const tilt=23.44*Math.sin(((stamp-Date.UTC(new Date(stamp).getUTCFullYear(),2,20))/864e5)/365.2422*2*Math.PI)
  uniforms.sunDir.value.setFromSphericalCoords(1,(90-tilt)*rad,(.5-days%1)*Math.PI*2).applyQuaternion(sphere.quaternion)
- if(!entering)el.style.setProperty('--radar-size',2*R+'px')
  aura.style.width=aura.style.height=(2*r)+'px'
  aura.style.opacity=(entering?ease(clamp((progress-.78)/.22,0,1)):1)*Math.max(0,1-Math.abs(r/R-1)*12)
  Object.assign(cam,{left:-cx/r,right:(viewWidth-cx)/r,top:(cy+topPad)/r,bottom:(cy+topPad-viewHeight)/r})

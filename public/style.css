@@ -471,17 +471,7 @@ dialog::backdrop{background:#00090870;backdrop-filter:blur(2px)}
 #latest>.line{gap:6px;padding-block:11px}
 #latest>.line .tool{width:30px;height:30px;color:#80eeb6}
 #latest>.line h2{margin:0}
-#globe.scanning:not(#hero.revealing #globe,#hero.behind #globe,#hero.war #globe)::after{
- content:'';position:absolute;pointer-events:none;border-radius:50%;left:50%;top:50%;
- width:var(--radar-size,0px);height:var(--radar-size,0px);
- background:conic-gradient(from 0deg,transparent 307deg,#46ffaf0d 337deg,#52ffaf25 359.5deg,#acffcf84 359.8deg,transparent);
- animation:sweep 10s linear infinite;mix-blend-mode:screen
-}
-@keyframes sweep{from{transform:translate(-50%,-50%) rotate(0)}to{transform:translate(-50%,-50%) rotate(360deg)}}
-#globe.scanning .bankPin.burst{border-color:#fcffd9;background:#b2ffd0;color:#051b0c;box-shadow:0 0 15px #9bffbd}
-#globe.scanning .bankPin.burst:before{animation:radarPing 2.25s ease-out infinite}
-@keyframes radarPing{from{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(3)}}
-@media(prefers-reduced-motion:reduce){#globe.scanning::after{display:none}#globe.scanning .bankPin.burst:before{animation:none}}
+#globe .bankPin.burst{border-color:#fcffd9;background:#b2ffd0;color:#051b0c;box-shadow:0 0 15px #9bffbd}
 .dxWorkspace,.dxExposure{--mint:#83ffbf;--quiet:#a2c8ba;--edge:#a7f6cb29;line-height:1.5}
 .dxWorkspace{max-width:1480px;margin:auto;padding-bottom:50px}
 .dxTabs,.dxActions,.dxLine,.dxCheck,.dxTab,.dxButton,.dxPlain{display:flex;align-items:center;gap:10px}

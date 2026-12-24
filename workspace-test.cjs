@@ -9,7 +9,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
   p.setDefaultTimeout(9000)
   p.on('pageerror',e=>{errors.push(e.message);console.log(e.message)})
   p.on('console',m=>{if(m.type()==='error'&&!m.text().includes('cloudflareinsights'))console.log(m.text().slice(0,200))})
-  let ai=0,radarPayload
+  let ai=0,nextFeed
   await p.route('**/*',route=>{
    const u=new URL(route.request().url())
    if(u.pathname==='/api/report'){
@@ -19,7 +19,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    }
    if(u.pathname==='/api/chat')return route.abort()
    if(live)return route.continue()
-   if(u.pathname==='/api')return route.fulfill({json:radarPayload||{...require('./tests/feed.json'),reportAI:process.env.TEXT_ONLY!=='1'}})
+   if(u.pathname==='/api')return route.fulfill({json:nextFeed||{...require('./tests/feed.json'),reportAI:process.env.TEXT_ONLY!=='1'}})
    return route.fulfill({path:'public'+(u.pathname==='/'?'/index.html':u.pathname)})
   })
   const shot=async k=>{
@@ -37,9 +37,10 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
   }
   await p.goto(base);await p.waitForSelector('.bankPin:visible')
   await p.waitForTimeout(650)
-  await shot('radar')
-  await click('radar');assert.equal(await p.locator('#globe.scanning').count(),0)
-  await click('radar')
+  await shot('globe')
+  assert.equal(await p.locator('#globe.scanning,[data-a="radar"]').count(),0)
+  assert.equal(await p.locator('#globe').evaluate(el=>getComputedStyle(el,'::after').animationName),'none')
+  await p.locator('[data-a="world"]:visible').first().waitFor()
   await click('go:Workspace');await shot('desk')
   await pick('personalCountry','IN')
   await desk('network');await shot('network')
@@ -75,13 +76,13 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await p.waitForFunction(()=>localStorage.desk)
    assert.equal(await p.locator('.bankPin.burst').count(),0)
    const now=new Date().toISOString()
-   const simulated={id:'B_radar',org:'Example Bank',title:'Example Bank discloses disruption',cat:'Disruption',c:['FR'],coverage:'Feed',date:now.slice(0,10),confidence:'Reported',links:[]}
+   const simulated={id:'B_newReport',org:'Example Bank',title:'Example Bank discloses disruption',cat:'Disruption',c:['FR'],coverage:'Feed',date:now.slice(0,10),confidence:'Reported',links:[]}
    const article={id:simulated.id,title:simulated.title,date:now,source:'Fixture',link:'https://example.org/news'}
-   radarPayload={intel:{version:2,created:now,events:[simulated],history:[],articles:[article]}}
+   nextFeed={intel:{version:2,created:now,events:[simulated],history:[],articles:[article]}}
    await p.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')))
    await p.waitForSelector('.bankPin.burst[data-country="FR"]',{state:'attached'})
    assert.match(await p.textContent('#arrival'),/Example Bank/)
-   console.log('A new bank report triggered a radar pulse and alert.')
+   console.log('A new bank report highlighted the marker and triggered an alert.')
   }
   assert.deepEqual(errors,[]);console.log(width,'workspace, persistence, deep links, network, share card, PDF and comparison passed. Mocked AI calls',ai)
   await p.close()

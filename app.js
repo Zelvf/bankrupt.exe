@@ -8,8 +8,8 @@ import {bank} from './bank'
 import {isBank,bankTarget,bankAlerts} from './bank-targets.mjs'
 import {globe} from './globe'
 import {assemble} from './stories'
-import {Search,ChevronDown,CalendarDays,Earth,Globe,SlidersHorizontal,Download,Shield,Activity,Radio,ArrowRight,ArrowUpRight,Plus,Minus,Maximize,Rotate3d,Mountain,Satellite,RotateCcw,Info,Layers,Building2,X,ChevronRight,Sparkles,Share2,MapPin,ChartNoAxesCombined,Landmark,Newspaper,Telescope,BrainCircuit,Infinity as AllTime,ArrowLeft,Clock,CalendarRange,MapPinOff,ScanEye,Box,Bell,History,Volume2,VolumeX,Play,Pause,MessagesSquare,Bookmark,BookmarkCheck,Fingerprint,Coins,Terminal,Code,MonitorPlay,Command,Rewind,SkipBack,SkipForward,Grid3X3,Flame,Moon,LayoutDashboard,Network,FileText,Radar,Check} from 'lucide'
-const icons={Search,ChevronDown,CalendarDays,Earth,Globe,SlidersHorizontal,Download,Shield,Activity,Radio,ArrowRight,ArrowUpRight,Plus,Minus,Maximize,Rotate3d,Mountain,Satellite,RotateCcw,Info,Layers,Building2,X,ChevronRight,Sparkles,Share2,MapPin,ChartNoAxesCombined,Landmark,Newspaper,Telescope,BrainCircuit,AllTime,ArrowLeft,Clock,CalendarRange,MapPinOff,ScanEye,Box,Bell,History,Volume2,VolumeX,Play,Pause,MessagesSquare,Bookmark,BookmarkCheck,Fingerprint,Coins,Terminal,Code,MonitorPlay,Command,Rewind,SkipBack,SkipForward,Grid3X3,Flame,Moon,LayoutDashboard,Network,FileText,Radar,Check}
+import {Search,ChevronDown,CalendarDays,Earth,Globe,SlidersHorizontal,Download,Shield,Activity,Radio,ArrowRight,ArrowUpRight,Plus,Minus,Maximize,Rotate3d,Mountain,Satellite,RotateCcw,Info,Layers,Building2,X,ChevronRight,Sparkles,Share2,MapPin,ChartNoAxesCombined,Landmark,Newspaper,Telescope,BrainCircuit,Infinity as AllTime,ArrowLeft,Clock,CalendarRange,MapPinOff,ScanEye,Box,Bell,History,Volume2,VolumeX,Play,Pause,MessagesSquare,Bookmark,BookmarkCheck,Fingerprint,Coins,Terminal,Code,MonitorPlay,Command,Rewind,SkipBack,SkipForward,Grid3X3,Flame,Moon,LayoutDashboard,Network,FileText,Check} from 'lucide'
+const icons={Search,ChevronDown,CalendarDays,Earth,Globe,SlidersHorizontal,Download,Shield,Activity,Radio,ArrowRight,ArrowUpRight,Plus,Minus,Maximize,Rotate3d,Mountain,Satellite,RotateCcw,Info,Layers,Building2,X,ChevronRight,Sparkles,Share2,MapPin,ChartNoAxesCombined,Landmark,Newspaper,Telescope,BrainCircuit,AllTime,ArrowLeft,Clock,CalendarRange,MapPinOff,ScanEye,Box,Bell,History,Volume2,VolumeX,Play,Pause,MessagesSquare,Bookmark,BookmarkCheck,Fingerprint,Coins,Terminal,Code,MonitorPlay,Command,Rewind,SkipBack,SkipForward,Grid3X3,Flame,Moon,LayoutDashboard,Network,FileText,Check}
 const $=s=>document.querySelector(s),html=(s,v)=>$(s).innerHTML=v
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 const icon=(k,size=17)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[k].map(([tag,a])=>'<'+tag+' '+Object.entries(a).map(([k,v])=>k+'="'+v+'"').join(' ')+'/>').join('')}</svg>`
@@ -216,8 +216,7 @@ function facts(){
  return indexBadge()+'<p>A 7-day measure of public reporting. It cannot predict the safety of any bank.</p>'+['Frequency · 4 per incident, up to 40','Reach · 5 per country, up to 25','Severity · 5 per disruption, theft or ransomware incident, up to 20','Impact · 5 per quantified monetary or record loss, up to 15'].map((label,i)=>'<div class="split"><span>'+label+'</span><strong>+'+d.factors[i]+'</strong></div>').join('')+'<p>0–20 Minimal · 21–40 Guarded · 41–60 Elevated · 61–80 Severe · 81–100 Critical</p><p>'+d.single+' of '+d.week.length+' incidents have only one linked report. Publication delays and missing figures can lower the score.</p>'+listRows(d.week)
 }
 const desk=workspace({state:()=>({data,C,rows:banksNow()}),esc,btn,tool,icon,geo,locations,external:(...args)=>external(...args),go,matched,listRows,launch:launchRow})
-let radar=true,burstTimer
-try{radar=localStorage.getItem('bexe.radar')!=='off'}catch{}
+let burstTimer
 function dossier(r){
  const history=banksNow().filter(x=>x.org===r.org&&r.org!=='Not available'&&x.c.some(k=>r.c.includes(k)))
  const group=actor(r)
@@ -501,8 +500,7 @@ function report(p,d,global=false){
 const tag=r=>'<span class="tag '+(r?.confidence||'')+'">'+(r?.confidence||'News')+'</span>'
 const empty=()=>'<div class="empty"><h3>No matching records</h3><p>Try a wider date range or clear the filters.</p>'+btn('clear','Show all time','pill')+'</div>'
 function controls(){
- $('#globe').classList.toggle('scanning',radar&&!inReplay)
- html('#tools',tool('radar','Radar',radar?'Pause live radar':'Enable live radar',radar?'on':'')+tool('world','Earth','World · reset camera and location')+tool('plus','Plus','Zoom in')+tool('minus','Minus','Zoom out')+tool('spin','Rotate3d','Toggle rotation',spin?'on':'')+tool('full','Maximize','Full screen'))
+ html('#tools',tool('world','Earth','World · reset camera and location')+tool('plus','Plus','Zoom in')+tool('minus','Minus','Zoom out')+tool('spin','Rotate3d','Toggle rotation',spin?'on':'')+tool('full','Maximize','Full screen'))
  html('#modes',['Signals · solar lighting','Terrain','Satellite · solar lighting','Wireframe','Incident heatmap','Night lights'].map((v,i)=>tool('mode:'+i,['Activity','Mountain','Satellite','Grid3X3','Flame','Moon'][i],v,mode===i?'on':'')).join(''))
 }
 function insight(k){
@@ -721,7 +719,6 @@ document.onclick=e=>{
  if(!b.dataset.a)return
  const [a,v]=b.dataset.a.split(':'),[k,y]=(v||'').split('=')
  if(a==='desk')return desk.click(v,b)
- if(a==='radar'){radar=!radar;try{localStorage.setItem('bexe.radar',radar?'on':'off')}catch{}controls();return}
  if(a==='showForecast'){hub.close();if(roomItems.length)endRoom();return go('Outlook')}
  if(a==='explainForecast'){openHub('analyst');if(!pending)return ask('Explain today’s daily forecast');return}
  if(a==='hub'){if(center.matches(':popover-open'))center.hidePopover();return openHub(v)}
