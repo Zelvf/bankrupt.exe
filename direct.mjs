@@ -20,13 +20,15 @@ export const routes=[
  ['Europa Press','es','https://www.europapress.es/rss/rss.aspx?ch=136'],
  ['CIO Africa','en','https://cioafrica.co/feed/'],
  ['Bangkok Post','en','https://www.bangkokpost.com/rss/data/business.xml'],
- ['Malay Mail','en','https://www.malaymail.com/feed/rss/money']
+ ['Malay Mail','en','https://www.malaymail.com/feed/rss/money'],
+ ['Japan Exchange · TDnet','ja','https://www.release.tdnet.info/inbs/','tdnet'],
+ ['Nasdaq Company News','en','https://www.nasdaq.com/feed/rssoutbound?category=Company%20News']
 ]
 const alternate={
  'NSE India':'https://nsearchives.nseindia.com/content/RSS/Online_announcements.xml',
  'Resona Bank':'https://www.resonabank.co.jp/about/newsrelease/'
 }
-const pdfHosts=new Set(['nsearchives.nseindia.com','nsearchives.nseindia.in','www.resona-gr.co.jp','www.rbi.org.in','www.fsa.go.jp','www.bankofengland.co.uk','www.ecb.europa.eu','www.federalreserve.gov'])
+const pdfHosts=new Set(['www.release.tdnet.info','nsearchives.nseindia.com','nsearchives.nseindia.in','www.resona-gr.co.jp','www.rbi.org.in','www.fsa.go.jp','www.bankofengland.co.uk','www.ecb.europa.eu','www.federalreserve.gov'])
 const valid=(u,host)=>u.protocol==='https:'&&u.hostname===host&&!u.port&&!u.username&&!u.password&&u.pathname!=='/'&&u.href.length<1024
 async function read(url,max,timeout=8000){
  const res=await fetch(url,{redirect:'manual',signal:AbortSignal.timeout(timeout),headers:{'User-Agent':'Bankrupt.exe news desk (https://bankruptdotexe.xyz)'}})
@@ -64,6 +66,17 @@ export async function readPDF(item,ai){
  return {...item,summary:cleanText(item.summary,220)+' '+excerpt,pdf:true}
 }
 function parse(raw,kind){
+ if(kind==='tdnet'){
+  const d=raw.match(/id="kaiji-date-1">(\d{4})年(\d{1,2})月(\d{1,2})日/)
+  if(!d)return []
+  const date=[d[1],d[2].padStart(2,'0'),d[3].padStart(2,'0')].join('-')
+  return raw.split('<tr>').flatMap(row=>{
+   const time=row.match(/kjTime"[^>]*>(\d\d:\d\d)/)?.[1]
+   const org=row.match(/kjName"[^>]*>([^<]+)/)?.[1].trim()
+   const doc=row.match(/kjTitle"[^>]*><a href="(\d+\.pdf)"[^>]*>([^<]+)/)
+   return time&&org&&doc?[{title:org+' · '+doc[2],link:doc[1],pubDate:date+'T'+time+':00+09:00'}]:[]
+  })
+ }
  if(kind==='resona')return [...raw.matchAll(/<a\s+href="(?:https:\/\/www\.resona-gr\.co\.jp)?(\/holdings\/news\/newsrelease[^"]*?\/(\d{4})(\d{2})(\d{2})[^"]*?\.pdf)"[^>]*>\s*<span>([^<]+)<\/span>/gi)]
   .map(([,link,y,m,d,title])=>({link,title,pubDate:y+'-'+m+'-'+d+'T00:00:00Z',dateOnly:true}))
  if(/<!ENTITY/i.test(raw))throw Error('Invalid feed')
@@ -73,7 +86,21 @@ function parse(raw,kind){
 }
 export async function directFeed(route,now=Date.now()){
  const [source,lang,url,kind,bank]=route
- const raw=await (await read(url,2000000)).text()
+ let raw
+ if(kind==='tdnet'){
+  // The exchange may have no publications yet on a weekend or before market open.
+  const today=now+9*3600000
+  for(let offset=0;offset<=4;offset++){
+   const d=new Date(today-offset*day)
+   if(d.getUTCDay()===0||d.getUTCDay()===6)continue
+   const stamp=d.toISOString().slice(0,10).replaceAll('-','')
+   try{
+    raw=await (await read(url+'I_list_001_'+stamp+'.html',2000000,4500)).text()
+    if(raw.includes('kjTitle'))break
+   }catch(e){if(e.message!=='HTTP 404')throw e}
+  }
+ }else raw=await (await read(url,2000000)).text()
+ if(!raw)throw Error('No bulletin')
  let seen=0
  const items=[]
  const base=new URL(url)
@@ -104,6 +131,7 @@ export async function collectDirect(slot,world){
  const pending=new Set(world.checkedRoutes?routes.filter(r=>!world.checkedRoutes.has(r[0])).slice(0,5):[])
  await Promise.all(routes.map(async(route,i)=>{
   if(!pending.has(route)&&(i===0?minute%2:i%5!==minute%5))return
+  if(world.cooldown?.has(route[0]))return
   const [source,lang]=route
   const check={source,lang,via:'Direct',seen:0,ok:false}
   for(let n=0;n<2;n++)try{

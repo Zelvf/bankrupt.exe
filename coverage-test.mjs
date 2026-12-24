@@ -98,3 +98,7 @@ await editNews(sql,{toMarkdown:async()=>[{data:'Resona Bank confirmed cyberattac
 assert.equal(calls,2)
 assert.equal(coverageStatus(sql).reviews[0].outcome,'PDF · evidence')
 console.log('Recovery schedule, early/verified delivery, two chats, old attacks, stale silence, matching, watchdog, PDF and AI verification passed.')
+globalThis.fetch=async()=>new Response('<div id="kaiji-date-1">2026年12月24日</div><tr><td class="odd kjTime" noWrap>10:10</td><td class="odd kjName" noWrap>テスト銀行</td><td class="kjTitle" align="left"><a href="140120261224000000.pdf">不正アクセスを確認</a></td></tr>')
+const filings=await directFeed(routes.find(r=>r[3]==='tdnet'),now)
+assert.equal(filings.items[0].date,'2026-12-24T01:10:00.000Z')
+assert.equal(filings.items[0].link,'https://www.release.tdnet.info/inbs/140120261224000000.pdf')

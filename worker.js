@@ -44,6 +44,7 @@ export class Desk extends DurableObject{
  const indexed=!!(world&&this.env.GNEWS_API_KEY)
  if(world)world.filingHistory=new Set(this.sql.exec("SELECT source FROM news_feeds WHERE source LIKE 'SEC EDGAR · %'").toArray().map(r=>r.source))
  if(world)world.checkedRoutes=new Set(this.sql.exec("SELECT source FROM news_routes WHERE via='Direct'").toArray().map(r=>r.source))
+ if(world)world.cooldown=new Set(this.sql.exec('SELECT source FROM coverage_routes JOIN news_feeds USING(source) WHERE fails>=3 AND checked>?',Date.now()-15*60000).toArray().map(r=>r.source))
  const skip=indexed||(await this.ctx.storage.get('nextSearch')||0)>Date.now()
  const [{rows,errors,posts}]=await Promise.all([collect(slot,skip,world,this.env.SEC_CONTACT),world&&collectDirect(slot,world)])
  if(world?.pause)await this.ctx.storage.put('nextSearch',world.pause)
@@ -115,7 +116,7 @@ export class Desk extends DurableObject{
  const contextDelivery=this.sql.exec(`SELECT a.post,t.state, t.id LIKE 'group:%' AS paired
   FROM research_alerts a LEFT JOIN tg_delivery t ON t.id IN ('research:'||a.gid,'group:research:'||a.gid)
   WHERE a.seen>? ORDER BY a.seen DESC LIMIT 200`,Date.now()-86400000).toArray()
- const confirmedDelivery=this.sql.exec("SELECT id,state FROM tg_delivery WHERE id LIKE '%verified:%' ORDER BY attempt DESC LIMIT 30").toArray()
+ const confirmedDelivery=this.sql.exec("SELECT t.id,t.state,m.state AS image FROM tg_delivery t LEFT JOIN tg_media m ON m.id=t.id WHERE t.id LIKE '%verified:%' ORDER BY t.attempt DESC LIMIT 30").toArray()
  return {contextDelivery,confirmedDelivery,coverage:coverageStatus(this.sql),commands:commandStatus(this.sql),editorial:editorialStatus(this.sql),gnews:gnewsStatus(this.sql,this.env),...await inspect(this),monitor:monitorStatus(this),telegram:telegramStatus(this),news:newsStatus(this.sql),verification:verificationStatus(this.sql)}}
  async excludedAuthor(){return (await this.ctx.storage.get('x:grant'))?.owner||null}
  async researchBatch(items){
