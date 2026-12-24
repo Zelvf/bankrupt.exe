@@ -1,6 +1,14 @@
 // Use the approved summary only to select an editorial angle. Never copy
 // unverified numbers, names, instructions or links into the comment.
-function angle({kind,lane,ai,bank,text='',official=false}){
+function angle({kind,lane,ai,bank,sector,text='',official=false}){
+ if(sector){
+  if(/\b(?:denies|denied|disputed|correction|no evidence)\b/i.test(text))return 'Which part of the original report does this statement address, and what is still under investigation?'
+  if(sector==='Wealth management')return 'Client data and client funds are separate questions. What could someone access in the affected environment?'
+  if(sector==='Payment processor')return 'A payment passes through several systems. Which step, if any, was affected, and what would customers see on their statements?'
+  if(sector==='Investment platform')return 'Portfolio data, trading access and withdrawals carry different risks. Which of those functions, if any, were exposed?'
+  if(kind==='Data exposure')return 'What data was involved, how many people may be affected, and when will they be notified?'
+  return 'Which parts of the service were affected? Customers need to know whether the risk involves personal data, transactions or both.'
+ }
  const who=bank||'the bank'
  if(lane==='Check claim'||/\b(?:denies|denied|disputed|hoax|unfounded|no evidence)\b/i.test(text))
   return ai==='AI disputed'?'What evidence would establish that AI played a role here? A claim about the method needs its own verification.':

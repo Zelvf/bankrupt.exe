@@ -1,3 +1,4 @@
+import {sectors} from './finance-coverage.mjs'
 import {quoteButton,quoteComment,quoteSection} from './quote-comment.mjs'
 // The private service supplies categories, source IDs and a bounded original draft.
 // The receiver controls all links, labels, buttons and destinations.
@@ -6,7 +7,7 @@ import {banks} from './signals.mjs'
 import {bankAccounts} from './x-rules.mjs'
 const known=new Set([...banks.map(b=>b[0]),...bankAccounts.values(),'Crédit Mutuel Arkéa'])
 const types=new Set(['Ransomware','Theft','Data exposure','Disruption','Cyber incident','Service notice','Investigation','Sector context'])
-const lanes=new Set(['Bank lead','Context','Service notice','Check claim','Possible update','Unverified lead'])
+const lanes=new Set(['Bank lead','Context','Financial services','Service notice','Check claim','Possible update','Unverified lead'])
 const aiClaims=new Set(['AI disputed','Possible defensive AI','AI mentioned · unverified'])
 const id=s=>typeof s==='string'&&/^[1-9]\d{0,21}$/.test(s)
 const day=86400000
@@ -21,17 +22,20 @@ export function queueAlerts(sql,items,now=Date.now()){
  sql.exec('DELETE FROM research_alerts WHERE seen<?',now-day)
  for(const item of items){
   if(!item||!id(item.post)||!id(item.gid)||!Number.isSafeInteger(item.seen)||item.seen<now-day||item.seen>now+30000||!types.has(item.kind)||!lanes.has(item.lane))continue
-  const bank=known.has(item.bank)?item.bank:'Bank unidentified'
-  const caution=item.lane==='Check claim'?'The claim is disputed. Check the original statement.':
+  const finance=item.lane==='Financial services'
+  if(finance&&(!sectors.has(item.sector)||item.bank||item.disclosure))continue
+  const bank=!finance&&known.has(item.bank)?item.bank:undefined
+  const sector=finance?item.sector:undefined
+  const caution=finance?'Financial services report. Check the source before posting.':item.lane==='Check claim'?'The claim is disputed. Check the original statement.':
    item.lane==='Service notice'?'A service notice alone does not confirm an attack.':
    item.lane==='Context'?'Sector news. No individual incident confirmed.':
    item.lane==='Possible update'?'Possible follow-up to an earlier incident. Verify before sharing.':
    'Check the source before sharing. The scope and cause are unconfirmed.'
-  const note=['Unverified X lead · '+bank,item.kind+(aiClaims.has(item.ai)?' · '+item.ai:''),caution].join('\n')
+  const note=['Unverified X lead · '+(sector||bank||'Bank unidentified'),item.kind+(aiClaims.has(item.ai)?' · '+item.ai:''),caution].join('\n')
   const added=sql.exec('INSERT OR IGNORE INTO research_alerts VALUES(?,?,?,?) RETURNING gid',item.gid,item.post,item.seen,note).toArray()[0]
   if(added&&formatDraft(item.copy)){
    const {label,reason,text}=item.copy
-   sql.exec('INSERT INTO alert_copy VALUES(?,?,?)',added.gid,JSON.stringify({label,reason,text,kind:item.kind,lane:item.lane,bank:known.has(item.bank)?bank:undefined,ai:aiClaims.has(item.ai)?item.ai:undefined}),item.seen)
+   sql.exec('INSERT INTO alert_copy VALUES(?,?,?)',added.gid,JSON.stringify({label,reason,text,kind:item.kind,lane:item.lane,bank,sector,ai:aiClaims.has(item.ai)?item.ai:undefined}),item.seen)
   }
   accepted.push(item.gid)
  }
@@ -47,7 +51,8 @@ export function nextAlert(sql,chat,prefix,since,now){
  const comment=draft?.mode==='quote'?quoteComment(copy):null
  const original={text:'View original on X',url}
  const advice=comment?quoteSection(comment):draft&&'Post standalone · '+draft.why
- const text=draft?['Unverified X lead · Check the source before posting.',draft.tweet,advice,url].join('\n\n'):r.note+'\n\n'+url
+ const heading=copy?.sector?'Unverified X lead · '+copy.sector+'\nCheck the source before posting.':'Unverified X lead · Check the source before posting.'
+ const text=draft?[heading,draft.tweet,advice,url].join('\n\n'):r.note+'\n\n'+url
  const buttons=comment?[quoteButton(comment),original]:draft?[{text:'Copy draft',copy_text:{text:draft.tweet}},original]:[original,{text:'Copy note',copy_text:{text:r.note}}]
  return {id:prefix+'research:'+r.gid,body:{chat_id:chat,text,allow_paid_broadcast:false,link_preview_options:{is_disabled:false,url,show_above_text:false},
   reply_markup:{inline_keyboard:comment?[buttons,[{text:'Copy summary',copy_text:{text:draft.tweet}}]]:[buttons]}}}

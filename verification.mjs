@@ -97,6 +97,8 @@ export function newsSignal(sql,item,answer,language){
 // Only service-binding traffic can reach this boundary. Never accept publisher
 // names, URLs, coordinates or public prose from a social post.
 export function xSignal(sql,item,now=Date.now()){
+ // Nonbank research alerts cannot vote, create incidents or add context links.
+ if(item.lane==='Financial services'||item.sector)return false
  const d=item.disclosure
  // Other X leads can add a context link to a corroborated story.
  // They never cast a publisher vote, provide a location or create a case.
