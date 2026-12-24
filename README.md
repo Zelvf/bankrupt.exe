@@ -4,6 +4,12 @@
 
 An interactive globe of publicly reported attacks targeting banks. The Three.js frontend, Cloudflare Worker, SQLite-backed Durable Object and source adapters live in this repository.
 
+## Private X monitoring · disabled
+
+[Owner inbox](https://bankruptdotexe.xyz/api/x/preview) · [Operation and cost controls](X-MONITOR.md)
+
+The filtered stream is locked in source. No live search, paid counts, AI inference for social leads or publishing runs in this release. The owner inbox displays private alerts separately from the public incident feed.
+
 ## Private X drafts · Version 3.1
 
 This release is locked to preview mode. The existing minute importer compares bank-only snapshots, suppresses old stories and duplicate coverage, and prepares text drafts for first reports and material changes. It also prepares daily reporting figures, available forecasts, volume alerts and package-version updates. Opening a draft never calls X. Source links and incident links are for review and are separate from the proposed text. Graphics can be downloaded from the associated incident in the globe.

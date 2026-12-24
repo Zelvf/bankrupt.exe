@@ -1,3 +1,6 @@
+import {initLeads,purge} from './x-leads.mjs'
+import {settings} from './x-rules.mjs'
+import {monitorStatus,tick} from './x-monitor.mjs'
 import {begin,complete,xRoute,configured} from './x-oauth.mjs'
 import {initX,enqueue,dispatch,inspect} from './x-outbox.mjs'
 import {publishEdition,summarize} from './editions.mjs'
@@ -13,8 +16,10 @@ export class Desk extends DurableObject{
  sql=this.ctx.storage.sql
  constructor(ctx,env){super(ctx,env)
  initX(this.sql)
+ initLeads(this.sql)
  this.sql.exec('CREATE TABLE IF NOT EXISTS morning(day TEXT PRIMARY KEY,body TEXT);CREATE TABLE IF NOT EXISTS daily_outlook(day TEXT PRIMARY KEY,body TEXT);CREATE TABLE IF NOT EXISTS intelligence(id INTEGER PRIMARY KEY,body TEXT);CREATE TABLE IF NOT EXISTS reports(url TEXT PRIMARY KEY,data TEXT,seen TEXT);CREATE TABLE IF NOT EXISTS revisions(url TEXT,data TEXT,seen TEXT);CREATE TABLE IF NOT EXISTS runs(at TEXT PRIMARY KEY,info TEXT)')}
  async refresh(slot){
+ if(slot.slice(11,16)==='00:00')purge(this.sql)
  const {rows,errors,posts}=await collect(slot,(await this.ctx.storage.get('nextSearch')||0)>Date.now())
  if(posts)await this.ctx.storage.put('social',posts)
  if(errors.includes('Bank search'))await this.ctx.storage.put('nextSearch',Date.now()+15*60000)
@@ -66,7 +71,8 @@ export class Desk extends DurableObject{
  }
  async xBegin(){return begin(this)}
  async xComplete(state,code){return complete(this,state,code)}
- async xStatus(){return inspect(this)}
+ async xStatus(){return {...await inspect(this),monitor:monitorStatus(this)}}
+ async xMonitor(){return tick(this)}
  reports(){return this.sql.exec('select * from reports order by seen desc limit 5000').toArray().filter(r=>!withdrawn.has(r.url)).map(r=>({...JSON.parse(r.data),seen:r.seen}))}
  snapshotData(){
  return this.cache??=JSON.parse(this.sql.exec('select body from intelligence order by id').toArray().map(x=>x.body).join('')||'null')
@@ -125,7 +131,11 @@ export class Desk extends DurableObject{
  return {edition,forecast:this.forecast(),posts:(await this.ctx.storage.get('social')||[]).filter(p=>!withdrawn.has(p.link)),withdrawn:[...withdrawn],runs,rows:compact&&intel?[]:this.reports(),intel}
  }}
 const desk=e=>e.DB.getByName('news')
-export default {async scheduled(c,e){await desk(e).refresh(new Date(c.scheduledTime).toISOString())},async fetch(r,e){
+export default {async scheduled(c,e){
+ const jobs=[desk(e).refresh(new Date(c.scheduledTime).toISOString())]
+ if(configured(e)&&settings(e))jobs.push(desk(e).xMonitor().catch(()=>console.warn('Monitoring paused')))
+ await Promise.all(jobs)
+},async fetch(r,e){
  const url=new URL(r.url)
  if(url.pathname.startsWith('/api/x/'))return xRoute(r,e,desk(e))
  const ip=r.headers.get('CF-Connecting-IP')||'local'
