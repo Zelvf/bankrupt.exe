@@ -78,10 +78,24 @@ export async function globe(el,C,choose,tip){
  if(mode<3.)col+=vec3(.19,.43,.46)*sheen*(1.-m.r);
  col+=m.g*vec3(.15,.56,.37)*(mode==2.?.22:1.)+m.b*vec3(.33,.6,.18);
  col+=vec3(.012,.27,.19)*pow(edge,2.3)+vec3(.43,.98,.69)*pow(edge,11.);
- // A moving shadow leaves the leading rim visible before the continents emerge.
- float opening=smoothstep(-.46,.46,N.x+.12*N.y+3.2*reveal-1.5);
- vec3 shadow=vec3(.001,.009,.009)+pow(edge,7.)*vec3(.04,.47,.28)*(.65+.35*N.x);
- gl_FragColor=vec4(mix(shadow,col,opening),1.);
+ // Raking light over the North Atlantic, then blend back into live daylight.
+ if(reveal<1.){
+  float ignite=smoothstep(.0,.28,reveal);
+  float spread=smoothstep(.1,.5,reveal);
+  float facing=dot(terrain,vec3(-.66,.75,0.));
+  float dawn=smoothstep(.58,1.,facing);
+  float rim=pow(edge,8.);
+  float arc=pow(max(dot(N,vec3(-.66,.75,0.)),0.),10.);
+  vec3 ice=vec3(.22,1.,.75);
+  vec3 surface=vec3(.006,.022,.024)+vec3(.085,.22,.20)*m.r*(.25+lum+relief);
+  float lights=dot(dark,vec3(.299,.587,.114));
+  surface+=vec3(.39,1.,.88)*smoothstep(.105,.86,lights);
+  surface+=dawn*(.24+.95*lum+.2*m.r)*ice;
+  vec3 opening=surface*spread+ice*rim*(.12+.14*spread+arc*1.9)*(.34+.66*ignite);
+  opening+=ice*pow(edge,2.4)*(.018+.86*arc)*ignite;
+  col=mix(opening,col,smoothstep(.64,1.,reveal));
+ }
+ gl_FragColor=vec4(col,1.);
  }`})
  const sphere=new T.Mesh(new T.SphereGeometry(1,192,128).rotateY(-Math.PI/2),mat)
  scene.add(sphere)
@@ -89,17 +103,27 @@ export async function globe(el,C,choose,tip){
  el.append(renderer.domElement,overlay)
  let w,H,R,lat=23,lon=24,z=1,goal=[23,24,1],dirty=true,counts={},recent=new Set(),banks=false,sel='',spin=false,marks=[],last=0
  const hero=el.closest('#hero'),aura=el.previousElementSibling
- let entering=!motion&&!hero.inert,started=0,firstPaint=0
+ let entering=!motion&&!hero.inert&&!hero.classList.contains('war'),started=0,firstPaint=0
+ const light=document.createElement('span')
+ light.className='sunrise'
+ light.setAttribute('aria-hidden','true')
  function finishEntry(){
   if(!entering)return
   entering=false;dirty=true;uniforms.reveal.value=1
-  el.style.removeProperty('translate');aura.style.removeProperty('translate')
-  el.classList.remove('rolling')
+  hero.classList.remove('revealing')
+  hero.style.removeProperty('--arrival')
+  light.remove()
+  if(w&&H)resize()
+  document.removeEventListener('pointerdown',finishEntry,true)
+  document.removeEventListener('keydown',finishEntry,true)
+  document.removeEventListener('wheel',finishEntry,true)
  }
  if(entering){
-  el.classList.add('rolling')
-  el.addEventListener('pointerdown',finishEntry,{once:true,capture:true})
-  el.addEventListener('keydown',finishEntry,{once:true,capture:true})
+  hero.classList.add('revealing')
+  el.append(light)
+  document.addEventListener('pointerdown',finishEntry,true)
+  document.addEventListener('keydown',finishEntry,true)
+  document.addEventListener('wheel',finishEntry,{capture:true,passive:true})
  }
  const pins=new Map()
  function updatePins({only,pins:labels}){
@@ -157,11 +181,21 @@ export async function globe(el,C,choose,tip){
  for(const [key,node] of pins)if(!visible.has(key))node.hidden=true
  }
  const dpr=Math.min(devicePixelRatio,2)
- new ResizeObserver(()=>{
- w=el.clientWidth;H=el.clientHeight;R=Math.min(w*.463,H*.46)
- renderer.setPixelRatio(dpr);renderer.setSize(w,H)
- overlay.width=w*dpr;overlay.height=H*dpr;g.setTransform(dpr,0,0,dpr,0,0);dirty=true
- }).observe(el)
+ let viewWidth,viewHeight,topPad,wide
+ function resize(){
+  w=el.clientWidth;H=el.clientHeight;R=Math.min(w*.463,H*.46)
+  wide=entering&&innerWidth>940
+  // The opening shot uses the empty space to the right of the normal viewport.
+  const bounds=hero.getBoundingClientRect(),box=el.getBoundingClientRect()
+  topPad=entering&&!wide?Math.min(48,Math.round(box.top-bounds.top)):0
+  viewWidth=entering?Math.ceil(bounds.right-box.left):w
+  viewHeight=entering?Math.ceil(Math.min(bounds.bottom-box.top,H+80))+topPad:H
+  renderer.domElement.style.top=-topPad+'px'
+  renderer.setPixelRatio(dpr);renderer.setSize(viewWidth,viewHeight)
+  overlay.width=w*dpr;overlay.height=H*dpr;g.setTransform(dpr,0,0,dpr,0,0);dirty=true
+ }
+ new ResizeObserver(resize).observe(el)
+ const ease=t=>t*t*(3-2*t)
  const rad=Math.PI/180,clamp=(a,l,u)=>Math.min(u,Math.max(l,a))
  const point=k=>new T.Vector3().setFromSphericalCoords(1,(90-C[k][3])*rad,C[k][4]*rad)
  function frame(t){
@@ -175,32 +209,40 @@ export async function globe(el,C,choose,tip){
  const a=motion?1:.097,delta=((goal[1]-lon)%360+540)%360-180
  lat+=(goal[0]-lat)*a;lon+=delta*a;z+=(goal[2]-z)*a
  dirty=Math.abs(goal[0]-lat)+Math.abs(delta)+Math.abs(goal[2]-z)>.001
- let roll=0
+ const progress=started?clamp((t-started)/2650,0,1):0
+ if(entering&&progress>=1)finishEntry()
+ let cx=w/2,cy=H/2,r=R*(hero.inert?1:z),cameraLat=lat,cameraLon=lon
  if(entering){
-  const progress=started?clamp((t-started)/1850,0,1):0
-  if(progress>=1)finishEntry()
-  else{
-   // Rolling without slip: clockwise angular displacement = travel / radius.
-   const remaining=(1-progress)**2*(1+.65*progress)
-   const distance=remaining*R*2.12
-   roll=distance/R
-   el.style.translate=aura.style.translate=(-distance).toFixed(2)+'px 0'
-   uniforms.reveal.value=clamp((progress-.02)/.85,0,1)
-   dirty=true
-  }
+  const pull=ease(clamp((progress-.04)/.96,0,1))
+  const orbit=progress*(1.52-.52*progress)
+  const initialRadius=wide?Math.min(.82*H,.49*hero.clientWidth):H*.73
+  const closeRadius=Math.max(R*1.48,Math.min(initialRadius,w*.99))
+  const left=wide?w*.34:w*.15
+  // Pull back from a cropped Atlantic horizon while keeping north upright.
+  r=closeRadius+(r-closeRadius)*pull
+  cx=(left+closeRadius)*(1-pull)+cx*pull
+  cy=(closeRadius+H*.008-topPad)*(1-pull)+cy*pull
+  cameraLon=lon-91*(1-orbit)
+  cameraLat=lat+6*(1-orbit)
+  uniforms.reveal.value=progress
+  const flare=ease(clamp(progress/.22,0,1))*(1-ease(clamp((progress-.52)/.43,0,1)))
+  light.style.left=(cx-.66*r)+'px'
+  light.style.top=(cy-.7513*r)+'px'
+  light.style.opacity=String(1.12*flare+.18*(1-progress))
+  hero.style.setProperty('--arrival',ease(clamp((progress-.77)/.23,0,1)))
+  dirty=true
  }
- sphere.rotation.set(lat*rad,-lon*rad,roll,'ZXY')
+ sphere.rotation.set(cameraLat*rad,-cameraLon*rad,0,'XYZ')
  const stamp=Date.now(),days=stamp/864e5
  const tilt=23.44*Math.sin(((stamp-Date.UTC(new Date(stamp).getUTCFullYear(),2,20))/864e5)/365.2422*2*Math.PI)
  uniforms.sunDir.value.setFromSphericalCoords(1,(90-tilt)*rad,(.5-days%1)*Math.PI*2).applyQuaternion(sphere.quaternion)
- aura.style.width=aura.style.height=(2*R)+'px'
- const zoom=hero.inert?1:z
- aura.style.opacity=uniforms.reveal.value**2*Math.max(0,1-Math.abs(zoom-1)*12);const r=R*zoom
- Object.assign(cam,{left:-w/(2*r),right:w/(2*r),top:H/(2*r),bottom:-H/(2*r)})
+ aura.style.width=aura.style.height=(2*r)+'px'
+ aura.style.opacity=(entering?ease(clamp((progress-.78)/.22,0,1)):1)*Math.max(0,1-Math.abs(r/R-1)*12)
+ Object.assign(cam,{left:-cx/r,right:(viewWidth-cx)/r,top:(cy+topPad)/r,bottom:(cy+topPad-viewHeight)/r})
  cam.updateProjectionMatrix();renderer.render(scene,cam)
  el.classList.add('painted')
  g.clearRect(0,0,w,H);marks=[]
- if(entering&&!started&&uniforms.photo.value.image)started=performance.now()
+ if(entering&&!started&&uniforms.photo.value.image&&uniforms.night.value.image)started=performance.now()
  if(entering&&!started&&!firstPaint)firstPaint=performance.now()
  if(entering&&!started&&t-firstPaint>400)started=t
  if(hero.inert||entering)return

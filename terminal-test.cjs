@@ -59,7 +59,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  assert.equal(await p.innerText('#address'),'AbBkpmV3W7LdADZuAb5wMAps4kp2jNJJSzW4t1eZpump')
  const click=a=>p.locator('[data-a="'+a+'"]:visible').first().click()
  const close=()=>p.keyboard.press('Escape')
- assert.equal(await p.locator('#globe.rolling').count(),0)
+ assert.equal(await p.locator('#hero.revealing').count(),0)
  const fc=p.locator('#homeProjection .homeForecast')
  assert.ok(await fc.isVisible())
  assert.ok((await fc.boundingBox()).y<p.viewportSize().height)

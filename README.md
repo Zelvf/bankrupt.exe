@@ -6,7 +6,7 @@ An interactive globe of publicly reported attacks targeting banks. The Three.js 
 
 ## Globe and forecast models · Version 2.2
 
-The main globe shows the provisional worldwide daily and seven-day forecasts. Click the forecast to see the data behind it. Other tabs keep the globe visible but inactive. The rolling entrance plays once on a normal page load and respects the device’s reduced-motion setting. Run `node intro-test.cjs` and `npm run test:terminal` for motion and interface checks.
+The main globe shows the provisional worldwide daily and seven-day forecasts. Click the forecast to see the data behind it. Other tabs keep the globe visible but inactive. The opening Atlantic camera pullback plays once on a normal page load and respects the device’s reduced-motion setting. Run `node intro-test.cjs` and `npm run test:terminal` for motion and interface checks.
 
 ## Daily forecasts
 

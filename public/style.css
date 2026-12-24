@@ -398,7 +398,7 @@ footer{padding-right:calc(var(--chat-x) + 76px)}
 body{isolation:isolate}
 #hero.behind{position:fixed;inset:0 0 0 64px;z-index:-1;height:100dvh;min-height:0;display:block;pointer-events:none}
 #hero.behind #middle{position:absolute;inset:6% 0 0 auto;width:83%;height:auto;max-height:none;margin:0}
-#hero.behind :is(#tools,#modes,#summary,#latest,#replaySlot,#tip,.bankPin),#globe.rolling .bankPin{display:none}
+#hero.behind :is(#tools,#modes,#summary,#latest,#replaySlot,#tip,.bankPin){display:none}
 #hero.behind #globe{opacity:.77}
 #middle:not(:has(#globe.painted)) #aura{visibility:hidden}
 #hero.behind #aura{max-height:none;filter:brightness(.8)}
@@ -411,7 +411,7 @@ body{isolation:isolate}
 #page>p{color:#d6f1e7;text-shadow:0 1px 3px #000,0 0 8px #000}
 #hub,dialog{background:linear-gradient(120deg,#08241eeb,#03120edb);backdrop-filter:blur(8px)}
 dialog::backdrop{background:#00090870;backdrop-filter:blur(2px)}
-#globe.rolling{will-change:translate}
+
 #summary .legend{display:grid;gap:10px;margin-top:18px}
 .homeForecast{display:block;width:100%;text-align:left;border:1px solid #59e89e59;border-radius:14px;background:linear-gradient(120deg,#103529e6,#061b16f2);padding:13px 14px;color:#d0ffe9}
 .homeForecast:hover,.homeForecast:focus-visible{background:#10382ce6;border-color:#78eeb1}
@@ -449,4 +449,19 @@ dialog::backdrop{background:#00090870;backdrop-filter:blur(2px)}
  .homeNumbers b{font-size:21px}
  .homeForecast small{font-size:9px}
  .fcWait{grid-column:1/-1}
+}
+
+/* Opening Atlantic horizon. The live map stays in the same WebGL scene. */
+#hero.revealing #globe{mask-image:none}
+#hero.revealing #globe canvas:first-child{right:auto}
+#hero.revealing .bankPin{display:none}
+#hero.revealing :is(#latest,#replaySlot,#modes,#tools){opacity:var(--arrival,0)!important;pointer-events:none}
+#hero.revealing #globe .sunrise{display:block;position:absolute;pointer-events:none;width:clamp(130px,19vw,300px);aspect-ratio:1;transform:translate(-50%,-50%);background:radial-gradient(circle,#fff 0,#cafff8 1%,#40ffd4cc 3%,#0ef6ac50 12%,#04df9225 28%,transparent 65%);mix-blend-mode:screen}
+.sunrise:before{content:'';position:absolute;top:50%;left:-15%;width:130%;height:2px;background:linear-gradient(90deg,transparent,#82ffe14d 32%,white 50%,#82ffe15c 67%,transparent);filter:blur(.6px)}
+@media(prefers-reduced-motion:no-preference){
+ #hero:not(.behind):not(.war):has(#globe:empty) :is(#latest,#replaySlot,#modes,#tools){visibility:hidden}
+}
+
+@media(max-width:940px){
+ #hero.revealing #globe canvas:first-child{mask-image:linear-gradient(#000 83%,transparent 100%)}
 }
