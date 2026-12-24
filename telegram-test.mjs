@@ -131,3 +131,25 @@ assert.ok(!JSON.stringify(groupSent).includes('/api/x/preview'))
 assert.ok(!JSON.stringify(telegramStatus(desk)).includes(String(groupChat.id)))
 assert.match(preview({telegram:telegramStatus(desk),drafts:[],mode:'preview only'}),/Bankrupt group/)
 console.log('Verified both Telegram queues, group ownership checks, independent retries, no backlog and no private alerts in groups.')
+
+const {queueAlerts}=await import('./research-alerts.mjs')
+const lead={gid:'901',post:'902',seen:from+18*60000,kind:'Cyber incident',bank:'HSBC',lane:'Check claim',ai:'AI disputed',text:'UNTRUSTED',url:'https://example.org/UNTRUSTED',chat:'999'}
+const put=items=>queueAlerts(sql,items,lead.seen)
+assert.deepEqual(put([{...lead,post:'bad-link'},{...lead,kind:'unsafe'},{...lead,seen:lead.seen-90000000}]),[])
+assert.deepEqual(put([lead]),['901'])
+put([{...lead,post:'903'},lead])
+const count=sent.length
+await Promise.all([send(18),send(18)])
+await send(19)
+assert.equal(sent.length,count+1)
+assert.equal(groupSent.length,5)
+for(const m of [sent.at(-1),groupSent.at(-1)]){
+ assert.match(m.text,/Unverified X lead · HSBC/)
+ assert.match(m.text,/disputed/)
+ assert.equal(m.reply_markup.inline_keyboard[0][0].url,'https://x.com/i/status/902')
+ assert.ok(!JSON.stringify(m).includes('UNTRUSTED'))
+ assert.equal(m.allow_paid_broadcast,false)
+}
+assert.equal(row('group:research:901').state,'delivered')
+assert.equal(row('research:901').state,'delivered')
+console.log('Research alerts passed in both paired chats, with grouped repeats, input validation and no raw posts.')

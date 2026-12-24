@@ -8,7 +8,8 @@ import {publishEdition,summarize} from './editions.mjs'
 import {forecastQuestion,dailyForecast,explanationRequest} from './forecast.mjs'
 import archiveFacts from './archive-facts.json'
 import {limiter,apiResponse,feedRows,requestFor} from './services.mjs'
-import {DurableObject} from 'cloudflare:workers'
+import {DurableObject,WorkerEntrypoint} from 'cloudflare:workers'
+import {queueAlerts} from './research-alerts.mjs'
 // Never infer withdrawal from an item rolling out of RSS.
 const withdrawn=new Set([])
 import {collect} from './collect.mjs'
@@ -77,6 +78,12 @@ export class Desk extends DurableObject{
  async xBegin(){return begin(this)}
  async xComplete(state,code){return complete(this,state,code)}
  async xStatus(){return {...await inspect(this),monitor:monitorStatus(this),telegram:telegramStatus(this)}}
+ async researchBatch(items){
+  const ack=queueAlerts(this.sql,items)
+  if(ack.length)await deliverTelegram(this).catch(()=>{})
+  const status=telegramStatus(this)
+  return {ack,privateReady:!!status.configured,groupReady:!!status.group}
+ }
  async pairTelegramGroup(){return pairBankrupt(this)}
  async xMonitor(){return tick(this)}
  reports(){return this.sql.exec('select * from reports order by seen desc limit 5000').toArray().filter(r=>!withdrawn.has(r.url)).map(r=>({...JSON.parse(r.data),seen:r.seen}))}
@@ -137,6 +144,10 @@ export class Desk extends DurableObject{
  return {edition,forecast:this.forecast(),posts:(await this.ctx.storage.get('social')||[]).filter(p=>!withdrawn.has(p.link)),withdrawn:[...withdrawn],runs,rows:compact&&intel?[]:this.reports(),intel}
  }}
 const desk=e=>e.DB.getByName('news')
+// Only available to explicitly bound Cloudflare services. No public HTTP route.
+export class ResearchRelay extends WorkerEntrypoint {
+ async accept(items){return desk(this.env).researchBatch(items)}
+}
 export default {async scheduled(c,e){
  const jobs=[desk(e).refresh(new Date(c.scheduledTime).toISOString())]
  if(configured(e)&&settings(e))jobs.push(desk(e).xMonitor().catch(()=>console.warn('Monitoring paused')))

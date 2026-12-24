@@ -1,4 +1,4 @@
-// Only original editorial drafts are eligible for group delivery.
+import {initAlerts,nextAlert} from './research-alerts.mjs'
 export function telegramMessage(chatId,draft,group=false){
  const text=draft?.text?.trim()
  if(!(group?/^-[1-9]\d{0,15}$/:/^[1-9]\d{0,15}$/).test(chatId)||!text||text.length>4096||draft.state!=='preview')return null
@@ -28,6 +28,7 @@ function credentials(env){
  return null
 }
 export function initTelegram(sql){
+ initAlerts(sql)
  sql.exec('CREATE TABLE IF NOT EXISTS tg_group(singleton INTEGER PRIMARY KEY CHECK(singleton=1),chat TEXT,owner TEXT,botId TEXT,paired INTEGER)')
  sql.exec('CREATE TABLE IF NOT EXISTS tg_delivery(id TEXT PRIMARY KEY,attempt INTEGER,state TEXT,retry INTEGER,tries INTEGER);CREATE INDEX IF NOT EXISTS tg_attempt ON tg_delivery(attempt)')
 }
@@ -101,6 +102,8 @@ function nextMessage(sql,c,now){
  WHERE d.created>=? AND d.created<=? AND d.state='preview' AND (t.id IS NULL OR t.state='retry')
  ORDER BY d.created,d.id LIMIT 1`,prefix,since,now).toArray()[0]
  if(draft)return {id:prefix+draft.id,body:telegramMessage(c.chat,{...JSON.parse(draft.body),state:draft.state},c.group)}
+ const alert=nextAlert(sql,c.chat,prefix,since,now)
+ if(alert)return alert
  if(c.group)return
  // No X text, IDs, source links or event details leave the private inbox.
  const lead=sql.exec(`SELECT l.group_id FROM x_leads l LEFT JOIN tg_delivery t ON t.id='lead:'||l.group_id
