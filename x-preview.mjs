@@ -16,12 +16,12 @@ function inbox(m){
  })
  return '<aside><div class="top"><b>Private alerts'+(fresh?' · '+fresh+' new in 5 min':'')+'</b><small>'+esc(m.state)+'</small></div>'+
   '<div class="meta">'+esc(m.profile)+' · '+m.rules+' rules · '+m.received+' deliveries · $'+cost+' estimated reads</div>'+
-  (m.locked?'Live reads locked. No AI calls.':m.cap?'Stop after '+m.cap+' deliveries or '+when(m.until):'No active monitoring window.')+
+  (m.locked?'Live reads locked. '+(m.credentialReady?'App credential stored. ':'')+'No AI calls.':m.cap?'Stop after '+m.cap+' deliveries or '+when(m.until):'No active monitoring window.')+
   ' Leads stay separate from public incidents. Similar reports may be grouped.</aside>'+
   (entries.length?'<section>'+entries.join('')+'</section>':'')
 }
 export function preview(data){
- return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">${data.monitor?.until&&data.monitor.received<data.monitor.cap?'<meta http-equiv="refresh" content="20">':''}<title>Bankrupt.exe · X drafts</title>
+ return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">${data.monitor?.until&&!data.monitor.locked&&data.monitor.received<data.monitor.cap?'<meta http-equiv="refresh" content="20">':''}<title>Bankrupt.exe · X drafts</title>
  <style>
  *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 82% 5%,#0c3829,transparent 58%),#030e0b;color:#e6fff2;font:16px/1.5 system-ui,sans-serif;min-height:100vh}
  main{max-width:950px;margin:auto;padding:40px 22px 80px}header,.top,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}

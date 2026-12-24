@@ -1,5 +1,4 @@
-// No RPC toggles, public controls or environment-only activation.
-export const releaseAllowsMonitoring=false
+// Read access requires a separate, short-lived approval secret and a single persistent trial.
 const officials=[
  ['MyMaybank','Maybank'],['AskCiti','Citibank'],['BankofAmerica','Bank of America'],
  ['HSBC_UK','HSBC'],['BarclaysUKHelp','Barclays'],['AskNationwide','Nationwide'],
@@ -27,10 +26,16 @@ export function rules(profile){
  if(!['pilot','extended'].includes(profile))throw Error('Unknown rule profile')
  return [...primary,...local,...(profile==='extended'?extra:[])].map(([tag,value])=>({tag:'bxe.'+tag,value:value+' -is:retweet -from:Bankruptexe'}))
 }
+export function credentialReady(env){
+ return typeof env.X_STREAM_BEARER==='string'&&/^[A-Za-z0-9%_.~+\/=-]{45,768}$/.test(env.X_STREAM_BEARER)
+}
+// Created by the local approval check only after an explicit, scoped X decision.
+// The credential, an OAuth grant or legacy X_WATCH flags cannot authorize reads.
 export function settings(env,now=Date.now()){
- if(!releaseAllowsMonitoring||env.X_WATCH_APPROVAL!=='approved'||
-    !env.X_STREAM_BEARER||!env.X_OWNER_KEY||!['pilot','extended'].includes(env.X_WATCH_PROFILE))return null
- const from=Date.parse(env.X_WATCH_FROM),until=Date.parse(env.X_WATCH_UNTIL),cap=Number(env.X_WATCH_MAX_POSTS)
- if(!(from<=now&&now<until&&until-from<=86400000&&Number.isSafeInteger(cap)&&cap>0&&cap<=200))return null
- return {from,until,cap,profile:env.X_WATCH_PROFILE}
+ if(!credentialReady(env)||!env.X_OWNER_KEY||!env.X_PILOT_APPROVAL)return null
+ let a
+ try{a=JSON.parse(env.X_PILOT_APPROVAL)}catch{return null}
+ if(a?.app!=='33774859'||a.decision!=='verified-filtered-stream-pilot'||a.cap!==200||
+    a.profile!=='pilot'||!Number.isSafeInteger(a.issued)||a.issued>now||now-a.issued>=86400000+900000)return null
+ return {issued:a.issued,cap:200,profile:'pilot'}
 }

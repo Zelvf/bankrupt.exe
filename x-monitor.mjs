@@ -1,4 +1,4 @@
-import {rules,settings,releaseAllowsMonitoring} from './x-rules.mjs'
+import {rules,settings,credentialReady} from './x-rules.mjs'
 import {ingest,privateGroups,purge} from './x-leads.mjs'
 
 const url='https://api.x.com/2/tweets/search/stream'
@@ -11,7 +11,7 @@ async function provision(desk,profile,signal){
   const response=await fetch(ruleUrl,opts)
   if(!response.ok)throw Error('rules unavailable')
   const result=await response.json()
-  if(result.errors?.length||result.meta?.next_token||(!result.data&&result.meta?.result_count!==0))throw Error('invalid rules')
+  if(result.errors?.length||result.meta?.next_token||(!Array.isArray(result.data)&&result.meta?.result_count!==0))throw Error('invalid rules')
   const active=result.data||[]
   if(!active.length)return false
   if(active.length!==expected.length||!expected.every(r=>active.some(a=>a.tag===r.tag&&a.value===r.value)))throw Error('unexpected rules')
@@ -23,14 +23,28 @@ async function provision(desk,profile,signal){
  if(!res.ok||(await res.json()).errors?.length||!(await check()))throw Error('rule setup failed')
 }
 const used=(sql,from)=>sql.exec('SELECT n FROM x_meter WHERE start=?',from).toArray()[0]?.n||0
+const previous=sql=>sql.exec('SELECT issued,started FROM x_once WHERE singleton=1').toArray()[0]
+function windowFor(desk,now,claim=false){
+ const a=settings(desk.env,now)
+ if(!a)return null
+ // A grant can first be consumed for 15 minutes. One row survives deploys,
+ // billing-cycle changes, meter purges, repeated cron events and replacement grants.
+ if(claim&&now-a.issued<900000)
+  desk.sql.exec('INSERT OR IGNORE INTO x_once VALUES(1,?,?)',a.issued,now)
+ const row=previous(desk.sql)
+ if(!row||a.issued!==row.issued||now<row.started||now>=row.started+86400000)return null
+ return {...a,from:row.started,until:row.started+86400000}
+}
 export function monitorStatus(desk,now=Date.now()){
- const opts=settings(desk.env,now)
- const last=desk.sql.exec('SELECT start,n FROM x_meter ORDER BY start DESC LIMIT 1').toArray()[0]
- const n=opts?used(desk.sql,opts.from):last?.n||0
- return {locked:!releaseAllowsMonitoring,active:!!opts&&desk.streamState==='Listening'&&!!desk.streamJob,
-  state:!opts?'Off':n>=opts.cap?'Read limit reached':desk.streamState||'Waiting for cron',
-  profile:opts?.profile||'pilot',cap:opts?.cap||0,until:opts?.until,received:n,
-  rules:rules(opts?.profile||'pilot').length,groups:privateGroups(desk.sql,now)}
+ const row=previous(desk.sql),opts=windowFor(desk,now),until=row?row.started+86400000:null
+ const n=row?used(desk.sql,row.started):0
+ const pending=!row&&settings(desk.env,now)
+ const state=n>=200?'Read limit reached':row&&now>=until?'Trial ended':opts?desk.streamState||'Waiting for cron':
+  row?'Stopped':pending&&now-pending.issued<900000?'Approved · awaiting cron':'Off'
+ return {credentialReady:credentialReady(desk.env),locked:!opts||n>=200,claimed:!!row,
+  active:!!opts&&n<200&&desk.streamState==='Listening'&&!!desk.streamJob,
+  state,profile:'pilot',cap:200,from:row?.started||null,until,received:n,
+  rules:rules('pilot').length,groups:privateGroups(desk.sql,now)}
 }
 // A delivery is metered before deduplication or relevance filtering.
 // This is an application stop, not a provider billing guarantee.
@@ -98,7 +112,7 @@ async function listen(desk,opts){
  }
 }
 export async function tick(desk){
- const now=Date.now(),opts=settings(desk.env,now)
+ const now=Date.now(),opts=windowFor(desk,now,true)
  if(!opts||now<(desk.nextStream||0)||used(desk.sql,opts.from)>=opts.cap)return
  // Hand off a long request to another minute cron before its 15-minute limit.
  if(desk.streamJob){
@@ -107,7 +121,7 @@ export async function tick(desk){
   desk.endStream?.()
   await desk.streamJob
   desk.rotating=false
-  if(!settings(desk.env)||used(desk.sql,opts.from)>=opts.cap)return
+  if(!windowFor(desk,Date.now())||used(desk.sql,opts.from)>=opts.cap)return
  }
  if(desk.streamJob)return
  purge(desk.sql)

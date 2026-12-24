@@ -54,7 +54,7 @@ export function classify(item){
 }
 const DAY=86400000
 export function initLeads(sql){
- sql.exec('CREATE TABLE IF NOT EXISTS x_leads(root TEXT PRIMARY KEY,post TEXT,group_id TEXT,seen INTEGER,body TEXT);CREATE INDEX IF NOT EXISTS x_lead_time ON x_leads(seen);CREATE TABLE IF NOT EXISTS x_meter(start INTEGER PRIMARY KEY,n INTEGER)')
+ sql.exec('CREATE TABLE IF NOT EXISTS x_once(singleton INTEGER PRIMARY KEY CHECK(singleton=1),issued INTEGER NOT NULL,started INTEGER NOT NULL);CREATE TABLE IF NOT EXISTS x_leads(root TEXT PRIMARY KEY,post TEXT,group_id TEXT,seen INTEGER,body TEXT);CREATE INDEX IF NOT EXISTS x_lead_time ON x_leads(seen);CREATE TABLE IF NOT EXISTS x_meter(start INTEGER PRIMARY KEY,n INTEGER)')
 }
 function groupsTogether(a,b){
  if(['Context','Check claim'].includes(a.lane)||['Context','Check claim'].includes(b.lane)||a.kind!==b.kind)return false

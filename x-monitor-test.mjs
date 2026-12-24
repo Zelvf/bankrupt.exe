@@ -1,21 +1,19 @@
 import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
-import {build} from 'esbuild'
-import {readFileSync} from 'node:fs'
 import {initLeads,ingest,privateGroups,purge,classify} from './x-leads.mjs'
-import {settings,rules,releaseAllowsMonitoring} from './x-rules.mjs'
+import {settings,rules,credentialReady} from './x-rules.mjs'
 import {tick,monitorStatus} from './x-monitor.mjs'
 import {releaseAllowsPosts} from './x-outbox.mjs'
 import {preview} from './x-preview.mjs'
 const now=Date.now()
 const iso=t=>new Date(t).toISOString()
-const env={X_STREAM_BEARER:'test',X_OWNER_KEY:'fake',X_WATCH_APPROVAL:'approved',X_WATCH_PROFILE:'pilot',X_WATCH_MAX_POSTS:'3',X_WATCH_FROM:iso(now-60000),X_WATCH_UNTIL:iso(now+60000)}
+const env={X_STREAM_BEARER:'test'.repeat(16),X_OWNER_KEY:'fake',X_WATCH_APPROVAL:'approved',X_WATCH_PROFILE:'pilot',X_WATCH_MAX_POSTS:'3',X_WATCH_FROM:iso(now-60000),X_WATCH_UNTIL:iso(now+60000)}
 function fresh(){
  const db=new DatabaseSync(':memory:')
  const sql={exec(q,...args){if(q.includes(';'))return db.exec(q)
  const rows=db.prepare(q).all(...args);return {toArray:()=>rows}}}
  initLeads(sql)
- return {sql,env}
+ return {sql,env:{...env}}
 }
 const packet=(id,text,tag='incident',root=id)=>({data:{id:String(id),text,edit_history_tweet_ids:[String(root),String(id)]},matching_rules:[{tag:'bxe.'+tag}]})
 const cases=[
@@ -52,7 +50,8 @@ assert.ok(!/onerror|http-equiv|<script|<form/.test(html))
 assert.match(html,/Live reads locked/)
 purge(desk.sql,now+86400000*8)
 assert.deepEqual(privateGroups(desk.sql,now+86400000*8),[])
-assert.equal(releaseAllowsMonitoring,false)
+assert.ok(monitorStatus(desk).locked)
+assert.ok(credentialReady(env))
 assert.equal(releaseAllowsPosts,false)
 assert.equal(settings(env),null)
 let requests=0
@@ -62,17 +61,27 @@ assert.equal(requests,0)
 const all=rules('extended')
 assert.ok(all.every(r=>r.value.length<=1024&&r.value.endsWith('-is:retweet -from:Bankruptexe')))
 assert.equal(new Set(all.map(r=>r.tag)).size,all.length)
-// Simulate a future enabled build in memory, with no credentials or actual network.
-const built=await build({stdin:{contents:"export * from './x-monitor.mjs';export * from './x-rules.mjs'",resolveDir:process.cwd()},plugins:[{name:'test-only',setup(b){
- b.onLoad({filter:/x-rules\.mjs$/},args=>({contents:readFileSync(args.path,'utf8').replace('releaseAllowsMonitoring=false','releaseAllowsMonitoring=true')}))
-}}],format:'esm',bundle:true,write:false})
-const mock=await import('data:text/javascript;base64,'+Buffer.from(built.outputFiles[0].contents).toString('base64'))
-for(const diff of [{X_WATCH_UNTIL:iso(now-1)},{X_WATCH_UNTIL:iso(now+86400000)},{X_WATCH_FROM:iso(now+30000)},{X_WATCH_APPROVAL:''},{X_STREAM_BEARER:''},{X_WATCH_PROFILE:'bad'},{X_WATCH_MAX_POSTS:'0'},{X_WATCH_MAX_POSTS:'201'}])assert.equal(mock.settings({...env,...diff},now),null)
-assert.equal(mock.settings({...env,X_WATCH_MAX_POSTS:'200',X_WATCH_UNTIL:iso(now-60000+86400000)},now).cap,200)
+// The deployed logic is exercised directly. Only the provider is mocked.
+const permit={app:'33774859',decision:'verified-filtered-stream-pilot',profile:'pilot',cap:200,issued:now-1000}
+function allowed(diff={}){
+ const d=fresh()
+ d.env.X_PILOT_APPROVAL=JSON.stringify({...permit,...diff})
+ return d
+}
+for(const diff of [{app:'wrong'},{cap:201},{decision:'pending'},{issued:now+300000},{issued:now-900001},{profile:'extended'}]){
+ const d=allowed(diff)
+ await tick(d)
+ assert.equal(monitorStatus(d).claimed,false)
+}
+const absent=allowed()
+delete absent.env.X_STREAM_BEARER
+await tick(absent)
+assert.equal(monitorStatus(absent).claimed,false)
+assert.equal(requests,0)
 let active=[],streams=0,writes=0,rate=false
 globalThis.fetch=async(url,opts)=>{
  requests++
- assert.equal(opts.headers.Authorization,'Bearer test')
+ assert.equal(opts.headers.Authorization,'Bearer '+env.X_STREAM_BEARER)
  assert.equal(opts.redirect,'manual')
  if(url==='https://api.x.com/2/tweets/search/stream/rules'){
   if(opts.method==='POST'){writes++;active=JSON.parse(opts.body).add}
@@ -82,28 +91,40 @@ globalThis.fetch=async(url,opts)=>{
  assert.ok(!opts.method)
  streams++
  if(rate)return new Response(null,{status:429})
- const bytes=new TextEncoder().encode('\r\n'+[cases[0],cases[0],cases[6],cases[2]].map(x=>JSON.stringify(x)+'\r\n').join(''))
+ const bytes=new TextEncoder().encode('\r\n'+[...Array(199).fill(cases[0]),cases[6],cases[2]].map(x=>JSON.stringify(x)+'\r\n').join(''))
  const split=bytes.indexOf(195)+1
  return new Response(new ReadableStream({start(c){c.enqueue(bytes.slice(0,split));c.enqueue(bytes.slice(split));c.close()}}))
 }
-const sim=fresh()
-await Promise.all([mock.tick(sim),mock.tick(sim)])
-await mock.tick(sim)
+const sim=allowed()
+await Promise.all([tick(sim),tick(sim)])
+await tick(sim)
 assert.equal(streams,1)
 assert.equal(writes,1)
-assert.equal(mock.monitorStatus(sim).received,3)
-assert.equal(mock.monitorStatus(sim).groups.length,2)
-assert.equal(mock.monitorStatus(sim).state,'Read limit reached')
-assert.equal(mock.monitorStatus({...sim,streamJob:null}).active,false)
+assert.equal(monitorStatus(sim).received,200)
+assert.equal(monitorStatus(sim).groups.length,2)
+assert.equal(monitorStatus(sim).state,'Read limit reached')
+assert.equal(monitorStatus({...sim,streamJob:null}).active,false)
+const started=monitorStatus(sim).from
+assert.equal(monitorStatus(sim).until-started,86400000)
+assert.ok(monitorStatus(sim).locked)
+sim.env.X_PILOT_APPROVAL=JSON.stringify({...permit,issued:now})
+await tick({env:sim.env,sql:sim.sql})
+assert.equal(streams,1)
+assert.equal(monitorStatus(sim).from,started)
+const expired=allowed()
+expired.sql.exec('INSERT INTO x_once VALUES(1,?,?)',now-1000,now-86400000)
+await tick(expired)
+assert.equal(monitorStatus(expired).state,'Trial ended')
+assert.equal(streams,1)
 rate=true
-const limited=fresh()
-await mock.tick(limited)
-await mock.tick(limited)
+const limited=allowed()
+await tick(limited)
+await tick(limited)
 assert.equal(streams,2)
 assert.ok(limited.nextStream>=now+900000)
 active.push({tag:'other',value:'bitcoin'})
-const unexpected=fresh()
-await mock.tick(unexpected)
+const unexpected=allowed()
+await tick(unexpected)
 assert.equal(streams,2)
 assert.equal(writes,1)
 assert.ok(unexpected.streamState.startsWith('Paused'))

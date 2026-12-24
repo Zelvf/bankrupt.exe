@@ -16,11 +16,11 @@ One connection notice in private chat precedes new drafts. Group delivery starts
 
 Delivery IDs are claimed before sending. Only explicit rate limits and rejected button formats permit a retry. An ambiguous response is marked for manual inspection. The authenticated owner preview shows the latest delivery status. Paid broadcasts are disabled.
 
-## Private X monitoring · disabled
+## Private X monitoring · approval required
 
 [Owner inbox](https://bankruptdotexe.xyz/api/x/preview) · [Operation and cost controls](X-MONITOR.md)
 
-The filtered stream is locked in source. No live search, paid counts, AI inference for social leads or publishing runs in this release. The owner inbox displays private alerts separately from the public incident feed.
+The filtered stream requires a separate approval grant for a single pilot of up to 24 hours and 200 post deliveries. There are no paid counts, AI inference for social leads or automatic publishing. The owner inbox displays private alerts separately from the public incident feed.
 
 ## Private X drafts · Version 3.1
 
