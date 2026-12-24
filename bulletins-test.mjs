@@ -3,12 +3,12 @@ import {DatabaseSync} from 'node:sqlite'
 import {readFileSync} from 'node:fs'
 import {initX} from './x-outbox.mjs'
 import {initLeads} from './x-leads.mjs'
-import {initTelegram,deliverTelegram,deliverAlbums,recipients} from './telegram.mjs'
+import {initTelegram,deliverTelegram,deliverImages,recipients} from './telegram.mjs'
 import {activate,nextVerified} from './verification.mjs'
 import {commandFor,pollCommands,commandStatus} from './commands.mjs'
 import {queueScheduled,composePost} from './post-drafts.mjs'
 import {onDemand,enrich} from './bulletins.mjs'
-import {renderAlbum} from './art/render.mjs'
+import {renderImage} from './art/render.mjs'
 import {reviewed} from './reviewed.mjs'
 import {DAY,HOUR} from './fresh.mjs'
 const now=Date.parse('2026-12-24T11:50:00Z')
@@ -61,16 +61,20 @@ for(const extra of [{sender_chat:{}},{forward_origin:{}},{via_bot:{}},{from:{id:
 assert.equal(commandFor(msg('/tweet@wrong hello'),list,now),undefined)
 assert.equal(commandFor(msg('/image short'),list,now),undefined)
 const wasm=await WebAssembly.compile(readFileSync('node_modules/@resvg/resvg-wasm/index_bg.wasm'))
-let updates=[],attempt=0,mode='ok',photos
+let updates=[],attempt=0,mode='ok',photoForm
 globalThis.fetch=async(url,options)=>{
  assert.equal(options.redirect,'manual')
  const method=url.split('/').pop()
- if(method==='sendMediaGroup'){
+ if(method==='sendPhoto'){
   const data=options.body
-  photos=data
+  photoForm=data
+  assert.equal(data.getAll('photo').length,1)
+  assert.equal(data.get('photo').type,'image/png')
+  assert.equal(data.has('media'),false)
+  assert.equal(data.has('caption'),false)
   attempt++
   if(mode==='timeout')throw Error('timeout')
-  const result=JSON.parse(data.get('media')).map((p,i)=>({message_id:200+i,chat:{id:Number(data.get('chat_id'))}}))
+  const result={message_id:200+attempt,chat:{id:Number(data.get('chat_id'))}}
   return Response.json({ok:true,result})
  }
  const body=JSON.parse(options.body)
@@ -85,18 +89,21 @@ await deliverTelegram(desk,now)
 assert.equal(calls.length,1)
 assert.equal(calls[0].body.chat_id,group)
 assert.match(calls[0].body.text,/Discussion idea/)
-const render=d=>renderAlbum(wasm,d)
-await deliverAlbums(desk,render,now)
-await deliverAlbums(desk,render,now+5000)
+const render=d=>renderImage(wasm,d)
+await deliverImages(desk,render,now)
+await deliverImages(desk,render,now+5000)
 assert.equal(attempt,1)
-assert.equal(photos.get('chat_id'),group)
-assert.equal(photos.get('allow_paid_broadcast'),'false')
-assert.equal(JSON.parse(photos.get('reply_parameters')).message_id,301)
-assert.equal(JSON.parse(photos.get('media')).length,3)
-for(const i of [0,1,2]){
- const bytes=Buffer.from(await photos.get('image'+i).arrayBuffer())
- assert.equal(bytes.readUInt32BE(16),1600);assert.equal(bytes.readUInt32BE(20),640)
-}
+assert.equal(photoForm.get('chat_id'),group)
+assert.equal(photoForm.get('allow_paid_broadcast'),'false')
+assert.equal(JSON.parse(photoForm.get('reply_parameters')).message_id,301)
+const bytes=Buffer.from(await photoForm.get('photo').arrayBuffer())
+assert.equal(bytes.readUInt32BE(16),1600)
+assert.equal(bytes.readUInt32BE(20),640)
+const receipt=sql.exec('SELECT chat,message,parent FROM tg_photos').toArray()
+assert.equal(receipt.length,1)
+assert.equal(receipt[0].chat,group)
+assert.equal(receipt[0].message,201)
+assert.ok(JSON.parse(sql.exec('SELECT art FROM tg_media WHERE id=?',receipt[0].parent).toArray()[0].art).tweet)
 intel=snapshot(reviewed)
 updates=[msg('/post'),msg('/article',Number(config.chat)),msg('/image'),msg('/post@other'),msg('/post',-44)].map((message,i)=>({message,update_id:i+5}))
 await pollCommands(desk,now)
@@ -108,15 +115,23 @@ assert.equal(commandStatus(sql).privateMenu,true)
 assert.equal(commandStatus(sql).groupMenu,true)
 assert.equal(commandStatus(sql).membershipProbe,1)
 assert.equal(sql.exec('SELECT count(*) n FROM tg_commands').toArray()[0].n,3)
-mode='timeout'
-await deliverAlbums(desk,render,now+61000)
-await deliverAlbums(desk,render,now+150000)
+await deliverImages(desk,render,now+61000)
+await deliverImages(desk,render,now+62000)
 assert.equal(attempt,3)
-assert.equal(photos.get('chat_id'),group)
-assert.equal(sql.exec("SELECT state FROM tg_media WHERE id='group:cmd:7'").toArray()[0].state,'check manually')
+assert.equal(sql.exec('SELECT count(*) n FROM tg_photos WHERE chat=?',group).toArray()[0].n,2)
+assert.equal(sql.exec('SELECT count(*) n FROM tg_photos WHERE chat=?',config.chat).toArray()[0].n,1)
+assert.equal(sql.exec("SELECT state FROM tg_media WHERE id='group:cmd:7'").toArray()[0].state,'delivered')
+updates=[{update_id:10,message:msg('/image')}]
+await pollCommands(desk,now+90000)
+mode='timeout'
+await deliverImages(desk,render,now+91000)
+await deliverImages(desk,render,now+150000)
+assert.equal(attempt,4)
+assert.equal(photoForm.get('chat_id'),group)
+assert.equal(sql.exec("SELECT state FROM tg_media WHERE id='group:cmd:10'").toArray()[0].state,'check manually')
 await queueScheduled(desk,now+HOUR)
 assert.equal(sql.exec('SELECT * FROM editorial_jobs').toArray().length,1)
 await queueScheduled(desk,now+2*HOUR)
 assert.equal(sql.exec('SELECT * FROM editorial_jobs').toArray().length,2)
 assert.equal(sql.exec('SELECT * FROM x_drafts').toArray().length,0)
-console.log('Freshness, group-only two-hour scheduling, chat allowlists, command receipts, three 5:2 PNGs, uncertain sends and replay checks passed.')
+console.log('Freshness, group-only two-hour scheduling, chat allowlists, command receipts, one 5:2 PNG per request, uncertain sends and replay checks passed.')

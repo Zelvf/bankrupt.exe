@@ -89,16 +89,15 @@ function body(d,i){
   mono(d.factLabel.toUpperCase(),882,78,24,mint,605)+rows+line(882,570,1522,570,'#376c58')
 }
 let initialized,fonts
-export async function renderAlbum(module,d){
+export async function renderImage(module,d){
  initialized??=initWasm(module)
  await initialized
  fonts??=Object.values(type).map(f=>Uint8Array.from(atob(f.bytes),c=>c.charCodeAt(0)))
- const images=[]
- for(let i=0;i<3;i++){
-  const svg='<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1600" height="640" viewBox="0 0 1600 640">'+defs+body(d,i)+'</svg>'
-  const renderer=new Resvg(svg,{font:{fontBuffers:fonts,defaultFontFamily:'DeskSpace'}})
-  let img
-  try{img=renderer.render();images.push(img.asPng())}finally{img?.free();renderer.free()}
- }
- return images
+ // Render only the layout that fits this draft.
+ const layout=d.label==='Hourly coverage'||d.label==='Banking analysis'?2:
+  d.label==='Service watch'||d.codes?.length>1?1:0
+ const svg='<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1600" height="640" viewBox="0 0 1600 640">'+defs+body(d,layout)+'</svg>'
+ const renderer=new Resvg(svg,{font:{fontBuffers:fonts,defaultFontFamily:'DeskSpace'}})
+ let img
+ try{img=renderer.render();return img.asPng()}finally{img?.free();renderer.free()}
 }

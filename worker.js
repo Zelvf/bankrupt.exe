@@ -1,5 +1,5 @@
 import wasm from '@resvg/resvg-wasm/index_bg.wasm'
-import {renderAlbum} from './art/render.mjs'
+import {renderImage} from './art/render.mjs'
 import {pollCommands,commandStatus} from './commands.mjs'
 import {queueScheduled} from './post-drafts.mjs'
 import {researchResponse} from './library.mjs'
@@ -7,7 +7,7 @@ import {runEditorial,editorialStatus} from './editorial.mjs'
 import {ingestGNews,gnewsStatus,serviceWatch} from './gnews.mjs'
 import {activate,reconcile,publicCases,xSignal,verificationStatus} from './verification.mjs'
 import {startNews,stageNews,editNews,newsStatus} from './news.mjs'
-import {initTelegram,deliverTelegram,deliverAlbums,telegramStatus,pairBankrupt} from './telegram.mjs'
+import {initTelegram,deliverTelegram,deliverImages,telegramStatus,pairBankrupt} from './telegram.mjs'
 import {initLeads,purge} from './x-leads.mjs'
 import {settings} from './x-rules.mjs'
 import {monitorStatus,tick} from './x-monitor.mjs'
@@ -94,7 +94,7 @@ export class Desk extends DurableObject{
   try{await queueScheduled(this)}catch{console.warn('Scheduled post unavailable')}
   try{await deliverTelegram(this)}catch{console.warn('Private draft queue unavailable.')}
   try{await pollCommands(this)}catch{console.warn('Command polling unavailable')}
-  try{await deliverAlbums(this,d=>renderAlbum(wasm,d))}catch{console.warn('Image queue unavailable')}
+  try{await deliverImages(this,d=>renderImage(wasm,d))}catch{console.warn('Image queue unavailable')}
   try{await runEditorial(this)}catch{console.warn('Editorial unavailable')}
  }
  }

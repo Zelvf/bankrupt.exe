@@ -197,7 +197,7 @@ async function deliverTo(desk,c,now){
  if(state==='delivered'&&task.article?.art)rememberMedia(sql,task.id,now,result.message,{...task.article,buttons:task.article.buttons||task.body.reply_markup?.inline_keyboard})
 }
 
-// The text and three-photo album have separate receipts. Never resend the
+// The text and image have separate receipts. Never resend the
 // article if the media upload fails or the Telegram response is ambiguous.
 export function recipients(desk){
  const c=credentials(desk.env)
@@ -220,27 +220,25 @@ export async function direct(c,item,reply){
  if(item.buttons?.length)body.reply_markup={inline_keyboard:item.buttons}
  return send(c,body)
 }
-async function album(c,pictures,reply){
- if(pictures.length!==3||pictures.some(p=>!p.length||p.length>9999999))throw Error('Invalid artwork')
+async function sendImage(c,bytes,reply){
+ if(!bytes?.length||bytes.length>9999999)throw Error('Invalid artwork')
  const form=new FormData()
  form.set('chat_id',c.chat)
  form.set('allow_paid_broadcast','false')
  form.set('disable_notification','true')
  form.set('reply_parameters',JSON.stringify({message_id:reply,allow_sending_without_reply:false}))
- form.set('media',JSON.stringify(pictures.map((bytes,i)=>{
-  form.set('image'+i,new Blob([bytes],{type:'image/png'}),'Bankrupt-'+(i+1)+'.png')
-  return {type:'photo',media:'attach://image'+i,caption:['1 / 3   ·   Bank illustration','2 / 3   ·   Geography','3 / 3   ·   Key figures'][i]}
- })))
- const v=await botCall(c,'sendMediaGroup',form)
- if(v.ok===true&&v.result?.length===3&&v.result.every(m=>m.message_id>0&&String(m.chat?.id)===c.chat))return {state:'delivered',messages:v.result.map(m=>m.message_id)}
+ form.set('photo',new Blob([bytes],{type:'image/png'}),'Bankrupt.png')
+ const v=await botCall(c,'sendPhoto',form)
+ const m=v.result
+ if(v.ok===true&&m?.message_id>0&&String(m.chat?.id)===c.chat)return {state:'delivered',message:m.message_id}
  if(v.ok===false&&v.error_code===429)return {state:'retry',delay:Math.max(60,v.parameters?.retry_after||60)}
  return {state:v.ok===false?'rejected':'check manually'}
 }
-export async function deliverAlbums(desk,render,now=Date.now()){
+export async function deliverImages(desk,render,now=Date.now()){
  const {sql}=desk
  sql.exec('DELETE FROM tg_media WHERE created<?',now-2*DAY)
  sql.exec("UPDATE tg_media SET state='retry' WHERE state='rendering' AND retry<=? AND tries<3",now)
- let key,images
+ let key,image
  for(const c of recipients(desk)){
   const dest=c.group?"id LIKE 'group:%'":"id NOT LIKE 'group:%'"
   const row=sql.exec(`SELECT * FROM tg_media WHERE ${dest} AND created>=? AND state IN ('pending','retry') AND retry<=?
@@ -249,7 +247,7 @@ export async function deliverAlbums(desk,render,now=Date.now()){
   const claim=sql.exec("UPDATE tg_media SET state='rendering',tries=tries+1,retry=? WHERE id=? AND state IN ('pending','retry') RETURNING tries",now+120000,row.id).toArray()[0]
   if(!claim)continue
   try{
-   if(key!==row.art){images=await render(JSON.parse(row.art).design);key=row.art}
+   if(key!==row.art){image=await render(JSON.parse(row.art).design);key=row.art}
   }catch{
    sql.exec("UPDATE tg_media SET state=?,retry=? WHERE id=?",claim.tries<3?'retry':'render failed',now+60000,row.id)
    continue
@@ -257,8 +255,8 @@ export async function deliverAlbums(desk,render,now=Date.now()){
   // Persist before the outbound call. Never retry an uncertain send.
   sql.exec("UPDATE tg_media SET state='check manually' WHERE id=?",row.id)
   try{
-   const result=await album(c,images,row.reply)
-   for(const id of result.messages||[])sql.exec('INSERT OR REPLACE INTO tg_photos VALUES(?,?,?,?)',c.chat,id,row.id,now)
+   const result=await sendImage(c,image,row.reply)
+   if(result.message)sql.exec('INSERT OR REPLACE INTO tg_photos VALUES(?,?,?,?)',c.chat,result.message,row.id,now)
    sql.exec("UPDATE tg_media SET state=?,retry=? WHERE id=?",result.state==='retry'&&claim.tries>=4?'rate limited':result.state,now+(result.delay||0)*1000,row.id)
   }catch{}
  }
