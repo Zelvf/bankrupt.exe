@@ -9,7 +9,13 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  const p=await b.newPage({viewport:{width,height:width===390?895:920},serviceWorkers:'block',reducedMotion:'reduce'})
  const errors=[]
  p.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)})
- p.on('console',e=>{if(e.type()==='error'){console.error(e.text().slice(0,480));errors.push(e.text())}})
+ p.on('console',e=>{
+ if(e.type()!=='error')return
+ const message=e.text()
+ // The custom domain's self-only policy blocks the optional analytics beacon.
+ if(live&&message.startsWith("Loading the script 'https://static.cloudflareinsights.com/beacon.min.js/")&&message.includes("violates the following Content Security Policy directive"))return console.warn('Cloudflare analytics blocked by CSP')
+ console.error(message.slice(0,480));errors.push(message)
+ })
  p.setDefaultTimeout(9000)
  let calls=0
  await p.route('**/*',async r=>{
@@ -25,6 +31,26 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  await p.goto(base);await p.waitForSelector('.bankPin:visible');await p.waitForTimeout(500)
  const shot=async key=>p.screenshot({path:out+'/'+key+width+'.png'})
  await shot('home')
+ const bubble=p.locator('#chatBubble')
+ assert.equal(await p.locator('#right [data-a="hub:analyst"], #dock [data-a="hub:analyst"]').count(),0)
+ const initial=await bubble.boundingBox()
+ assert.ok(initial.x>width-95 && initial.y>p.viewportSize().height-95)
+ assert.equal(await bubble.locator('svg').evaluate(svg=>getComputedStyle(svg).animationName),'none')
+ await p.emulateMedia({reducedMotion:'no-preference'})
+ assert.equal(await bubble.locator('svg').evaluate(svg=>getComputedStyle(svg).animationName),'chatBounce')
+ await p.emulateMedia({reducedMotion:'reduce'})
+ await p.evaluate(()=>window.scrollTo({top:document.body.scrollHeight,behavior:'instant'}))
+ assert.deepEqual(await bubble.boundingBox(),initial)
+ await bubble.click()
+ await p.waitForSelector('#question')
+ assert.doesNotMatch(await p.innerText('#hub'),/gpt[- ]?5/i)
+ const chatPanel=await p.locator('#hub').boundingBox()
+ assert.ok(chatPanel.x>=0 && chatPanel.x+chatPanel.width<=width && chatPanel.y>=0)
+ await shot('bubble')
+ await p.locator('#hub [data-a="close"]').click()
+ assert.ok(await bubble.isVisible())
+ assert.deepEqual(errors,[])
+ await p.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}))
  console.log(width,await p.title(),await p.evaluate(()=>document.body.scrollWidth),await p.locator('#summary').innerText())
  assert.ok(await p.evaluate(()=>document.body.scrollWidth<=innerWidth))
  assert.equal(await p.title(),'Bankrupt.exe')

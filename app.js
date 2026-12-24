@@ -188,7 +188,7 @@ function animateCount(){
 const banksNow=()=>all.filter(isBank).sort(byDate)
 const panels=[
  ['analyst','MessagesSquare','Incident analyst'],['watch','Bookmark','Watchlist'],['groups','Fingerprint','Threat groups'],['finance','Coins','Financial impact'],['compare','CalendarRange','Compare periods'],['console','Terminal','Processing terminal'],['api','Code','Developer API'],['room','MonitorPlay','War room'],['palette','Command','Commands · ⌘ K']]
-const menu=panels.map(([a,i,t])=>tool('hub:'+a,i,t)).join('')
+const menu=panels.filter(([key])=>key!=='analyst').map(([a,i,t])=>tool('hub:'+a,i,t)).join('')
 const hub=document.createElement('dialog')
 hub.id='hub';document.body.append(hub)
 let activePanel='',watch=new Set(),conversation=[],chatContext=[],previous='',pending=false,speed=1,roomTimer,roomDraw,roomItems=[],roomIndex=0,roomPaused=false
@@ -267,6 +267,9 @@ function openHub(key,detailKey=''){
  if($('#detail').open)$('#detail').close()
  hideHint()
  activePanel=key
+ hub.classList.toggle('chatPanel',key==='analyst')
+ hub.setAttribute('closedby',key==='analyst'?'any':'closerequest')
+ hub.setAttribute('aria-label',hubTitles[key]||'Bankrupt Threat Index')
  const parent=document.fullscreenElement||document.body
  if(hub.parentElement!==parent)parent.append(hub)
  hub.innerHTML='<div class="line"><h2>'+icon(panels.find(x=>x[0]===key)?.[1]||'Activity',20)+' '+esc(hubTitles[key]||'Bankrupt Threat Index')+'</h2>'+tool('close','X','Close panel')+'</div><section class="inside">'+({index:facts,console:consoleBody,groups:()=>groups(detailKey),watch:watchList,finance:financial,compare:comparison,palette,api:apiDoc,analyst:chatView}[key])()+'</section>'
@@ -275,7 +278,7 @@ function openHub(key,detailKey=''){
  if(key==='palette'){commands();$('#commands').focus()}
  if(key==='compare')compare()
  if(key==='finance')animateMoney()
- if(key==='analyst'){$('#question').focus();scrollChat()}
+ if(key==='analyst')drawChat()
 }
 function toggleWatch(key,b){
  if(!key)return
@@ -288,14 +291,23 @@ function toggleWatch(key,b){
 let useModel=false
 function chatView(){
  useModel=!!data.chatEnabled
- return '<div class="eyebrow">'+(useModel?'GPT-5.4 mini · Check citations':'Source search · AI offline')+'</div><p>'+(useModel?'Questions, the previous question and selected evidence go to OpenAI. Avoid personal information. AI summaries may be wrong.':'Search linked reports here. Answers use stored facts while model access is unavailable.')+'</p><div id="discussion" aria-live="polite">'+conversation.join('')+'</div><div class="tags">'+['Banks attacked this week','Reported losses','Which threat groups?','Last 24 hours'].map(s=>btn('prompt',s,'chip')).join('')+'</div><form id="ask"><input id="question" autocomplete="off" maxlength="500" required placeholder="Ask about a bank, incident or group…" aria-label="Incident question">'+tool('submitQuestion','ArrowRight','Send question')+'</form>'+btn('clearChat','Clear conversation','link')
+ const privacy=useModel?'OpenAI receives your question, the previous question and selected reports. Avoid private details and check the sources.':'Searching saved reports while AI is offline.'
+ return `<div id="discussion" aria-live="polite"></div>
+ <div id="starters"><p>What would you like to know?</p><div class="tags">${['Banks attacked this week','Reported losses','Which threat groups?','Last 24 hours'].map(s=>btn('prompt',s,'chip')).join('')}</div></div>
+ <form id="ask"><input id="question" autocomplete="off" maxlength="500" required placeholder="Ask about a bank or incident…" aria-label="Incident question" aria-describedby="chatPrivacy">${tool('submitQuestion','ArrowRight','Send question')}</form>
+ <small id="chatPrivacy">${privacy}</small>
+ ${btn('clearChat','Clear conversation','link')}`
+
 }
 function scrollChat(){if($('#discussion'))$('#discussion').scrollTop=$('#discussion').scrollHeight}
 function drawChat(){
  if(!hub.open||activePanel!=='analyst')return
  html('#discussion',conversation.join('')+(pending?'<small>Reading incident evidence…</small>':''))
+ $('#starters').hidden=!!conversation.length
+ $('[data-a="clearChat"]').hidden=!conversation.length||pending
+ $('#ask button').disabled=pending
  $('#question').disabled=pending
- if(!pending)$('#question').focus()
+ if(!pending)$('#question').focus({preventScroll:true})
  scrollChat()
 }
 async function ask(q,forced){
@@ -395,7 +407,7 @@ function setupCenter(){
  html('#clock',icon('Radio',15)+'<time></time>')
  const tick=()=>$('#clock time').textContent=new Date().toISOString().slice(11,19)+' UTC'
  tick();setInterval(tick,1000)
- html('#right',tool('hub:analyst','MessagesSquare','Incident analyst','chatTop')+'<button class="tool" id="bell" popovertarget="notifications" data-hint="Notifications" aria-label="Notifications">'+icon('Bell',21)+'<span id="alertCount" hidden></span></button>'+tool('export','Download','Export CSV','export'))
+ html('#right','<button class="tool" id="bell" popovertarget="notifications" data-hint="Notifications" aria-label="Notifications">'+icon('Bell',21)+'<span id="alertCount" hidden></span></button>'+tool('export','Download','Export CSV','export'))
  html('footer',btn('method','Data & methodology · EuRepoC / CC BY-NC 4.0','link')+tool('share','Share2','Copy view link'))
  center.innerHTML='<div class="line"><div><h2>Notifications</h2><small>Latest 3 bank incidents worldwide</small></div><div id="noticeTools"></div><button class="tool" popovertarget="notifications" popovertargetaction="hide" aria-label="Close notifications">'+icon('X',18)+'</button></div><div id="alerts"></div>'
  center.addEventListener('beforetoggle',e=>{if(e.newState==='open'){hideHint();historyOpen=false;updateCenter();markSeen()}})
@@ -762,7 +774,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()}
 
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{})
 
-document.addEventListener('fullscreenchange',()=>{const root=document.fullscreenElement||document.body;root.append(notice);if(!document.fullscreenElement)for(const d of document.querySelectorAll('#hero dialog'))document.body.append(d)})
+document.addEventListener('fullscreenchange',()=>{const root=document.fullscreenElement||document.body;root.append(notice,$('#chatBubble'));if(!document.fullscreenElement)for(const d of document.querySelectorAll('#hero dialog'))document.body.append(d)})
 let copyTimer
 $('#copyAddress').onclick=async()=>{
  const el=$('#address'),button=$('#copyAddress'),text=el.textContent

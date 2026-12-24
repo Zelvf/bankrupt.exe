@@ -140,9 +140,9 @@ header{height:62px;background:#040e0d}
 #toolbar{padding-block:10px;background:#040e0df2;gap:7px}
 #toolbar .field{max-width:620px;background:#071514}
 #nav .tool,.tool, #dock .tool,#hub .tool,.profile .tool,#broadcast .tool{display:inline-grid;place-items:center;color:#99bcac;width:38px;height:38px;border:1px solid transparent;flex:none;border-radius:9px;padding:0}
-#nav .active,#dock .tool:hover,#hub .on,.profile .on,.tool:hover,#right .chatTop{background:#0a2c21;color:#70ffb4;border-color:#2a805577}
+#nav .active,#dock .tool:hover,#hub .on,.profile .on,.tool:hover{background:#0a2c21;color:#70ffb4;border-color:#2a805577}
 #dock{display:flex;align-items:center;justify-content:center;gap:7px;z-index:4;background:#05100f;border-bottom:1px solid var(--line)}
-#dock .tool:nth-child(8){color:#7af6b0}
+#dock [data-a="hub:room"]{color:#7af6b0}
 #dock .tool:last-child{border:1px solid var(--line)}
 #hero{background:radial-gradient(ellipse 43% 73% at 47% 45%,#08423777,transparent),linear-gradient(#58ad9f09 1px,transparent 1px),linear-gradient(90deg,#58ad9f09 1px,transparent 1px),#030b0a;background-size:auto,56px 56px,56px 56px,auto}
 #stars{opacity:.3}
@@ -310,3 +310,43 @@ header{padding-top:10px}
 #hero:fullscreen #replaySlot{top:12px}
 #hero:fullscreen #middle{height:calc(100dvh - 66px);margin:0}
 @media(min-width:941px){#summary .legend{margin-top:30px}}
+
+/* Keep the hit area fixed while the speech balloon moves. */
+:root{--chat-gap:clamp(14px,2vw,28px);--chat-x:calc(var(--chat-gap) + env(safe-area-inset-right));--chat-y:calc(var(--chat-gap) + env(safe-area-inset-bottom))}
+#chatBubble{position:fixed;right:var(--chat-x);bottom:var(--chat-y);z-index:8;background:none;border:none;padding:0;display:grid;place-items:center;inline-size:56px;block-size:56px;cursor:pointer;border-radius:50%;touch-action:manipulation}
+#chatBubble svg{width:100%;height:auto;pointer-events:none;filter:drop-shadow(0 4px 6px #00160fa8) drop-shadow(0 0 11px #28ff863d)}
+#chatBubble:focus-visible{outline:2px solid #bdffdc;outline-offset:5px}
+#chatBubble:is(:hover,:focus-visible) svg{animation:none;transform:scale(1.06)}
+#chatBubble:active svg{transform:scale(.94)}
+@media(prefers-reduced-motion:no-preference){
+ #chatBubble svg{animation:chatBounce 4.8s ease-in-out infinite}
+ @keyframes chatBounce{0%,20%,100%{transform:translateY(0)}7%{transform:translateY(-9px)}12%{transform:translateY(0)}16%{transform:translateY(-3px)}}
+}
+body:has(dialog[open],#hero.war) #chatBubble{visibility:hidden}
+#arrival:not(:empty){bottom:calc(var(--chat-y) + 76px)}
+footer{padding-right:calc(var(--chat-x) + 76px)}
+#hub.chatPanel{position:fixed;inset:auto var(--chat-x) var(--chat-y) auto;margin:0;width:min(420px,calc(100vw - var(--chat-x) * 2));max-height:calc(100dvh - var(--chat-y) * 2);border-radius:20px;border-color:#74edb14f;box-shadow:0 18px 72px #000a,0 0 40px #2df5860c}
+#hub.chatPanel::backdrop{background:#010e0b47;backdrop-filter:none}
+#hub.chatPanel>.line{padding:10px 16px 10px 20px;margin-bottom:0}
+#hub.chatPanel h2{display:flex;align-items:center;gap:5px;margin:0}
+#hub.chatPanel .inside{padding:16px 18px 18px}
+#hub.chatPanel #discussion{max-height:clamp(90px,calc(100dvh - 296px),46dvh);overflow-wrap:anywhere}
+#hub.chatPanel #starters p{margin:0 0 12px;font-size:17px;color:#e2fff0}
+#hub.chatPanel .chip{min-height:34px}
+#hub.chatPanel .chip:hover{border-color:#63efa5;background:#103729}
+#hub.chatPanel #ask{background:#03120f;border:1px solid #65dda875;padding:5px;gap:2px;border-radius:14px;margin:14px 0 10px}
+#hub.chatPanel #ask:focus-within{border-color:#63edac}
+#hub.chatPanel #question{margin:0;border:none;outline:none;box-shadow:none;background:none;font-size:16px;min-width:0;padding:8px}
+#hub.chatPanel #chatPrivacy{font:12px/1.5 system-ui,sans-serif;color:#95bbae}
+#hub.chatPanel [data-a="clearChat"]{margin-top:10px;font-size:12px}
+#hub.chatPanel [hidden]{display:none}
+@media(max-width:940px){
+ #chatBubble{width:48px;height:48px}
+ #hero:not(:fullscreen):not(.expanded) #tools{left:0;right:auto;align-items:flex-start}
+ #dock .tool{width:12%}
+}
+@media(max-width:410px){
+ #modes{left:calc(50% - 22px)}
+ #modes .tool{width:clamp(33px,10vw,39px)}
+ #hub.chatPanel .inside{padding:14px}
+}
