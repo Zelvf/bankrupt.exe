@@ -179,3 +179,19 @@ const combined=await serviceBatch([
 ])
 assert.deepEqual(serviceWatch(combined,at).map(r=>r.country).sort(),['AU','DE','ES','GB','IN'])
 console.log('Service Watch passed. Distinct sources, same-country matches, topic isolation, expiry, speculation, Canadian duplicates and 48 reserved searches.')
+
+const {recoverMarkets,marketSearches}=await import('./gnews.mjs')
+const recovery=database(),liveTime=Date.now()
+const missing=startNews(recovery,liveTime)
+gnewsStatus(recovery,env,liveTime)
+const [source,lang]=marketSearches[0]
+missing.checks.push({source,lang,ok:false,seen:0})
+stageNews(recovery,missing,liveTime)
+const restored=startNews(recovery,liveTime)
+payload=[];status=200
+await recoverMarkets(recovery,env,restored)
+await recoverMarkets(recovery,env,restored)
+assert.equal(restored.checks.length,1)
+assert.equal(restored.checks[0].ok,true)
+assert.equal(gnewsStatus(recovery,env).today.requests,1)
+assert.equal(gnewsStatus(recovery,env).last.topic,source)

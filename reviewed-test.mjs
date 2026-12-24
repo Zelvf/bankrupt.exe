@@ -73,3 +73,22 @@ for(const org of ['BOI','Bank of India','बैंक ऑफ इंडिया'
  assert.ok(imported.some(r=>r.id===live.id)&&!imported.some(r=>r.id===boi.id))
 }
 console.log('India disclosures passed. One attempted attack, CSB excluded from counts, aliases and follow-up suppression checked.')
+
+// Regional-language reports about the same event must not generate fresh pins.
+for(const id of ['B_interbank_pe','B_easybank_at','B_cajamar_es','B_resona_jp','B_hana_savings','B_korea_investment']){
+ const record=reviewed.find(r=>r.id===id)
+ assert.ok(record)
+ const other={...record,id:'Valready',org:record.aliases[0],aliases:[],verified:true,
+  reports:[{...record.reports[0],link:'https://publisher.example/'+id}]}
+ assert.ok(!feedRows(snapshot([],[],[other],previous)).some(r=>r.id===id))
+}
+const legacy={...previous,events:previous.events.filter(e=>e.id!=='L27'),articles:previous.articles.filter(p=>p.id!=='L27')}
+legacy.events.push({id:'L27',org:'Banks in Bangladesh',sector:'Finance',coverage:'Feed',c:['BD'],cat:'Disruption',date:'2026-12-23'})
+legacy.articles.push({id:'L27',date:'2026-12-23T12:00:00Z',link:'https://example.org/bd',source:'Original',title:'Bangladesh banking attack'})
+const updated=snapshot([],[],[],legacy)
+const bd=feedRows(snapshot([],[],[],updated)).filter(r=>r.id==='L27')
+assert.equal(bd.length,1)
+assert.equal(bd[0].date,'2026-12-23')
+assert.equal(bd[0].reports.length,3)
+assert.ok(bd[0].impact.includes('NRB Bank'))
+assert.ok(!feedRows(updated).some(r=>r.org==='NRB Bank'))

@@ -6,6 +6,9 @@ export const partners=[
  ['iThome','zh','https://www.ithome.com.tw/rss/security'],['Security NEXT','ja','https://www.security-next.com/feed'],
  ['BBC Hindi','hi','https://www.bbc.com/hindi/index.xml'],['SecurityLab','ru','https://www.securitylab.ru/_Services/Export/RSS/news/']]
 export const banks=[
+ ['Resona Bank','JP','りそな銀行'],['Korea Investment Savings Bank','KR','한국투자저축은행'],['Hana Savings Bank','KR','하나저축은행'],
+ ['BAWAG (easybank)','AT','BAWAG','BAWAG P.S.K.','easybank'],['Grupo Cooperativo Cajamar','ES','Cajamar','Cajamar Caja Rural'],
+ ['Interbank','PE','Banco Internacional del Perú'],
  ['Bank of America','US','bofa'],['JPMorgan Chase','US','jp morgan chase','jpmorgan'],['Citibank','US','citigroup'],['Wells Fargo','US'],['Western Alliance Bank','US'],['Huntington Bank','US'],['FinWise Bank','US'],
  ['Deutsche Bank','DE','ドイツ銀行'],['Commerzbank','DE'],['Santander','ES','banco santander'],['BBVA','ES'],['CaixaBank','ES'],['HSBC','GB','滙豐銀行','汇丰银行'],['Barclays','GB'],
  ['Crédit Agricole','FR'],['BNP Paribas','FR'],['La Banque Postale','FR'],['Société Générale','FR'],['Banco do Brasil','BR'],['Banco Itaú','BR','itaú unibanco'],['Banco Bradesco','BR'],

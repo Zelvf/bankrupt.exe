@@ -14,7 +14,7 @@ function entry(id,org,c,cat,confidence,impact,reports,fields={}){
   evidence:confidence==='Disclosed'?'Reviewed bank or regulator disclosure. Dates follow the linked publications.':'Reviewed coverage from multiple publishers. Dates follow the linked publications.',
   ...fields}
 }
-export const reviewVersion='2026-12-24.2'
+export const reviewVersion='2026-12-24.3'
 export const reviewed=[
  entry('indian_bank','Indian Bank','IN','Disruption','Corroborated',
   'Indian Bank took internet banking offline after a surge of malicious bot traffic. It restored access on December 23. Mobile banking remained available.',[
@@ -83,9 +83,51 @@ export const reviewed=[
   source('2026-11-24T21:43:00-03:00','pt','Banpará via Agência Pará','https://agenciapara.com.br/nota/12110/banpara-adota-medidas-em-caso-de-movimentacao-financeira-suspeita','Banpará flags suspicious Pix transfers from a state account'),
   source('2026-12-17T12:20:00-03:00','pt','Pará state government','https://agenciapara.com.br/noticia/81164/policia-civil-deflagra-operacao-em-quatro-estados-e-prende-suspeitos-de-desvios-no-banpara','Pará police confirm the Banpará system intrusion')
  ],{aliases:['Banpara','Banco do Estado do Pará']}),
+ entry('interbank_pe','Interbank','PE','Disruption','Corroborated',
+  'Interbank took digital services offline after detecting an attack on December 20. Peru’s banking supervisor said initial findings showed no impact on customers’ accounts or information.',[
+  source('2026-12-23T15:52:00-05:00','es','Andina','https://andina.pe/agencia/noticia-interbank-explica-interrupcion-servicios-amenaza-digital-y-devolvera-comisiones-1104880.aspx','Interbank explains why it took digital services offline'),
+  source('2026-12-23T19:41:00-05:00','es','El Comercio','https://elcomercio.pe/economia/peru/sergio-espinoza-superintendente-de-la-sbs-sobre-caso-interbank-no-ha-habido-afectacion-de-la-informacion-ni-de-las-cuentas-de-las-personas-noticia/','Peru’s banking supervisor gives initial assessment of Interbank attack')
+ ],{aliases:['Banco Internacional del Perú'],attackDate:'2026-12-20',ai:'Interbank described the attack as AI-assisted.'}),
+ entry('easybank_at','BAWAG (easybank)','AT','Intrusion','Corroborated',
+  'Outsiders sent unauthorized push notifications through easybank on December 21. BAWAG temporarily disabled access to several services, including easybank. The bank said accounts and payment functions were unaffected.',[
+  source('2026-12-23T10:30:00+01:00','de','DER STANDARD','https://www.derstandard.at/story/3000000355703/dubiose-nachrichten-der-easybank-app-waren-folge-von-sicherheitsvorfall','BAWAG confirms a security incident behind easybank notifications'),
+  source('2026-12-23T12:35:00+01:00','de','ORF','https://orf.at/stories/3451855/','Unauthorized access triggered the easybank interruption')
+ ],{aliases:['BAWAG','BAWAG P.S.K.','easybank'],attackDate:'2026-12-21'}),
+ entry('cajamar_es','Grupo Cooperativo Cajamar','ES','Intrusion','Corroborated',
+  'Cajamar confirmed unauthorized access to some internal systems. Personal information may have been exposed. Initial checks found no impact on customer banking data.',[
+  source('2026-12-22T20:22:00+01:00','es','Europa Press','https://www.europapress.es/economia/finanzas-00340/noticia-cajamar-sufre-incidente-seguridad-afecta-datos-personales-clientes-no-bancarios-20261222202214.html','Cajamar confirms unauthorized access to internal systems'),
+  source('2026-12-22T20:28:00+01:00','es','Diario de Almería','https://www.diariodealmeria.es/finanzasyagricultura/cajamar-detecta-incidente-seguridad-afecte-clientes_0_2008802388.amp.html','Cajamar notifies customers of possible personal data exposure')
+ ],{aliases:['Cajamar','Cajamar Caja Rural']}),
+ entry('resona_jp','Resona Bank','JP','Intrusion','Disclosed',
+  'Resona confirmed unauthorized access on December 10 to its payment approval service for condominium associations. Payee information may have been viewed. The bank reported no resulting fraudulent transfers and said other banking services were unaffected.',[
+  source('2026-12-16','ja','Resona Bank','https://www.resona-gr.co.jp/holdings/news/newsrelease_c/2026/files/20261216_1t.pdf','Resona Bank confirms unauthorized access to payment approval service')
+ ],{aliases:['りそな銀行'],attackDate:'2026-12-10'}),
+ entry('korea_investment','Korea Investment Savings Bank','KR','Data breach','Corroborated',
+  'Unauthorized access to the mobile website on November 22 and 23 exposed personal information for over 86,000 customers. Reports differ on the exact number. The bank said account passwords were unaffected.',[
+  source('2026-11-25T18:11:00+09:00','ko','Yonhap','https://www.yna.co.kr/amp/view/AKR20261125165600002','Korea Investment Savings Bank reports a mobile website breach'),
+  source('2026-11-26T09:44:00+09:00','en','ChosunBiz','https://biz.chosun.com/en/en-finance/2026/11/26/OCJ6F2KAEZDV5BXET672XDYBRU/','Korea Investment Savings Bank reports exposure of customer information')
+ ],{aliases:['한국투자저축은행'],attackDate:'2026-11-22'}),
+ entry('hana_savings','Hana Savings Bank','KR','Data breach','Corroborated',
+  'The bank detected unauthorized access to its mobile customer verification system on November 16. The breach exposed personal information for 552 customers. The bank notified those affected.',[
+  source('2026-11-24T17:36:02+09:00','en','Seoul Economic Daily','https://en.sedaily.com/finance/2026/11/24/hana-savings-bank-says-hackers-leaked-data-of-552-customers','Hana Savings Bank says a breach affected 552 customers'),
+  source('2026-11-24T19:53:00+09:00','ko','MoneyToday','https://www.mt.co.kr/amp/finance/2026/11/24/2026112419460277457','Hana Savings Bank discloses a mobile verification breach')
+ ],{aliases:['하나저축은행'],customers:552}),
  entry('boi_20261224','Bank of India','IN','Disruption','Disclosed',
   'Bank of India detected an attempted cyberattack in its Universal Application. It temporarily paused fund transfers and the addition of new payees across retail internet, mobile and corporate internet banking. The bank was investigating whether a few customers’ login credentials were compromised.',[
   source('2026-12-24T19:48:13+05:30','en','Bank of India via NSE','https://nsearchives.nseindia.in/corporate/BANKINDIA2_24122026194751_SKM_36726122414200.pdf','Bank of India pauses digital transfers after attempted cyberattack'),
   source('2026-12-24T22:12:00+05:30','en','Mint','https://www.livemint.com/industry/banking/bank-of-india-suspends-fund-transfers-qr-payments-after-cyber-threat-which-services-are-affected-11798128011427.html','Bank of India explains temporary restrictions on digital banking')
  ],{aliases:['BOI','बैंक ऑफ इंडिया'],evidence:'The bank disclosed the attempt and the service restrictions on December 24. Its filing did not confirm a successful breach or a financial loss.'})
+]
+
+// Follow-ups only attach to the original record. They cannot create a case.
+export const followups=[
+ {id:'L27',impact:'Bangladesh Bank identified 12 banks among 14 affected institutions and ordered audits and customer reimbursements. An NRB Bank official reported that the bank had recovered most of the funds stolen from it. The regulator’s group and the NRB update are counted together.',
+  aliases:['NRB Bank','Bangladesh Krishi Bank','Dutch-Bangla Bank','Islami Bank Bangladesh','Bangladesh Development Bank'],
+  reports:[
+   source('2026-12-24','en','The Daily Star','https://www.thedailystar.net/news/bangladesh/news/banks-nbfis-ordered-trace-losses-repay-clients-4368131','Bangladesh Bank orders audits and customer reimbursements'),
+   source('2026-12-24T19:40:00+06:00','en','The Business Standard','https://www.tbsnews.net/economy/banking/nrb-bank-recovers-tk19cr-tk21cr-stolen-cyberattack-refunds-customers-1642301','NRB Bank official reports recovery of most stolen funds')
+  ]},
+ {id:'B_arkea',reports:[
+   source('2026-12-23','en','ITPro','https://www.itpro.com/cyber-resilience/cyber-attacks/credit-mutuel-arkea-attack-nine-arrested-following-eur100-million-cyber-bank-heist','Nine arrests reported in the Crédit Mutuel Arkéa investigation')
+ ]}
 ]

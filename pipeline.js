@@ -3,7 +3,7 @@ import seed from './public/seed.json'
 import C from './public/countries.json'
 import {isBank,bankAlerts} from './bank-targets.mjs'
 import {trends,warnings} from './signals.mjs'
-import {reviewed,reviewVersion} from './reviewed.mjs'
+import {reviewed,reviewVersion,followups} from './reviewed.mjs'
 import {eventKey} from './news-editor.mjs'
 import {canonical} from './incident.mjs'
 export {reviewVersion}
@@ -43,7 +43,13 @@ export function snapshot(rows,withdrawn=[],verified=[],previous=null){
   all.push(...[...prior.values()].filter(r=>r.reports.length))
   news.push(...preserved.values())
  }
- for(const event of [...additions(all,verified),...verified]){
+ const links=new Set([...news,...verified.flatMap(r=>r.reports)].map(p=>canonical(p.link)))
+ const updates=followups.flatMap(update=>{
+  if(!all.some(r=>r.id===update.id))return []
+  const reports=update.reports.filter(p=>!withdrawn.includes(p.link)&&!links.has(canonical(p.link)))
+  return reports.length?[{...update,reports}]:[]
+ })
+ for(const event of [...additions(all,verified),...verified,...updates]){
   const existing=all.find(r=>r.id===event.id)
   const reports=existing?.reports||[]
   const extra=event.reports.filter(p=>!withdrawn.includes(p.link)&&!reports.some(r=>r.link===p.link))
