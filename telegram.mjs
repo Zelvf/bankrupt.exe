@@ -1,3 +1,4 @@
+import {enrich,alertArt} from './bulletins.mjs'
 import {initEditorial,nextEditorial} from './editorial.mjs'
 import {enabled,nextVerified,initVerification} from './verification.mjs'
 import {initNews,nextNews} from './news.mjs'
@@ -96,7 +97,8 @@ function notification(chat,text){
  return {chat_id:chat,text,link_preview_options:{is_disabled:true},allow_paid_broadcast:false,
   reply_markup:{inline_keyboard:[[{text:'Open private inbox',url:previewUrl}]]}}
 }
-function nextMessage(sql,c,now){
+function nextMessage(desk,c,now){
+ const {sql}=desk
  // One connection test per pairing. Never replay the archive.
  const key='hello:'+c.from
  const welcome=sql.exec('SELECT state FROM tg_delivery WHERE id=?',key).toArray()[0]
@@ -110,19 +112,26 @@ function nextMessage(sql,c,now){
   const body=telegramMessage(c.chat,news.draft,c.group)
   if(body&&news.draft.related)body.reply_markup.inline_keyboard.push([{text:'Related X lead · Unverified',url:news.draft.related}])
   if(body)body.text+='\n\n'+news.context
-  return {id:news.id,body}
+  return {id:news.id,body,article:verified?alertArt(desk,news.draft.incident,now):undefined}
  }
- const article=nextEditorial(sql,prefix,since,now)
+ let article
+ for(let n=0;n<4;n++){
+  const job=nextEditorial(sql,prefix,since,now)
+  article=enrich(desk,job,now)
+  if(!job||article)break
+  sql.exec("UPDATE editorial_jobs SET state='held · Sources changed' WHERE id=?",job.id.slice(prefix.length+'editorial:'.length))
+ }
  if(article){
   const body={chat_id:c.chat,text:article.text,link_preview_options:{is_disabled:true},allow_paid_broadcast:false}
   if(article.buttons.length)body.reply_markup={inline_keyboard:article.buttons}
-  return {id:article.id,body}
+  return {id:article.id,body,article}
  }
  const draft=sql.exec(`SELECT d.id,d.body,d.state FROM x_drafts d LEFT JOIN tg_delivery t ON t.id=(? || d.id)
  WHERE d.created>=? AND d.created<=? AND d.state='preview' AND (t.id IS NULL OR t.state='retry')
+ AND (?=0 OR (d.id NOT LIKE 'brief:%' AND d.id NOT LIKE 'warning:%'))
  AND (d.id NOT LIKE 'case:%' OR (?=0 AND NOT EXISTS
  (SELECT 1 FROM news_queue n WHERE n.link=json_extract(d.body,'$.source'))))
- ORDER BY d.created,d.id LIMIT 1`,prefix,since,now,Number(verified)).toArray()[0]
+ ORDER BY d.created,d.id LIMIT 1`,prefix,since,now,Number(verified),Number(verified)).toArray()[0]
  if(draft)return {id:prefix+draft.id,body:telegramMessage(c.chat,{...JSON.parse(draft.body),state:draft.state},c.group)}
  if(verified)return
  const alert=nextAlert(sql,c.chat,prefix,since,now)
@@ -141,7 +150,7 @@ async function send(c,body){
   body:JSON.stringify(body),signal:AbortSignal.timeout(12000)})
  const value=await res.json()
  if(res.ok&&value?.ok===true&&(c.group?['group','supergroup'].includes(value.result?.chat?.type):value.result?.chat?.type==='private')&&
-   String(value.result.chat.id)===c.chat&&value.result.message_id>0)return {state:'delivered'}
+   String(value.result.chat.id)===c.chat&&value.result.message_id>0)return {state:'delivered',message:value.result.message_id}
  if(value?.ok===false&&res.status===429)return {state:'retry',delay:Math.max(60,Number(value.parameters?.retry_after)||60)}
  if(value?.ok===false&&res.status===400&&body.reply_markup){
   // Explicit rejection only. Older clients may lack support for copy buttons.
@@ -157,15 +166,16 @@ export async function deliverTelegram(desk,now=Date.now()){
  if(!c||now<c.from)return
  const group=pairedGroup(desk.sql,c)
  const destinations=group?[c,group]:[c]
- const results=await Promise.allSettled(destinations.map(dest=>deliverTo(desk.sql,dest,now)))
+ const results=await Promise.allSettled(destinations.map(dest=>deliverTo(desk,dest,now)))
  if(results.some(r=>r.status==='rejected'))throw Error('Telegram queue unavailable')
 }
-async function deliverTo(sql,c,now){
+async function deliverTo(desk,c,now){
+ const {sql}=desk
  if(now<c.from)return
  const filter=c.group?"id LIKE 'group:%'":"id NOT LIKE 'group:%'"
  // Claim before I/O. Never retry timeouts, crashes, or ambiguous acknowledgements.
  if(sql.exec('SELECT 1 FROM tg_delivery WHERE '+filter+' AND (attempt>? OR retry>?) LIMIT 1',now-15000,now).toArray().length)return
- const task=nextMessage(sql,c,now)
+ const task=nextMessage(desk,c,now)
  if(!task)return
  const claim=sql.exec(`INSERT INTO tg_delivery VALUES(?,?,'check manually',0,1)
  ON CONFLICT(id) DO UPDATE SET attempt=excluded.attempt,state='check manually',retry=0,tries=tries+1
@@ -175,4 +185,71 @@ async function deliverTo(sql,c,now){
  try{result=await send(c,task.body)}catch{return}
  const state=result.state==='retry'&&claim.tries>=4?'rate limited':result.state
  sql.exec('UPDATE tg_delivery SET state=?,retry=? WHERE id=?',state,result.delay?now+result.delay*1000:0,task.id)
+ if(state==='delivered'&&task.article?.art)rememberMedia(sql,task.id,now,result.message,task.article)
+}
+
+// The text and three-photo album have separate receipts. Never resend the
+// article if the media upload fails or the Telegram response is ambiguous.
+export function recipients(desk){
+ const c=credentials(desk.env)
+ return c?[c,pairedGroup(desk.sql,c)].filter(Boolean):[]
+}
+export function rememberMedia(sql,id,now,message,item,state='pending'){
+ sql.exec('INSERT OR IGNORE INTO tg_media(id,created,state,reply,art) VALUES(?,?,?,?,?)',
+  id,now,state,message,JSON.stringify({design:item.art,expires:item.expires}))
+}
+export async function botCall(c,method,payload){
+ const form=payload instanceof FormData
+ const res=await fetch('https://api.telegram.org/bot'+c.token+'/'+method,{
+  method:'POST',redirect:'manual',signal:AbortSignal.timeout(form?30000:12000),
+  headers:form?{}:{'Content-Type':'application/json'},body:form?payload:JSON.stringify(payload)})
+ return res.json()
+}
+export async function direct(c,item,reply){
+ const body={chat_id:c.chat,text:item.text,link_preview_options:{is_disabled:true},allow_paid_broadcast:false,
+  reply_parameters:{message_id:reply,allow_sending_without_reply:false}}
+ if(item.buttons?.length)body.reply_markup={inline_keyboard:item.buttons}
+ return send(c,body)
+}
+async function album(c,pictures,reply){
+ if(pictures.length!==3||pictures.some(p=>!p.length||p.length>9999999))throw Error('Invalid artwork')
+ const form=new FormData()
+ form.set('chat_id',c.chat)
+ form.set('allow_paid_broadcast','false')
+ form.set('disable_notification','true')
+ form.set('reply_parameters',JSON.stringify({message_id:reply,allow_sending_without_reply:false}))
+ form.set('media',JSON.stringify(pictures.map((bytes,i)=>{
+  form.set('image'+i,new Blob([bytes],{type:'image/png'}),'Bankrupt-'+(i+1)+'.png')
+  return {type:'photo',media:'attach://image'+i,caption:['1 / 3   ·   Bank illustration','2 / 3   ·   Geography','3 / 3   ·   Key figures'][i]}
+ })))
+ const v=await botCall(c,'sendMediaGroup',form)
+ if(v.ok===true&&v.result?.length===3&&v.result.every(m=>m.message_id>0&&String(m.chat?.id)===c.chat))return {state:'delivered'}
+ if(v.ok===false&&v.error_code===429)return {state:'retry',delay:Math.max(60,v.parameters?.retry_after||60)}
+ return {state:v.ok===false?'rejected':'check manually'}
+}
+export async function deliverAlbums(desk,render,now=Date.now()){
+ const {sql}=desk
+ sql.exec('DELETE FROM tg_media WHERE created<?',now-2*DAY)
+ sql.exec("UPDATE tg_media SET state='retry' WHERE state='rendering' AND retry<=? AND tries<3",now)
+ let key,images
+ for(const c of recipients(desk)){
+  const dest=c.group?"id LIKE 'group:%'":"id NOT LIKE 'group:%'"
+  const row=sql.exec(`SELECT * FROM tg_media WHERE ${dest} AND created>=? AND state IN ('pending','retry') AND retry<=?
+   AND json_extract(art,'$.expires')>? ORDER BY created LIMIT 1`,Math.max(c.from,now-DAY),now,now).toArray()[0]
+  if(!row)continue
+  const claim=sql.exec("UPDATE tg_media SET state='rendering',tries=tries+1,retry=? WHERE id=? AND state IN ('pending','retry') RETURNING tries",now+120000,row.id).toArray()[0]
+  if(!claim)continue
+  try{
+   if(key!==row.art){images=await render(JSON.parse(row.art).design);key=row.art}
+  }catch{
+   sql.exec("UPDATE tg_media SET state=?,retry=? WHERE id=?",claim.tries<3?'retry':'render failed',now+60000,row.id)
+   continue
+  }
+  // Persist before the outbound call. Never retry an uncertain send.
+  sql.exec("UPDATE tg_media SET state='check manually' WHERE id=?",row.id)
+  try{
+   const result=await album(c,images,row.reply)
+   sql.exec("UPDATE tg_media SET state=?,retry=? WHERE id=?",result.state==='retry'&&claim.tries>=4?'rate limited':result.state,now+(result.delay||0)*1000,row.id)
+  }catch{}
+ }
 }

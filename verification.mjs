@@ -1,3 +1,4 @@
+import {currentReports} from './fresh.mjs'
 import {banks} from './signals.mjs'
 import {issuer} from './x-evidence.mjs'
 import {formatDraft} from './draft-format.mjs'
@@ -128,7 +129,7 @@ function summary(group){
  }
  if(facts.money)facts.loss=facts.money[0]+' '+facts.money[1].toLocaleString('en-US')
  return {org:best.org,c:[best.country],cat:best.cat,sector:'Finance',coverage:'Feed',actor:'Unknown',motive:'Unknown',
-  verified:true,confidence:best.official?'Bank disclosure':'Corroborated',evidence,publishers:new Set(group.map(s=>s.publisher)).size,
+  attackDate:group.find(s=>s.attackDate)?.attackDate,verified:true,confidence:best.official?'Bank disclosure':'Corroborated',evidence,publishers:new Set(group.map(s=>s.publisher)).size,
   title:best.org+' · '+best.cat,date:reports.at(-1).date.slice(0,10),reports,
   impact:best.org+' · '+best.cat+'. '+evidence,...facts}
 }
@@ -222,9 +223,10 @@ export function publicCases(sql){
  })
 }
 export function nextVerified(sql,prefix,since,now){
- const row=one(sql,`SELECT c.id,c.notice FROM v_cases c LEFT JOIN tg_delivery t ON t.id=?||'verified:'||c.id
+ const rows=sql.exec(`SELECT c.id,c.notice,c.body FROM v_cases c LEFT JOIN tg_delivery t ON t.id=?||'verified:'||c.id
  WHERE c.created BETWEEN ? AND ? AND c.notice IS NOT NULL AND (t.id IS NULL OR t.state='retry')
- ORDER BY c.created,c.id LIMIT 1`,prefix,since,now)
+ ORDER BY c.created,c.id`,prefix,since,now).toArray()
+ const row=rows.find(r=>currentReports(JSON.parse(r.body).map(s=>({...s.article,attackDate:s.attackDate})),now))
  if(!row)return
  const {context,...draft}=JSON.parse(row.notice)
  return {id:prefix+'verified:'+row.id,context,draft:{...draft,state:'preview'}}

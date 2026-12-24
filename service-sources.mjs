@@ -75,9 +75,9 @@ export function stageService(sql,item){
 }
 // A single pair describes reporting on one topic. It never implies that
 // all branches are affected, or that a cyberattack caused a service change.
-export function serviceWatch(sql,now=Date.now()){
+export function serviceWatch(sql,now=Date.now(),age=expiry){
  if(!sql.exec("SELECT 1 FROM sqlite_master WHERE type='table' AND name='service_refs'").toArray().length)return []
- const items=sql.exec('SELECT * FROM service_refs WHERE stamp BETWEEN ? AND ? ORDER BY stamp DESC,link LIMIT 400',now-expiry,now).toArray()
+ const items=sql.exec('SELECT * FROM service_refs WHERE stamp BETWEEN ? AND ? ORDER BY stamp DESC,link LIMIT 400',now-Math.min(age,expiry),now).toArray()
  const rows=[],used=new Set()
  for(const item of items){
   const key=item.country+'|'+item.topic

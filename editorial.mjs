@@ -1,3 +1,4 @@
+import {currentCase,deadline} from './fresh.mjs'
 import {feedRows} from './services.mjs'
 import {first} from './research.mjs'
 import {dayMs,utc,weeklySummary,supportedCases,safeSource} from './weekly.mjs'
@@ -16,49 +17,56 @@ export function initEditorial(sql){
  sql.exec(`CREATE TABLE IF NOT EXISTS editorial_jobs(
  id TEXT PRIMARY KEY,kind TEXT,created INTEGER,subject TEXT,state TEXT,body TEXT,
  attempts INTEGER DEFAULT 1,resume INTEGER DEFAULT 0);
- CREATE INDEX IF NOT EXISTS editorial_recent ON editorial_jobs(created)`)
+ CREATE INDEX IF NOT EXISTS editorial_recent ON editorial_jobs(created);
+ CREATE TABLE IF NOT EXISTS tg_media(id TEXT PRIMARY KEY,created INTEGER,state TEXT,reply INTEGER,art TEXT,retry INTEGER DEFAULT 0,tries INTEGER DEFAULT 0);
+ CREATE TABLE IF NOT EXISTS tg_commands(id INTEGER PRIMARY KEY,at INTEGER,state TEXT);
+ CREATE TABLE IF NOT EXISTS tg_cursor(k TEXT PRIMARY KEY,v INTEGER)`)
 }
 // Drafts are private. Only aggregate operational data goes to the owner status endpoint.
 export function editorialStatus(sql){
  return {model,jobs:sql.exec(`SELECT j.id,j.kind,j.created,j.state,j.attempts,
-  p.state AS personal,g.state AS paired FROM editorial_jobs j
+  p.state AS personal,g.state AS paired,
+  (SELECT state FROM tg_media WHERE id='editorial:'||j.id) AS personalImages,
+  (SELECT state FROM tg_media WHERE id='group:editorial:'||j.id) AS pairedImages
+  FROM editorial_jobs j
   LEFT JOIN tg_delivery p ON p.id='editorial:'||j.id
   LEFT JOIN tg_delivery g ON g.id='group:editorial:'||j.id
   ORDER BY j.created DESC LIMIT 10`).toArray()}
 }
 export function nextEditorial(sql,prefix,since,now){
- const job=one(sql,`SELECT j.id,j.body FROM editorial_jobs j LEFT JOIN tg_delivery t
+ const job=one(sql,`SELECT j.id,j.body,j.created FROM editorial_jobs j LEFT JOIN tg_delivery t
  ON t.id=?||'editorial:'||j.id WHERE j.created BETWEEN ? AND ? AND j.state='ready'
+ AND (j.kind!='hourly' OR ?='group:')
+ AND coalesce(json_extract(j.body,'$.expires'),0)>?
  AND (j.kind!='spike' OR j.created>=?) AND (t.id IS NULL OR t.state='retry')
- ORDER BY CASE WHEN j.kind='spike' THEN 0 ELSE 1 END,j.created LIMIT 1`,prefix,since,now,now-6*hour)
+ ORDER BY CASE WHEN j.kind='spike' THEN 0 ELSE 1 END,j.created LIMIT 1`,prefix,since,now,prefix,now,now-6*hour)
  if(!job)return
- return {id:prefix+'editorial:'+job.id,...JSON.parse(job.body)}
+ return {id:prefix+'editorial:'+job.id,created:job.created,...JSON.parse(job.body)}
 }
-function queue(sql,id,kind,now,subject,text,buttons){
+function queue(sql,id,kind,now,subject,text,buttons,expires=now+hour){
  sql.exec("INSERT OR IGNORE INTO editorial_jobs(id,kind,created,subject,state,body) VALUES(?,?,?,?,'ready',?)",
-   id,kind,now,subject,JSON.stringify({text,buttons}))
+   id,kind,now,subject,JSON.stringify({text,buttons,expires}))
 }
 function weekly(sql,rows,now){
  if(new Date(now).getUTCDay()!==1||new Date(now).getUTCHours()<8)return
  const w=weeklySummary(rows,now)
  const locations=w.places.slice(0,5).map(([k,n])=>place(k)+' '+n).join(' · ')
  const mix=w.categories.map(([k,n])=>k+' '+n).join(' · ')
- const sample=rows.filter(r=>w.ids.includes(r.id)).slice(0,4)
+ // Weekly aggregate only. Historical cases remain available on the site.
  const text=[
   'Bankrupt.exe  /  Weekly global report',w.start+' – '+w.end+' UTC',
   '\n'+w.total+' qualifying incidents across '+w.countries+' countries and '+w.targets+' distinct targets. The preceding week had '+w.previous+' incidents.',
   locations&&'\nMost represented countries\n'+locations,
   mix&&'\nCategories\n'+mix,
   w.total&&'\nFirst reports from Monday to Sunday\n'+w.days.join('  ·  '),
-  sample.length&&'\nCases to review\n'+sample.map((r,i)=>'['+(i+1)+'] '+label(r)+' · '+r.cat).join('\n'),
   '\nCounts measure verified or reviewed reports by first publication date. Coverage is incomplete and historical additions may change the totals.'
  ].filter(Boolean).join('\n')
- queue(sql,'weekly:'+w.start,'weekly',now,w.start,text,sample.map((r,i)=>[{text:'['+(i+1)+'] '+r.org.slice(0,44)+' · Sources',url:entry(r)}]))
+ queue(sql,'weekly:'+w.start,'weekly',now,w.start,text,[[{text:'Weekly statistics',url:'https://bankruptdotexe.xyz/#patterns'}]])
 }
 // Country and category concentrations complement the existing regional warnings.
 // Require a new live verification. Historical imports alone cannot trigger an alert.
 function spikes(sql,rows,now){
- const fresh=rows.filter(r=>now-Date.parse(first(r))<2*dayMs)
+ const fresh=rows.filter(r=>currentCase(r,now))
  if(fresh.length<3||!fresh.some(r=>r.verified&&!r.backfill&&now-Date.parse(first(r))<dayMs))return
  const topics=new Map()
  for(const r of rows){
@@ -66,11 +74,11 @@ function spikes(sql,rows,now){
   for(const k of new Set([...r.c,r.cat])){
    if(!topics.has(k))topics.set(k,{events:[],prior:0})
    const t=topics.get(k)
-   if(now-Date.parse(first(r))<2*dayMs)t.events.push(r)
-   else t.prior++
+   if(fresh.includes(r))t.events.push(r)
+   else if(now-Date.parse(first(r))>=2*dayMs)t.prior++
   }
  }
- const qualified=[...topics].filter(([,t])=>t.events.length>=Math.max(3,3*t.prior/14)&&
+ const qualified=[...topics].filter(([,t])=>t.events.length>=Math.max(3,3*t.prior/28)&&
    new Set(t.events.map(r=>r.org)).size>=2&&t.events.some(r=>r.verified&&!r.backfill&&now-Date.parse(first(r))<dayMs))
    .sort((a,b)=>b[1].events.length-a[1].events.length)
  // A single burst can be visible in multiple dimensions. Alert once per cluster.
@@ -81,11 +89,11 @@ function spikes(sql,rows,now){
   const sample=t.events.slice(0,4)
   const text=[
    '🚨 Bankrupt.exe  /  Reporting spike',place(key)+' · '+new Date(now).toISOString().slice(0,16).replace('T',' ')+' UTC',
-   '\n'+t.events.length+' banking incidents first reported in 48 hours. The previous 28 days contained '+t.prior+' in this group, averaging '+(t.prior/14).toFixed(1)+' per 48 hours.',
+   '\n'+t.events.length+' banking incidents first reported in 24 hours. The previous 28 days contained '+t.prior+' in this group, averaging '+(t.prior/28).toFixed(1)+' per day.',
    ...sample.map((r,i)=>'['+(i+1)+'] '+label(r)+' · '+r.cat),
    '\nA cluster of reports does not establish a common attacker. Check source dates and coverage before sharing.'
   ].join('\n')
-  queue(sql,id,'spike',now,key,text,sample.map((r,i)=>[{text:'['+(i+1)+'] '+r.org.slice(0,44),url:entry(r)}]))
+  queue(sql,id,'spike',now,key,text,sample.map((r,i)=>[{text:'['+(i+1)+'] '+r.org.slice(0,44),url:entry(r)}]),Math.min(now+hour,deadline(t.events)))
   return
  }
 }
@@ -140,7 +148,7 @@ function render(draft,rows){
  return {text,buttons}
 }
 function select(rows,used,now){
- const recent=rows.filter(r=>now-Date.parse(first(r))<30*dayMs&&!used.has(r.id))
+ const recent=rows.filter(r=>currentCase(r,now)&&!used.has(r.id))
  const lead=recent[0]
  if(!lead)return []
  // A shared place or category is a comparison prompt, never a causal link.
@@ -189,6 +197,8 @@ export async function runEditorial(desk,now=Date.now()){
   if(check?.grounded!==true)throw Error('Evidence check')
   const live=supportedCases(feedRows(desk.snapshotData()),now)
   if(selected.some(r=>!live.some(s=>s.id===r.id&&JSON.stringify(s.reports)===JSON.stringify(r.reports))))throw Error('Revised')
+  body.expires=deadline(selected)
+  body.headline=draft.headline
   const cited=[...new Set(draft.paragraphs.flatMap(p=>p.cases.map(n=>selected[n-1].id)))]
   sql.exec("UPDATE editorial_jobs SET state='ready',body=?,subject=? WHERE id=?",JSON.stringify(body),JSON.stringify(cited),id)
  }catch(error){

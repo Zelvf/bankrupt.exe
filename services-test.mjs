@@ -11,7 +11,7 @@ const limit=limiter()
 for(let i=0;i<60;i++)assert.ok(limit('a',60,0))
 assert.ok(!limit('a',60,0))
 assert.ok(limit('a',60,1))
-const packed=await build({entryPoints:['worker.js'],format:'esm',bundle:true,write:false,plugins:[{name:'test',setup(b){
+const packed=await build({entryPoints:['worker.js'],platform:'node',target:'node22',loader:{'.wasm':'binary'},format:'esm',bundle:true,write:false,plugins:[{name:'test',setup(b){
  b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'worker',namespace:'mock'}))
  b.onLoad({filter:/.*/,namespace:'mock'},()=>({contents:'export class WorkerEntrypoint{constructor(ctx,env){this.ctx=ctx;this.env=env}} export class DurableObject{constructor(ctx,env){this.ctx=ctx;this.env=env}}'}))
 }}]})

@@ -69,7 +69,7 @@ const desk=create()
 await Promise.all([runEditorial(desk,now),runEditorial(desk,now)])
 assert.equal(requests.length,2)
 assert.equal(JSON.parse(requests[0].input).records[0].bank,'Indian Bank')
-assert.equal(JSON.parse(requests[0].input).records[1].bank,'Lawson Bank')
+assert.equal(JSON.parse(requests[0].input).records.length,1)
 assert.equal(editorialStatus(desk.sql).jobs[0].state,'ready')
 mode='rate'
 await deliverTelegram(desk,now)
@@ -123,7 +123,7 @@ sparse.snapshotData().created=new Date(now+dayMs).toISOString()
 await runEditorial(sparse,now+dayMs)
 assert.equal(editorialStatus(sparse.sql).jobs.length,1)
 assert.equal(requests.length,4)
-const social=create([{...reviewed[0],confidence:'Bank disclosure',reports:[{title:'SENSITIVE_SOCIAL_TEXT',source:'X',link:'https://x.com/i/status/111',date:reviewed[0].date}]}])
+const social=create([{...reviewed[0],confidence:'Bank disclosure',reports:[{title:'SENSITIVE_SOCIAL_TEXT',source:'X',link:'https://x.com/i/status/111',date:reviewed[0].reports[0].date}]}])
 await runEditorial(social,now)
 assert.equal(JSON.parse(requests.at(-1).input).records[0].reports.length,0)
 mode='timeout'
@@ -158,7 +158,5 @@ const release=create(reviewed,releaseTime)
 const beforeRelease=requests.length
 mode='ok'
 await runEditorial(release,releaseTime)
-const nextRecords=JSON.parse(requests[beforeRelease].input).records
-assert.ok(nextRecords.length)
-assert.ok(nextRecords.every(r=>!['Indian Bank','Lawson Bank'].includes(r.bank)))
-console.log('Manual preview subjects excluded from first automated article.')
+assert.equal(requests.length,beforeRelease)
+console.log('Older stories and manual preview excluded from automatic articles.')

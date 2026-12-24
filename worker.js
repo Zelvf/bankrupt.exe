@@ -1,9 +1,13 @@
+import wasm from '@resvg/resvg-wasm/index_bg.wasm'
+import {renderAlbum} from './art/render.mjs'
+import {pollCommands,commandStatus} from './commands.mjs'
+import {queueHourly} from './bulletins.mjs'
 import {researchResponse} from './library.mjs'
 import {runEditorial,editorialStatus} from './editorial.mjs'
 import {ingestGNews,gnewsStatus,serviceWatch} from './gnews.mjs'
 import {activate,reconcile,publicCases,xSignal,verificationStatus} from './verification.mjs'
 import {startNews,stageNews,editNews,newsStatus} from './news.mjs'
-import {initTelegram,deliverTelegram,telegramStatus,pairBankrupt} from './telegram.mjs'
+import {initTelegram,deliverTelegram,deliverAlbums,telegramStatus,pairBankrupt} from './telegram.mjs'
 import {initLeads,purge} from './x-leads.mjs'
 import {settings} from './x-rules.mjs'
 import {monitorStatus,tick} from './x-monitor.mjs'
@@ -87,13 +91,16 @@ export class Desk extends DurableObject{
    const key=[intel?.created,this.edition?.date,this.outlook?.from].join('|')
    if(key!==this.lastXSync){enqueue(this,prior,intel);this.lastXSync=key}
   }catch{console.warn('Draft sync failed. Bank monitoring continues.')}
+  try{queueHourly(this)}catch{console.warn('Hourly summary unavailable')}
   try{await deliverTelegram(this)}catch{console.warn('Private draft queue unavailable.')}
+  try{await pollCommands(this)}catch{console.warn('Command polling unavailable')}
+  try{await deliverAlbums(this,d=>renderAlbum(wasm,d))}catch{console.warn('Image queue unavailable')}
   try{await runEditorial(this)}catch{console.warn('Editorial unavailable')}
  }
  }
  async xBegin(){return begin(this)}
  async xComplete(state,code){return complete(this,state,code)}
- async xStatus(){return {editorial:editorialStatus(this.sql),gnews:gnewsStatus(this.sql,this.env),...await inspect(this),monitor:monitorStatus(this),telegram:telegramStatus(this),news:newsStatus(this.sql),verification:verificationStatus(this.sql)}}
+ async xStatus(){return {commands:commandStatus(this.sql),editorial:editorialStatus(this.sql),gnews:gnewsStatus(this.sql,this.env),...await inspect(this),monitor:monitorStatus(this),telegram:telegramStatus(this),news:newsStatus(this.sql),verification:verificationStatus(this.sql)}}
  async researchBatch(items){
   const ack=this.ctx.storage.transactionSync(()=>{
    activate(this.sql)
