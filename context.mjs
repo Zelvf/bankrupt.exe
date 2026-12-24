@@ -14,6 +14,7 @@ const notices={
 // Source embeds: https://www.helloheadlines.com/story/82627 and
 // https://adnm.live/2026/06-11-2026-edition-speciale-la-cyberattaque-qui-va-changer-le-monde/
 const media={
+ B_boi_20261224:[['https://x.com/BSCNews/status/2136138582553419961','BSC News']],
  B_maha:[
   ['https://x.com/PTI_News/status/2134941971076763697','Press Trust of India'],
   ['https://x.com/fpjindia/status/2134587607694856368','Free Press Journal']
@@ -72,6 +73,23 @@ function coverage(r,esc){
  }
  return '<div class="swLinks">'+[...hosts.values()].slice(0,3).join('')+'</div>'
 }
+// The bank verified unauthorized transactions. The cause remains suspected.
+// Retire this standalone note if the same event becomes a verified case.
+const csbFiling='https://nsearchives.nseindia.in/corporate/CSBBANK_24122026173012_BSENSEReg30Intimation24122026f.pdf'
+const csbReporting='https://www.business-standard.com/industry/banking/csb-bank-detects-unauthorised-transactions-in-suspected-cyber-incident-126122401112_1.html'
+export function showCSB(rows){
+ return !rows.some(r=>r.reports?.some(p=>[csbFiling,csbReporting].includes(p.link?.split(/[?#]/)[0]))||
+  r.c?.includes('IN')&&/^(?:csb bank|catholic syrian bank|csbbank)(?: (?:ltd\.?|limited))?$/i.test(r.org)&&
+  Math.abs(Date.parse(r.date)-Date.parse('2026-12-24'))<14*86400000)
+}
+function csb(esc){
+ return '<article class="swEntry" id="csb-disclosure"><div class="swRail"><span>India · CSB Bank</span><span>24 Dec 2026</span></div>'+
+  '<h3>CSB Bank restored digital services after unauthorized transactions</h3>'+
+  '<p>CSB Bank found unauthorized transactions in some customer accounts. It temporarily suspended several digital services and restored them before filing its notice. The bank suspected a cyber incident but did not establish the cause.</p>'+
+  '<div class="swLinks">'+link(csbFiling,'CSB Bank filing · NSE',esc)+link(csbReporting,'Business Standard',esc)+
+  link('https://x.com/AimInvestments/status/2136145105199468683','AIM Investments on X · Context only',esc,'swAmber')+'</div>'+
+  '<div class="swCaution">The bank did not disclose the number of affected customers or the amounts involved.</div></article>'
+}
 function canada(esc){
  return '<article class="swCanada"><div class="swRail"><span>CA &nbsp; / &nbsp; Branch access</span><span>22–23 Dec 2026</span></div>'+
   '<h3>Canadian branches faced uneven demand for cash</h3>'+
@@ -96,7 +114,7 @@ export function contextView(rows,esc,btn,geo){
   btn('detail:'+r.id,esc(r.org)+out,'swCase')+
   '<div class="swCaution">'+esc([r.cat,r.confidence].filter(Boolean).join(' · '))+'</div>'+
   coverage(r,esc)+relatedMarkup(r,esc)+'</article>'
- return '<section class="swPanel"><div class="swLabel">Service context · Excluded from attack totals</div>'+canada(esc)+
+ return '<section class="swPanel"><div class="swLabel">Service context · Excluded from attack totals</div>'+(showCSB(rows)?csb(esc):'')+canada(esc)+
   (selected.length?'<div class="swHeading">Linked bank incidents</div><p>Service disruptions and related X posts from existing records. Open each case to check the evidence.</p>'+
   selected.slice(0,6).map(entry).join('')+(selected.length>6?'<details><summary>Earlier records ('+(selected.length-6)+')</summary>'+selected.slice(6).map(entry).join('')+'</details>':''):'')+'</section>'
 }

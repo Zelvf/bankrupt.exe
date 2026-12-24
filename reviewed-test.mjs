@@ -42,3 +42,34 @@ for(const [org,link] of [['Another Bank',sample.reports[0].link+'?utm_source=tes
 const removed=new Set(sample.reports.map(p=>p.link))
 assert.ok(!feedRows(snapshot([],[...removed],[],repeat)).some(r=>r.id===sample.id))
 console.log('Reviewed bank cases:',ids.size,'incidents,',links.size,'unique links, repeat imports and collisions passed.')
+
+// These filings concern different institutions and make different claims.
+const {showCSB,contextView,social}=await import('./context.mjs')
+const india=feedRows(repeat)
+const boi=india.find(r=>r.id==='B_boi_20261224')
+assert.ok(boi)
+assert.equal(boi.date,'2026-12-24')
+assert.equal(boi.confidence,'Disclosed')
+assert.match(boi.title,/attempted/)
+assert.equal(boi.reports.length,2)
+assert.ok(boi.reports.some(p=>p.link.includes('/corporate/BANKINDIA2_')))
+assert.equal(india.filter(r=>r.org==='Bank of India'&&r.date==='2026-12-24').length,1)
+assert.ok(india.some(r=>r.org==='Indian Bank'&&r.id==='B_indian_bank'))
+assert.equal(social(boi).filter(p=>p.context&&p.url.includes('BSCNews')).length,1)
+assert.equal(india.some(r=>r.org==='CSB Bank'),false)
+const watch=rows=>contextView(rows,String,(_,label)=>label,String)
+assert.equal(watch(india).match(/id="csb-disclosure"/g)?.length,1)
+assert.match(watch(india),/CSBBANK_24122026/)
+assert.match(watch(india),/suspected a cyber incident/)
+for(const org of ['CSB Bank','Catholic Syrian Bank','CSB Bank Limited']){
+ const later={org,c:['IN'],date:'2026-12-25',reports:[]}
+ assert.equal(showCSB([...india,later]),false)
+ assert.equal(showCSB([...india,{...later,date:'2025-12-25'}]),true)
+}
+assert.equal(showCSB([{reports:[{link:'https://nsearchives.nseindia.in/corporate/CSBBANK_24122026173012_BSENSEReg30Intimation24122026f.pdf?ref=example'}]}]),false)
+for(const org of ['BOI','Bank of India','बैंक ऑफ इंडिया']){
+ const live={...boi,org,id:'Vexisting',verified:true,reports:[{...boi.reports[0],link:'https://example.org/live'}]}
+ const imported=feedRows(snapshot([],[],[live],previous))
+ assert.ok(imported.some(r=>r.id===live.id)&&!imported.some(r=>r.id===boi.id))
+}
+console.log('India disclosures passed. One attempted attack, CSB excluded from counts, aliases and follow-up suppression checked.')

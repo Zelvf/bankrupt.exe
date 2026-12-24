@@ -14,7 +14,7 @@ function entry(id,org,c,cat,confidence,impact,reports,fields={}){
   evidence:confidence==='Disclosed'?'Reviewed bank or regulator disclosure. Dates follow the linked publications.':'Reviewed coverage from multiple publishers. Dates follow the linked publications.',
   ...fields}
 }
-export const reviewVersion='2026-12-24.1'
+export const reviewVersion='2026-12-24.2'
 export const reviewed=[
  entry('indian_bank','Indian Bank','IN','Disruption','Corroborated',
   'Indian Bank took internet banking offline after a surge of malicious bot traffic. It restored access on December 23. Mobile banking remained available.',[
@@ -82,5 +82,10 @@ export const reviewed=[
   'Pará state police confirmed an intrusion on November 23. Unauthorized Pix transfers moved BRL 8,494,558 from a state treasury account. The transferred amount is not a confirmed final loss.',[
   source('2026-11-24T21:43:00-03:00','pt','Banpará via Agência Pará','https://agenciapara.com.br/nota/12110/banpara-adota-medidas-em-caso-de-movimentacao-financeira-suspeita','Banpará flags suspicious Pix transfers from a state account'),
   source('2026-12-17T12:20:00-03:00','pt','Pará state government','https://agenciapara.com.br/noticia/81164/policia-civil-deflagra-operacao-em-quatro-estados-e-prende-suspeitos-de-desvios-no-banpara','Pará police confirm the Banpará system intrusion')
- ],{aliases:['Banpara','Banco do Estado do Pará']})
+ ],{aliases:['Banpara','Banco do Estado do Pará']}),
+ entry('boi_20261224','Bank of India','IN','Disruption','Disclosed',
+  'Bank of India detected an attempted cyberattack in its Universal Application. It temporarily paused fund transfers and the addition of new payees across retail internet, mobile and corporate internet banking. The bank was investigating whether a few customers’ login credentials were compromised.',[
+  source('2026-12-24T19:48:13+05:30','en','Bank of India via NSE','https://nsearchives.nseindia.in/corporate/BANKINDIA2_24122026194751_SKM_36726122414200.pdf','Bank of India pauses digital transfers after attempted cyberattack'),
+  source('2026-12-24T22:12:00+05:30','en','Mint','https://www.livemint.com/industry/banking/bank-of-india-suspends-fund-transfers-qr-payments-after-cyber-threat-which-services-are-affected-11798128011427.html','Bank of India explains temporary restrictions on digital banking')
+ ],{aliases:['BOI','बैंक ऑफ इंडिया'],evidence:'The bank disclosed the attempt and the service restrictions on December 24. Its filing did not confirm a successful breach or a financial loss.'})
 ]

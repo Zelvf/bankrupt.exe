@@ -1,7 +1,7 @@
 import {profiles} from './profiles.mjs'
 import {historical} from './history.mjs'
 import {deskUI} from './desk-ui.mjs'
-import {relatedMarkup} from './context.mjs'
+import {relatedMarkup,showCSB} from './context.mjs'
 import {workspace} from './workspace.mjs'
 import {forecastQuestion} from './forecast.mjs'
 import {within,actor,aliases,ref,byDate,first,indexFor,ledger,amounts,research} from './research.mjs'
@@ -267,7 +267,7 @@ function palette(){
 }
 function commands(text=''){
  const hit=s=>s.toLowerCase().includes(text.toLowerCase())
- html('#results',[...panels.slice(0,-1),['index','Activity','Threat index']].filter(x=>hit(x[2])).map(([k,i,n])=>btn('hub:'+k,icon(i)+' '+n,'case')).join('')+banksNow().filter(r=>hit(r.org+' '+locations(r))).map(caseRow).join(''))
+ html('#results',[...panels.slice(0,-1),['index','Activity','Threat index']].filter(x=>hit(x[2])).map(([k,i,n])=>btn('hub:'+k,icon(i)+' '+n,'case')).join('')+(text.trim()&&hit('CSB Bank Catholic Syrian Bank India')&&showCSB(banksNow())?btn('hub:watchdesk',icon('Radio')+' CSB Bank · Service watch','case'):'')+banksNow().filter(r=>hit(r.org+' '+locations(r))).map(caseRow).join(''))
 }
 function openHub(key,detailKey=''){
  if(key==='room')return startRoom()
@@ -633,7 +633,7 @@ function showPage(){
  if(isNews){
  actions=tool('articles','Newspaper','Articles',!posts?'on':'')+tool('posts','Radio','Social posts',posts?'on':'')
  items=posts?(data.posts||[]).map(p=>({...p,article:visible.find(n=>n.link===p.link)})).filter(p=>p.article):visible
- body=btn('hub:watchdesk',icon('Radio')+' Service watch · Cash access in Canada','chip')+'<p>'+(posts?'Publisher posts on Bluesky · same-source links provide context, not independent corroboration.':'Chronological coverage includes unclassified news. Automated incidents are provisional. Several headlines can refer to one incident.')+'</p>'
+ body=btn('hub:watchdesk',icon('Radio')+' Service watch · Bank notices and service updates','chip')+'<p>'+(posts?'Publisher posts on Bluesky · same-source links provide context, not independent corroboration.':'Chronological coverage includes unclassified news. Automated incidents are provisional. Several headlines can refer to one incident.')+'</p>'
  }else{
  actions='<select id="sort" aria-label="Sort incidents">'+['Newest','Oldest','Organization'].map(v=>'<option '+(sort===v?'selected':'')+'>'+v+'</option>').join('')+'</select>'
  items=[...filtered].sort((a,b)=>sort==='Organization'?a.org.localeCompare(b.org):sort==='Newest'?b.date.localeCompare(a.date):a.date.localeCompare(b.date))

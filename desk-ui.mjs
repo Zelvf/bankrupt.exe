@@ -1,5 +1,5 @@
 import {first,ledger,caseAmounts,amounts} from './research.mjs'
-import {contextView} from './context.mjs'
+import {contextView,showCSB} from './context.mjs'
 import {patternView} from './patterns.mjs'
 import {weeklySummary} from './weekly.mjs'
 
@@ -11,7 +11,7 @@ export function deskUI({banksNow,esc,btn,icon,geo,external,chat,signals}){
   const card=(k,symbol,t,v,label)=>btn('hub:'+k,'<span>'+icon(symbol,16)+t+icon('ArrowUpRight',15)+'</span><strong>'+esc(v)+'</strong><small>'+esc(label)+'</small>','rdTile')
   const item=signals()[0]
   return '<section class="rdRibbon" aria-label="Research desk">'+
-   card('watchdesk','Radio','Service watch',item?geo(item.country)+' · '+item.topic:'Cash access in Canada',item?'View corroborating reports':'Branch checks and the central bank response')+
+   card('watchdesk','Radio','Service watch',item?geo(item.country)+' · '+item.topic:showCSB(rows)?'CSB Bank · India':'Cash access in Canada',item?'View corroborating reports':showCSB(rows)?'Digital services restored · Cause under review':'Branch checks and the central bank response')+
    card('patterns','ChartNoAxesCombined','Last full week',week.total+' reviewed cases',week.start+' – '+week.end+' UTC')+
    card('finance','Coins','Documented thefts',money.stolen.USD?'USD '+(money.stolen.USD/1e6).toFixed(1)+'M':'See ledger','USD cases only · All currencies inside')+
    card('directory','Landmark','Bank profiles',rows.length+' cases in the library','Since 2007 · All periods')+'</section>'
