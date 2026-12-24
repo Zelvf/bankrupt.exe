@@ -28,7 +28,7 @@ if(f.start&&!/^\d{4}-\d{2}-\d{2}$/.test(f.start))f.start=''
 if(f.end&&!/^\d{4}-\d{2}-\d{2}$/.test(f.end))f.end=''
 
 const fmt=n=>n.toLocaleString('en-US'),time=d=>`<time tabindex="0" data-time="${esc(d)}" title="${esc(new Date(d).toString()+' · '+new Date(d).toUTCString())}">${age(d)}</time>`
-function age(d){let m=Math.max(0,Math.floor((Date.now()-Date.parse(d))/60000));return m<1?'Just now':m<60?m+' min ago':m<1440?Math.floor(m/60)+' hr ago':Math.floor(m/1440)+' days ago'}
+function age(d){let m=Math.max(0,Math.floor((Date.now()-Date.parse(d))/60000));return m<1?'Just now':m<60?m+' min ago':m<1440?Math.floor(m/60)+' hr ago':m<2880?'1 day ago':Math.floor(m/1440)+' days ago'}
 const fields={country:'Country',region:'Region',sector:'Sector',cat:'Attack type',actor:'Actor type',motive:'Motive',ai:'AI involvement',confidence:'Confidence',coverage:'Coverage'}
 const unique=a=>[...new Set(a)].sort(),get=async url=>{const r=await fetch(url,{signal:AbortSignal.timeout(25000)});if(!r.ok)throw Error();return r.json()}
 const geo=k=>C[k]?.[0]||'Unlocated',flag=k=>C[k]?String.fromCodePoint(...[...k].map(c=>127397+c.charCodeAt(0))):'◌'
