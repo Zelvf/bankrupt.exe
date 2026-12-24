@@ -1,11 +1,11 @@
-// The only entry to X publishing is a private, owner-matched confirmation
+// The only entry to X publishing is an explicit confirmation in the chat
 // for the exact preview. The scheduled outbox and stream never call this.
 import {accessForPosting,fingerprint} from './x-oauth.mjs'
 import {botCall,direct,recipients} from './telegram.mjs'
 import {DAY} from './fresh.mjs'
 const one=(sql,q,...args)=>sql.exec(q,...args).toArray()[0]
 const url='https://api.x.com/2/'
-const usage='Reply to a recent bot draft or your own text or captioned photo with /tweet. To attach a photo, reply to it with /tweet followed by your text. Only the account owner can approve the private preview.'
+const usage='Reply to a recent bot draft or your own text or captioned photo with /tweet. To attach a photo, reply to it with /tweet followed by your text. Anyone in the Bankrupt group can approve group previews.'
 export function initPublishing(sql){
  sql.exec(`CREATE TABLE IF NOT EXISTS tg_publish(
   id TEXT PRIMARY KEY,owner TEXT,account TEXT,preview INTEGER,expires INTEGER,
@@ -33,12 +33,12 @@ export async function requestTweet(desk,c,owner,m,now){
  const member=String(sender)!==owner.chat
  if(c.group){
   const paired=recipients(desk)[1]
-  if(paired?.chat!==c.chat||!['group','supergroup'].includes(m.chat.type)||m.chat.title!=='Bankrupt')return 'ignored'
+  if(paired?.chat!==c.chat||!matchesChat(c,m.chat))return 'ignored'
  }else if(member||c.chat!==owner.chat||m.chat?.type!=='private')return 'ignored'
  const {sql}=desk
  const reply=text=>direct(c,{text},m.message_id)
  const fail=async (text,publicText=text)=>{
-  if(member)await reply(publicText)
+  if(c.group)await reply(publicText)
   else await note(owner,text)
   return 'preview declined'
  }
@@ -72,27 +72,27 @@ export async function requestTweet(desk,c,owner,m,now){
  if(!grant?.owner)return fail('Reconnect @Bankruptexe with image permission before using /tweet. Nothing posted.','Submissions are unavailable right now. Nothing posted.')
  const digest=await fingerprint(text.trim().replace(/\s+/g,' '))
  const existing=one(sql,"SELECT state FROM tg_publish WHERE digest=? AND ((state IN ('pending','preparing') AND expires>?) OR (state IN ('uncertain','sent') AND expires>?))",digest,now,now-DAY)
- if(existing)return fail(['pending','preparing'].includes(existing.state)?'That tweet already has a private preview. Confirm or cancel it there.':'That tweet was posted or its result was uncertain. Check @Bankruptexe before trying again.','Duplicate submission. No new preview was sent.')
+ if(existing)return fail(['pending','preparing'].includes(existing.state)?'That tweet already has a preview. Confirm or cancel it in the original chat.':'That tweet was posted or its result was uncertain. Check @Bankruptexe before trying again.','Duplicate submission. No new preview was sent.')
  const id=crypto.randomUUID()
- const body=JSON.stringify({text,photo:photo?.file_id})
- sql.exec("INSERT INTO tg_publish VALUES(?,?,?,NULL,?,'preparing',?,?,NULL)",id,owner.chat,grant.owner,expires,body,digest)
- // Only the private preview contains attribution. Keep it out of the X payload.
- const by=/^[a-zA-Z0-9_]{1,32}$/.test(m.from.username||'')?'@'+m.from.username:'Telegram user '+sender
- const source=member?'Bankrupt group · Submitted by '+by+'\n':''
- const label=source+'Public on X · @Bankruptexe'+(photo?' · 1 photo':' · Text only')+'\n\n'+text+'\n\nReview before posting. Uses X credits. Expires within 10 minutes.'
- const params={chat_id:owner.chat,allow_paid_broadcast:false,protect_content:true,
+ // The owner column binds the preview to its exact approval chat. Prior rows
+ // already contain the owner's private chat ID and remain private.
+ const body=JSON.stringify({text,photo:photo?.file_id,submitter:sender})
+ sql.exec("INSERT INTO tg_publish VALUES(?,?,?,NULL,?,'preparing',?,?,NULL)",id,c.chat,grant.owner,expires,body,digest)
+ const source=c.group?'Bankrupt group · Submitted by '+display(m.from)+'\n':''
+ const review=c.group?'Any member can approve this public post.':'Review before posting.'
+ const label=source+'Public on X · @Bankruptexe'+(photo?' · 1 photo':' · Text only')+'\n\n'+text+'\n\n'+review+' Uses X credits. Expires within 10 minutes.'
+ const params={chat_id:c.chat,allow_paid_broadcast:false,protect_content:true,
+  ...(c.group?{reply_parameters:{message_id:m.message_id,allow_sending_without_reply:false}}:{}),
   reply_markup:{inline_keyboard:[[{text:'Post to X',callback_data:'publish:'+id},{text:'Cancel',callback_data:'cancel:'+id}]]}}
  try{
-  const r=photo?await botCall(owner,'sendPhoto',{...params,photo:photo.file_id,caption:label}):
-   await botCall(owner,'sendMessage',{...params,text:label,link_preview_options:{is_disabled:true}})
-  if(!r.ok||r.result?.chat?.type!=='private'||String(r.result.chat.id)!==owner.chat||!(r.result.message_id>0))throw Error()
+  const r=photo?await botCall(c,'sendPhoto',{...params,photo:photo.file_id,caption:label}):
+   await botCall(c,'sendMessage',{...params,text:label,link_preview_options:{is_disabled:true}})
+  if(!r.ok||!matchesChat(c,r.result?.chat)||!(r.result.message_id>0))throw Error()
   sql.exec("UPDATE tg_publish SET state='pending',preview=? WHERE id=? AND state='preparing'",r.result.message_id,id)
  }catch{
   sql.exec("UPDATE tg_publish SET state='failed',body=NULL WHERE id=?",id)
   return fail('Could not display the preview. Nothing posted.')
  }
- // An acknowledgement failure cannot invalidate a delivered private preview.
- if(member)await reply('Sent to the owner for private approval. Nothing posted yet.').catch(()=>{})
  return 'preview delivered'
 }
 async function upload(c,token,file){
@@ -111,22 +111,54 @@ async function upload(c,token,file){
  if(!res.ok||!/^\d+$/.test(data?.data?.id)||data.errors?.length||data.data.processing_info&&data.data.processing_info.state!=='succeeded')throw Error()
  return data.data.id
 }
+const display=user=>/^[a-zA-Z0-9_]{1,32}$/.test(user.username||'')?'@'+user.username:'a group member'
+const matchesChat=(c,chat)=>c&&String(chat?.id)===c.chat&&(c.group?
+ ['group','supergroup'].includes(chat.type)&&chat.title==='Bankrupt':chat.type==='private')
+export async function groupMember(c,userId){
+ if(!c?.group||!Number.isSafeInteger(userId)||userId<=0)return false
+ try{
+  const r=await botCall(c,'getChatMember',{chat_id:c.chat,user_id:userId})
+  const u=r.result
+  if(!r.ok||u?.user?.id!==userId||u.user.is_bot!==false)return false
+  return ['creator','administrator','member'].includes(u.status)||(u.status==='restricted'&&u.is_member===true)
+ }catch{return false}
+}
 export async function confirmTweet(desk,owner,q,now){
  const match=/^(publish|cancel):([a-f0-9-]{36})$/.exec(q?.data||'')
  const m=q?.message
- if(!match||!owner||q.from?.is_bot!==false||String(q.from.id)!==owner.chat||m?.chat?.type!=='private'||String(m.chat.id)!==owner.chat||String(m.from?.id)!==owner.token.split(':')[0])return 'ignored'
+ if(!match||!owner||q.from?.is_bot!==false||!Number.isSafeInteger(q.from.id)||q.from.id<=0||
+  !Number.isSafeInteger(m?.message_id)||m.from?.is_bot!==true||String(m.from.id)!==owner.token.split(':')[0])return 'ignored'
+ const c=matchesChat(owner,m.chat)?owner:recipients(desk)[1]
+ const isOwner=String(q.from.id)===owner.chat
+ if(!matchesChat(c,m.chat)||(!c.group&&!isOwner))return 'ignored'
  const {sql}=desk,id=match[2],cancel=match[1]==='cancel'
- const row=one(sql,"UPDATE tg_publish SET state=? WHERE id=? AND owner=? AND preview=? AND expires>? AND state='pending' RETURNING account,body",cancel?'canceled':'uncertain',id,owner.chat,m.message_id,now)
- // Telegram can expire callback acknowledgements before the next cron poll.
- // The durable claim, preview ID and private sender are the authorization.
- try{await botCall(owner,'answerCallbackQuery',{callback_query_id:q.id,text:!row?'Already handled or expired':cancel?'Canceled':'Posting…'})}catch{}
- if(!row){
-  const stale=one(sql,"SELECT state FROM tg_publish WHERE id=? AND preview=? AND owner=? AND expires<=? AND state IN ('pending','expired')",id,m.message_id,owner.chat,now)
-  if(stale)await note(owner,'That preview expired. Request a fresh /tweet to continue.')
+ const keys=[id,c.chat,m.message_id]
+ const ack=async text=>{try{await botCall(c,'answerCallbackQuery',{callback_query_id:q.id,text})}catch{}}
+ const preview=one(sql,"SELECT state,expires,body FROM tg_publish WHERE id=? AND owner=? AND preview=?",...keys)
+ if(!preview)return 'ignored'
+ if(preview.state!=='pending'||preview.expires<=now){
+  await ack('Already handled or expired')
+  if(preview.state==='expired'||preview.state==='pending')await note(c,'That preview expired. Request a fresh /tweet to continue.')
   return 'ignored'
  }
+ const started=Date.now()
+ if(c.group){
+  if(cancel&&!isOwner&&JSON.parse(preview.body).submitter!==q.from.id){
+   await ack('Only the submitter or owner can cancel.')
+   return 'ignored'
+  }
+  if(!await groupMember(c,q.from.id)){
+   await ack('Could not verify group membership.')
+   await direct(c,{text:'Could not verify group membership. No action taken. Please try again.'},m.message_id)
+   return 'ignored'
+  }
+ }
+ // Claim once after membership verification, even if multiple members tapped.
+ const row=one(sql,"UPDATE tg_publish SET state=? WHERE id=? AND owner=? AND preview=? AND expires>? AND state='pending' RETURNING account,body",cancel?'canceled':'uncertain',...keys,now+Math.max(0,Date.now()-started))
+ await ack(!row?'Already handled or expired':cancel?'Canceled':'Posting…')
+ if(!row)return 'ignored'
  sql.exec('UPDATE tg_publish SET body=NULL WHERE id=?',id)
- try{await botCall(owner,'editMessageReplyMarkup',{chat_id:owner.chat,message_id:m.message_id,reply_markup:{inline_keyboard:[]}})}catch{}
+ try{await botCall(c,'editMessageReplyMarkup',{chat_id:c.chat,message_id:m.message_id,reply_markup:{inline_keyboard:[]}})}catch{}
  let state='canceled',remote=null,message='Canceled. Nothing posted.'
  if(!cancel){
   let attempted=false
@@ -149,6 +181,7 @@ export async function confirmTweet(desk,owner,q,now){
   }
  }
  sql.exec('UPDATE tg_publish SET state=?,remote=? WHERE id=?',state,remote,id)
- await note(owner,message)
+ if(c.group)await direct(c,{text:(cancel?'Canceled by ':'Approved by ')+display(q.from)+' · '+message},m.message_id)
+ else await note(owner,message)
  return state
 }

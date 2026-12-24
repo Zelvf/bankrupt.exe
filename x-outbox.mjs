@@ -4,7 +4,7 @@ import {accessForPosting,fingerprint,configured} from './x-oauth.mjs'
 import pkg from './package.json' with {type:'json'}
 import countries from './public/countries.json' with {type:'json'}
 
-// The scheduled outbox stays locked. Owner-confirmed Telegram posts use a separate path.
+// The scheduled outbox stays locked. Manually confirmed Telegram posts use a separate path.
 export const releaseAllowsPosts=false
 const DAY=86400000
 const clean=v=>String(v??'').normalize('NFKC').replace(/[\p{C}]+/gu,' ').replace(/\S*(?:https?:|www\.|@|\.[\p{L}]{2,}\b)\S*/giu,'').replace(/[#＃$](?=\p{L})/gu,'').replace(/\s+/g,' ').trim()

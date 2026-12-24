@@ -6,7 +6,7 @@ An interactive globe of publicly reported attacks targeting banks. The Three.js 
 
 ## Telegram draft delivery
 
-The scheduled job sends new editorial drafts to the paired private Telegram chat and, when paired, the Bankrupt group. The X publisher is disconnected. Posting is manual. The bot accepts no commands that change the recipient and exposes no webhook. Other users starting the bot cannot subscribe.
+The scheduled job sends new editorial drafts to the paired private Telegram chat and, when paired, the Bankrupt group. Posting to X requires a manual confirmation. Any current member of the paired Bankrupt group can submit text or a photo with `/tweet` and approve a group preview, including their own. Private previews require the owner. Previews expire within ten minutes. X posting uses account credits. The bot accepts no commands that change the recipient and exposes no webhook. Other users starting the bot cannot subscribe.
 
 The TELEGRAM_DRAFTS Worker secret holds the bot credential, bot username, verified positive private chat ID and pairing timestamp in milliseconds. Pair using a random one-time message from the intended chat, verify the bot identity and match the sender to the chat. Keep the secret outside Git. Delete this secret to stop deliveries. Revoke the credential through BotFather if compromised.
 

@@ -1,4 +1,4 @@
-import {requestTweet,confirmTweet,purgePublishing} from './telegram-publish.mjs'
+import {requestTweet,confirmTweet,purgePublishing,groupMember} from './telegram-publish.mjs'
 import {composePost,recordPick} from './post-drafts.mjs'
 import {botCall,direct,recipients,rememberMedia} from './telegram.mjs'
 import {onDemand} from './bulletins.mjs'
@@ -8,13 +8,13 @@ const commands=[
  ['post','Get a short 🚨 tweet and two longer takes on fresh bank news'],
  ['article','Get an article based on verified reporting from the last 24 hours'],
  ['image','Get three 5:2 images. Reply to a draft to use that draft'],
- ['tweet','Submit text or a photo for the account owner’s private approval'],
+ ['tweet','Preview text or a photo for X · Any member can approve group previews'],
  ['help','See how verification and images work']
 ].map(([command,description])=>({command,description}))
 const one=(sql,q,...args)=>sql.exec(q,...args).toArray()[0]
 const value=(sql,k)=>one(sql,'SELECT v FROM tg_cursor WHERE k=?',k)?.v||0
 const put=(sql,k,v)=>sql.exec('INSERT OR REPLACE INTO tg_cursor VALUES(?,?)',k,v)
-const help={text:'Bankrupt.exe · Telegram drafts\n\n/post   A short 🚨 tweet and two longer takes.\n/post short   Only the short tweet, with a copy button.\n/article   A fresh, verified article when available\n/image   Three 5:2 designs. Reply to a draft for its images.\n\nIf no current story qualifies, /post offers a discussion idea. The group receives a draft every two hours. News must be less than 24 hours old. Figures describe our coverage. Check the linked sources before sharing. \n\n/tweet   Anyone in the Bankrupt group can submit a tweet. Reply to a bot draft or your own message with /tweet, type /tweet followed by your text, or use it as a photo caption. The owner gets a private preview showing who submitted it. Only the owner can tap Post to X. Previews expire within 10 minutes.'}
+const help={text:'Bankrupt.exe · Telegram drafts\n\n/post   A short 🚨 tweet and two longer takes.\n/post short   Only the short tweet, with a copy button.\n/article   A fresh, verified article when available\n/image   Three 5:2 designs. Reply to a draft for its images.\n\nIf no current story qualifies, /post offers a discussion idea. The group receives a draft every two hours. News must be less than 24 hours old. Figures describe our coverage. Check the linked sources before sharing. \n\n/tweet   Anyone in the Bankrupt group can submit a tweet. Reply to a bot draft or your own message with /tweet, type /tweet followed by your text, or use it as a photo caption. Any member can tap Post to X on a group preview, including their own. This publishes to @Bankruptexe and uses X credits. Private previews stay owner-only. Previews expire within 10 minutes.'}
 export function commandFor(m,list,now){
  if(!m||!Number.isSafeInteger(m.message_id)||!Number.isSafeInteger(m.from?.id)||m.from.is_bot!==false||
     m.sender_chat||m.forward_origin||m.forward_date||m.via_bot||!Number.isSafeInteger(m.date)||Math.abs(now-m.date*1000)>300000)return
@@ -63,11 +63,15 @@ export async function pollCommands(desk,now=Date.now()){
  put(sql,'nextPoll',now+25000)
  purgePublishing(sql,now)
  for(const c of list){
-  const key='menu7'+(c.group?'group':'private')
+  const key='menu8'+(c.group?'group':'private')
   if(value(sql,key))continue
   try{
    const res=await botCall(c,'setMyCommands',{commands,scope:{type:'chat',chat_id:c.chat}})
-   if(res.ok)put(sql,key,1)
+   if(res.ok){
+    put(sql,key,1)
+    // Probe read access once per menu rollout. Never reuse it for approval.
+    if(c.group)put(sql,'memberLookup8',await groupMember(c,Number(list[0].chat))?1:-1)
+   }
   }catch{}
  }
  const offset=value(sql,'offset')
@@ -93,7 +97,7 @@ export async function pollCommands(desk,now=Date.now()){
  }
 }
 export function commandStatus(sql){
- return {checked:value(sql,'checked'),error:value(sql,'apiError'),privateMenu:!!value(sql,'menu7private'),groupMenu:!!value(sql,'menu7group'),
+ return {membershipProbe:value(sql,'memberLookup8'),checked:value(sql,'checked'),error:value(sql,'apiError'),privateMenu:!!value(sql,'menu8private'),groupMenu:!!value(sql,'menu8group'),
   postStyles:sql.exec("SELECT style,count(*) n FROM post_picks GROUP BY style").toArray(),
   requests:sql.exec('SELECT state,count(*) n FROM tg_commands GROUP BY state').toArray(),
   albums:sql.exec('SELECT state,count(*) n FROM tg_media GROUP BY state').toArray()}
