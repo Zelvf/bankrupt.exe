@@ -23,14 +23,20 @@ function publicSnapshot(value){
 }
 // Cache only parsed, public data in the isolate. Never share a Response body
 // or a pending request across requests. Retain the last good feed on failure.
-let cached,expires=0,mode='bundled'
+let cached,expires=0,mode='bundled',reason
 async function load(env){
  if(cached&&Date.now()<expires)return cached
  try{
-  const options={method:'GET',headers:{'X-Intel':'preview'},redirect:'error',signal:AbortSignal.timeout(7500)}
+  reason='connection'
+  const options={method:'GET',headers:{'X-Intel':'preview'},redirect:'manual'}
   const res=env.PUBLIC_FEED?await env.PUBLIC_FEED.fetch(origin+'/api',options):await fetch(origin+'/api',options)
+  reason='http-'+res.status
   if(!res.ok)throw Error('Unavailable')
-  cached=publicSnapshot(await res.json())
+  reason='format'
+  const data=await res.json()
+  reason='structure'
+  cached=publicSnapshot(data)
+  reason=undefined
   mode='public'
  }catch{
   if(!cached)cached=publicSnapshot({intel:snapshot([])})
@@ -55,7 +61,7 @@ async function route(req,env){
  const {intel,edition,forecast,runs}=data
  const result=req.headers.get('X-Intel')===intel.created?
   {unchanged:true,edition,forecast,runs,chatEnabled:false,reportAI:false}:data
- return json({...result,previewSource:mode})
+ return json({...result,previewSource:mode,previewFallback:reason})
 }
 export default {async fetch(req,env){
  let res
