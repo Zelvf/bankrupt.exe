@@ -24,10 +24,11 @@ function publicSnapshot(value){
 // Cache only parsed, public data in the isolate. Never share a Response body
 // or a pending request across requests. Retain the last good feed on failure.
 let cached,expires=0,mode='bundled'
-async function load(){
+async function load(env){
  if(cached&&Date.now()<expires)return cached
  try{
-  const res=await fetch(origin+'/api',{method:'GET',headers:{'X-Intel':'preview'},redirect:'error',signal:AbortSignal.timeout(7500)})
+  const options={method:'GET',headers:{'X-Intel':'preview'},redirect:'error',signal:AbortSignal.timeout(7500)}
+  const res=env.PUBLIC_FEED?await env.PUBLIC_FEED.fetch(origin+'/api',options):await fetch(origin+'/api',options)
   if(!res.ok)throw Error('Unavailable')
   cached=publicSnapshot(await res.json())
   mode='public'
@@ -38,32 +39,18 @@ async function load(){
  expires=Date.now()+60000
  return cached
 }
-async function v1(url){
- // Do not forward the browser's path, request headers, or arbitrary query keys.
- const target=new URL('/api/v1/incidents',origin)
- for(const k of ['country','since','limit'])if(url.searchParams.has(k))target.searchParams.set(k,url.searchParams.get(k))
- try{
-  const upstream=await fetch(target.href,{method:'GET',redirect:'error',signal:AbortSignal.timeout(6000)})
-  if(upstream.status>=500)throw Error('Unavailable')
-  if(!upstream.ok)return json({error:upstream.status===429?'Rate limited':'Invalid filters'},upstream.status)
-  const result=await upstream.json()
-  if(!Array.isArray(result.incidents))throw Error('Missing feed')
-  return json(pick(result,'version created index total incidents'))
- }catch{
-  const {intel}=await load()
-  const result=apiResponse(feedRows(intel),target,intel.created)
-  return json(result,result.error?400:200)
- }
-}
 async function route(req,env){
  const url=new URL(req.url),path=url.pathname
  const api=path==='/api'||path.startsWith('/api/')
  if(req.method!=='GET'&&(api||req.method!=='HEAD'))return json({error:'Read-only preview'},405)
  if(path==='/robots.txt')return new Response('User-agent: *\nDisallow: /\n')
  if(!api)return env.ASSETS.fetch(req)
- if(path==='/api/v1/incidents')return v1(url)
- if(!['/api','/api/v2/incidents','/api/v2/weekly'].includes(path))return json({error:'Unavailable in preview'},404)
- const data=await load()
+ if(!['/api','/api/v1/incidents','/api/v2/incidents','/api/v2/weekly'].includes(path))return json({error:'Unavailable in preview'},404)
+ const data=await load(env)
+ if(path==='/api/v1/incidents'){
+  const result=apiResponse(feedRows(data.intel),url,data.intel.created)
+  return json(result,result.error?400:200)
+ }
  if(path!=='/api')return researchResponse(data.intel,url)
  const {intel,edition,forecast,runs}=data
  const result=req.headers.get('X-Intel')===intel.created?
@@ -79,7 +66,7 @@ export default {async fetch(req,env){
  result.headers.set('X-Content-Type-Options','nosniff')
  if(result.headers.get('Content-Type')?.includes('text/html')){
   result.headers.set('Cache-Control','no-store')
-  result.headers.set('Content-Security-Policy',"connect-src 'self'; form-action 'none'; object-src 'none'")
+  result.headers.set('Content-Security-Policy',"default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; connect-src 'self'; form-action 'none'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'")
  }
  return result
 }}

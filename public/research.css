@@ -25,3 +25,9 @@
 #hub.rdWide pre{white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:1100px){.rdRibbon{grid-template-columns:1fr 1fr}.rdTile{padding:15px}}
 @media(max-width:580px){.rdBar button{font-size:12px;padding:7px}.rdTile{padding:13px}.rdTile span{font-size:10px;gap:4px}.rdTile small{font-size:11px}.rdTile span svg:last-child{display:none}#hub .rdMoney{grid-template-columns:1fr}#hub .rdCase{gap:7px;font-size:13px;overflow-wrap:anywhere}#hub .rdCase span:nth-child(2){max-width:134px}}
+
+@media(max-width:580px){
+ .rdBar{display:grid;grid-template-columns:1fr 1.2fr}
+ .rdBar button{justify-content:center;min-height:38px}
+ .rdBar button:last-child{grid-column:1/-1}
+}

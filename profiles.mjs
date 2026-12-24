@@ -126,7 +126,7 @@ async function illustration(canvas,r,locations){
  text('COUNTRY REFERENCE',1115,737,22,muted,true)
  text('Source  /  '+(links(r)[0]?.source||'Archive'),74,831,26,muted,true,695)
  g.textAlign='right'
- const citation='bankruptdotexe.xyz/#incident='+encodeURIComponent(r.id)
+ const citation=location.host+'/#incident='+encodeURIComponent(r.id)
  text(citation,1524,831,Math.min(25,Math.floor(1200/citation.length)),mint,true,748)
 }
 

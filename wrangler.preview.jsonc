@@ -9,5 +9,6 @@
     "binding": "ASSETS",
     "run_worker_first": true
   },
+  "services": [{ "binding": "PUBLIC_FEED", "service": "bankocalypse" }],
   "triggers": { "crons": [] }
 }

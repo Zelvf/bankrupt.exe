@@ -284,6 +284,7 @@ function openHub(key,detailKey=''){
  if(hub.parentElement!==parent)parent.append(hub)
  hub.innerHTML='<div class="line"><h2>'+icon([...panels,...lab.tabs].find(x=>x[0]===key)?.[1]||'Activity',20)+' '+esc(hubTitles[key]||'Bankrupt Threat Index')+'</h2>'+tool('close','X','Close panel')+'</div><section class="inside">'+(lab.has(key)?lab.render(key):({index:facts,console:consoleBody,groups:()=>groups(detailKey),watch:watchList,compare:comparison,palette,analyst:chatView}[key])())+'</section>'
  if(!hub.open)hub.showModal()
+ hideHint()
  hub.scrollTop=0
  if(key==='palette'){commands();$('#commands').focus()}
  if(key==='compare')compare()
