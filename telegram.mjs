@@ -122,9 +122,9 @@ async function send(c,body){
  if(value?.ok===false&&res.status===429)return {state:'retry',delay:Math.max(60,Number(value.parameters?.retry_after)||60)}
  if(value?.ok===false&&res.status===400&&body.reply_markup){
   // Explicit rejection only. Older clients may lack support for copy buttons.
-  const {reply_markup,...plain}=body
-  const urls=reply_markup.inline_keyboard.flat().map(b=>b.url).filter(Boolean)
-  return send(c,{...plain,text:[body.text,...urls].join('\n')})
+  const {reply_markup,link_preview_options,...plain}=body
+  const urls=reply_markup.inline_keyboard.flat().map(b=>b.url).filter(u=>u&&!body.text.includes(u))
+  return send(c,{...plain,link_preview_options:{is_disabled:link_preview_options?.is_disabled!==false},text:[body.text,...urls].join('\n')})
  }
  return {state:value?.ok===false?'rejected':'check manually'}
 }

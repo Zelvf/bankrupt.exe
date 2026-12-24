@@ -33,6 +33,6 @@ export function nextAlert(sql,chat,prefix,since,now){
  const r=sql.exec("SELECT a.* FROM research_alerts a LEFT JOIN tg_delivery t ON t.id=(?||a.gid) WHERE a.seen>=? AND a.seen<=? AND (t.id IS NULL OR t.state='retry') ORDER BY a.seen,a.gid LIMIT 1",prefix+'research:',since,now).toArray()[0]
  if(!r)return
  const url='https://x.com/i/status/'+r.post
- return {id:prefix+'research:'+r.gid,body:{chat_id:chat,text:r.note,allow_paid_broadcast:false,link_preview_options:{is_disabled:true},
+ return {id:prefix+'research:'+r.gid,body:{chat_id:chat,text:r.note+'\n\n'+url,allow_paid_broadcast:false,link_preview_options:{is_disabled:false,url,show_above_text:false},
   reply_markup:{inline_keyboard:[[{text:'View original on X',url},{text:'Copy note',copy_text:{text:r.note}}]]}}}
 }
