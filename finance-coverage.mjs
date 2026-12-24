@@ -1,5 +1,5 @@
-// Financial-sector leads are for the Telegram research queue only. These
-// searches supplement the bank rules and do not expand the public case index.
+// Financial-service leads can supply topic labels and source links for News.
+// They never expand the bank incident index.
 const incident='(cyberattack OR cyberattacks OR "cyber attack" OR "security incident" OR "cyber incident" OR "cybersecurity incident" OR "data breach" OR "data leak" OR ransomware OR hacked OR "unauthorised access" OR "unauthorized access")'
 const outlets=['WatcherGuru','Reuters','ReutersBiz','business','BloombergTV','FT','WSJ','CNBC','MarketWatch','YahooFinance','Breakingviews','TechCrunch','BleepinComputer','SecurityWeek','TheRecord_Media','DataBreachesNet','CoinDesk','Cointelegraph','coinbureau','BRICSinfo','LeadingReport','Polymarket','Kalshi']
 const from=outlets.map(name=>'from:'+name).join(' OR ')

@@ -62,3 +62,10 @@ assert.deepEqual(targets.sort(),[chat,group].sort())
 assert.equal(db.prepare("SELECT count(*) n FROM tg_delivery WHERE state='delivered'").get().n,2)
 assert.equal(db.prepare('SELECT count(*) n FROM v_signals').get().n,0)
 console.log('National alert screening, recovery, public fields, source time, immediate dual delivery and duplicate suppression passed.')
+const sample={kind:'Cyber incident',lane:'Unverified lead',seen:now,copy:{reason:'attribution',label:'alert',
+ text:'Several Cambodian banks reportedly introduced new transfer limits.'}}
+queueAlerts(sql,[{...sample,post:'912121',gid:'912121'}],now)
+const example=updatesForNews(sql,now).find(r=>r.link.endsWith('/912121'))
+assert.equal(example.title,'Cambodian banks · Transfer limits')
+assert.equal(example.cc,'KH')
+assert.ok(!JSON.stringify(example).includes('introduced'))

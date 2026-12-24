@@ -467,8 +467,12 @@ async function fetchUpdates(){
  if(d?.unchanged){
   const socialChanged=['updates','posts'].some(k=>Array.isArray(d[k])&&JSON.stringify(data[k])!==JSON.stringify(d[k]))
   if(socialChanged){
+   const opened=new Set([...document.querySelectorAll('.liveStory details[open]')].map(v=>v.parentNode.querySelector('h2').textContent))
    for(const k of ['updates','posts'])if(Array.isArray(d[k]))data[k]=d[k]
-   if(page==='News')showPage()
+   if(page==='News'){
+    showPage()
+    for(const v of document.querySelectorAll('.liveStory details'))if(opened.has(v.parentNode.querySelector('h2').textContent))v.open=true
+   }
   }
  }
  if(d?.unchanged&&JSON.stringify(data.serviceSignals||[])!==JSON.stringify(d.serviceSignals||[])){
@@ -652,8 +656,17 @@ function showPage(){
   if(f.country&&f.country!==r.cc||f.region&&f.region!==C[r.cc]?.[1]||f.banks&&!r.bank)return false
   return !Object.keys(fields).some(k=>k!=='country'&&k!=='region'&&f[k])
  })
+ // Group source links by subject for readability, never by incident ID.
+ const groups=new Map()
+ for(const item of live){
+  if(!item.social)continue
+  const key=item.source+'|'+item.title
+  if(!groups.has(key))groups.set(key,{...item,also:[]})
+  else groups.get(key).also.push(item)
+ }
+ const social=[...groups.values()]
  const bluesky=(data.posts||[]).map(p=>({...p,article:visible.find(n=>n.link===p.link)})).filter(p=>p.article)
- items=(posts?[...live.filter(p=>p.social),...bluesky]:[...visible,...live.map(r=>({...r,supplement:true}))]).sort((a,b)=>b.date.localeCompare(a.date))
+ items=(posts?[...social,...bluesky]:[...visible,...social,...live.filter(r=>!r.social).map(r=>({...r,supplement:true}))]).sort((a,b)=>b.date.localeCompare(a.date))
  body=btn('hub:watchdesk',icon('Radio')+' Service watch · Bank notices and service updates','chip')+'<p>'+(posts?'Selected X reports and publisher posts on Bluesky.':'Latest reporting and selected X updates.')+' Unverified reports do not count as bank attacks.</p>'
  }else{
  actions='<select id="sort" aria-label="Sort incidents">'+['Newest','Oldest','Organization'].map(v=>'<option '+(sort===v?'selected':'')+'>'+v+'</option>').join('')+'</select>'
@@ -665,7 +678,8 @@ function showPage(){
  if(!isNews)return btn('detail:'+r.id,'<small>'+esc(r.period||r.date||'Undated')+'</small><span>'+esc(r.title)+'</span><span class="dim">'+esc(r.c.length>1?r.c.length+' countries':locations(r))+'</span><span>'+tag(r)+'</span>'+icon('ChevronRight'),'listrow')
  if(r.social||r.supplement){
   const badge=r.social?'Unverified':r.label
-  return '<article class="story liveStory"><div class="meta">'+esc(r.source)+' · '+time(r.date)+' <span class="tag">'+esc(badge)+'</span></div><h2>'+(r.cc?flag(r.cc)+' ':'')+esc(r.title)+'</h2>'+external(r.link,r.social?'View original on X':'Read source')+'</article>'
+  const more=r.also?.length?'<details class="moreSources"><summary>'+r.also.length+' more on this topic</summary>'+r.also.map(x=>'<div>'+time(x.date)+' · '+external(x.link,'View on X')+'</div>').join('')+'</details>':''
+  return '<article class="story liveStory"><div class="meta">'+esc(r.source)+' · '+time(r.date)+' <span class="tag">'+esc(badge)+'</span></div><h2>'+(r.cc?flag(r.cc)+' ':'')+esc(r.title)+'</h2>'+external(r.link,r.social?'View original on X':'Read source')+more+'</article>'
  }
  const p=r.article||r
  return '<article class="story"><div class="meta">'+esc(posts?'@bleepingcomputer.com':p.source)+' · '+time(r.date)+' '+tag(p.item)+'</div><h2>'+esc(p.title)+'</h2><p>'+esc(brief(p))+'</p>'+external(r.url||r.link,posts?'View post':'Read source')+(posts?external(p.link,'Related article'):'')+(p.id?btn('detail:'+p.id,'Incident details','link'):'')+(p.item&&isBank(p.item)?relatedMarkup(p.item,esc):'')+'</article>'

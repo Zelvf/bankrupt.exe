@@ -1,13 +1,47 @@
+import {banks} from './signals.mjs'
+import {researchBanks} from './bank-coverage.mjs'
 import countries from './public/countries.json' with {type:'json'}
 import {DAY} from './fresh.mjs'
 import {safeSource} from './weekly.mjs'
 
+// Only permit known names. A mention is not an attribution of responsibility
+// or evidence that this institution was the target of an attack.
+const institutions=[...banks,...researchBanks].map(([name,cc])=>[name,cc]).filter(([name])=>name!=='Interbank')
+ .sort(([a],[b])=>b.length-a.length)
+function topic(r){
+ if(countries[r.cc])return [countries[r.cc][0],r.cc]
+ const text=r.summary||''
+ if(/\bcambodia(?:n)?\b/i.test(text)&&/\b(?:banks?|khqr)\b/i.test(text))return ['Cambodian banks','KH',true]
+ if(r.bank)return [r.bank,institutions.find(([name])=>name===r.bank)?.[1],true]
+ if(!r.sector){
+  const match=institutions.find(([name])=>text.includes(name))
+  if(match)return [...match,true]
+ }
+ for(const name of ['Praemium','Powerwrap','BankID','Swish','DIAS','Mastercard','PayPal','Worldpay','Paystack']){
+  if(text.split(/[^a-zA-Z]+/).includes(name))return [name]
+ }
+ return [r.sector||'Banking']
+}
+function subject(r){
+ if(r.cc)return 'National cyber alert'
+ if(r.lane==='Check claim')return 'Disputed account'
+ if(r.lane==='Possible update')return 'Follow-up report'
+ const text=r.summary||''
+ if(/\b(?:denies|denied|refutes|no evidence of)\b/i.test(text))return 'Response to a claim'
+ if(/\b(?:cap|caps|limits?|restrictions?)\b/i.test(text)&&/transfer|payment/i.test(text))return 'Transfer limits'
+ if(/\b(?:restored|resumed|reopened)\b/i.test(text))return 'Service recovery'
+ if(/DDoS|denial.of.service/i.test(text))return 'Denial of service'
+ if(/transfer|payment/i.test(text)&&/suspend|halt|paus|block|freez|disrupt/i.test(text))return 'Payment disruption'
+ if(/unauthori[sz]ed transactions?|suspicious transactions?/i.test(text))return 'Transaction investigation'
+ if(/ransomware/i.test(text))return 'Ransomware'
+ return r.kind
+}
 // The public feed gets category labels and original links only. Never
 // return raw X posts, private Telegram copy, internal scores or recipients.
 export function updatesForNews(sql,now=Date.now()){
  const updates=[]
  const rows=sql.exec(`SELECT a.post,a.seen,
-  json_extract(c.body,'$.kind') AS kind,json_extract(c.body,'$.lane') AS lane,
+  json_extract(c.body,'$.text') AS summary,json_extract(c.body,'$.kind') AS kind,json_extract(c.body,'$.lane') AS lane,
   json_extract(c.body,'$.cc') AS cc,json_extract(c.body,'$.bank') AS bank,
   json_extract(c.body,'$.sector') AS sector,json_extract(c.body,'$.published') AS published,
   json_extract(c.body,'$.spectator') AS spectator
@@ -20,12 +54,11 @@ export function updatesForNews(sql,now=Date.now()){
   const posted=Number((BigInt(r.post)>>22n)+1288834974657n)
   const stamp=r.published||(posted>1577836800000?posted:r.seen)
   if(stamp<=now-DAY||stamp>now)continue
-  const place=countries[r.cc]?.[0]
-  const label=r.lane==='Check claim'?'Disputed account':r.lane==='Possible update'?'Follow-up report':r.kind
-  const title=place?place+' · National cyber alert':(r.bank||r.sector||'Banking')+' · '+label
+  const [name,cc,bank]=topic(r)
+  const title=name+' · '+subject(r)
   const link='https://x.com/'+(r.spectator?'spectatorindex':'i')+'/status/'+r.post
   updates.push({social:true,link,title,date:new Date(stamp).toISOString(),source:r.spectator?'X · @spectatorindex':'X',
-    ...(place?{cc:r.cc}:{}),...(r.bank?{bank:true}:{})})
+    ...(cc?{cc}:{}),...(bank?{bank:true}:{})})
  }
  for(const {body} of sql.exec('SELECT body FROM post_headlines WHERE stamp>? AND stamp<=? ORDER BY stamp DESC LIMIT 80',now-DAY,now).toArray()){
   const {link,headline,stamp,source,label,cc}=JSON.parse(body)

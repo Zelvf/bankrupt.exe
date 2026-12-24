@@ -608,3 +608,8 @@ footer{padding-right:calc(var(--chat-x) + 168px)}
  #dock{padding-inline:6px}
  #dock .tool{flex:1 1 0;min-width:0;width:auto;padding-inline:0}
 }
+
+.liveStory .moreSources{margin-top:12px;font-size:13px;line-height:1.8}
+.liveStory .moreSources summary{cursor:pointer;color:#85c8a4}
+.liveStory .moreSources>div{display:flex;gap:10px;align-items:baseline;padding:6px 0;border-bottom:1px solid #77f7a124}
+.liveStory .moreSources time{font-size:12px}
