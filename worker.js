@@ -1,3 +1,5 @@
+import archiveFacts from './archive-facts.json'
+import {limiter,apiResponse,feedRows,requestFor} from './services.mjs'
 import {DurableObject} from 'cloudflare:workers'
 // Never infer withdrawal from an item rolling out of RSS.
 const withdrawn=new Set([])
@@ -12,19 +14,27 @@ export class Desk extends DurableObject{
  if(posts)await this.ctx.storage.put('social',posts)
  if(errors.includes('Bank search'))await this.ctx.storage.put('nextSearch',Date.now()+15*60000)
  const at=new Date().toISOString()
- let added=0,count=0,changed=false
+ let added=0,count=0,revised=0,changed=false,events=[]
  this.ctx.storage.transactionSync(()=>{
  for(const row of rows){
  count++
  const data=JSON.stringify(row),old=this.sql.exec('select * from reports where url=?',row.link).toArray()[0]
  if(old?.data===data)continue
  changed=true
+ if(old)revised++
  if(old)this.sql.exec('insert into revisions values(?,?,?)',row.link,old.data,old.seen)
  else added++
  this.sql.exec('insert or replace into reports values(?,?,?)',row.link,data,at)
  }
  if(changed||new Date(slot).getUTCMinutes()===0||!this.sql.exec('select id from intelligence where id=4').toArray().length){
  const intel=snapshot(this.reports(),[...withdrawn])
+ const old=this.snapshotData()
+ if(old){
+ const links=new Set(old.articles.map(a=>a.link)),ids=new Set(old.events.map(r=>r.id))
+ for(const r of feedRows(intel)){
+ const fresh=r.reports.filter(p=>!links.has(p.link))
+ if(fresh.length)events.push({id:r.id,org:r.org,kind:ids.has(r.id)?'Linked coverage':'New incident',count:fresh.length})
+ }}
  const body=JSON.stringify(intel)
  this.sql.exec('delete from intelligence')
  for(let i=0;i<body.length;){
@@ -35,19 +45,60 @@ export class Desk extends DurableObject{
  }
  this.cache=null
  }
- this.sql.exec('insert or replace into runs values(?,?)',at,JSON.stringify({slot,at,errors,count,added,total:this.sql.exec('select count(*) n from reports').one().n}))
+ this.sql.exec('insert or replace into runs values(?,?)',at,JSON.stringify({slot,at,errors,count,added,revised,events,total:this.sql.exec('select count(*) n from reports').one().n}))
  })}
  reports(){return this.sql.exec('select * from reports order by seen desc limit 5000').toArray().filter(r=>!withdrawn.has(r.url)).map(r=>({...JSON.parse(r.data),seen:r.seen}))}
+ snapshotData(){
+ return this.cache??=JSON.parse(this.sql.exec('select body from intelligence order by id').toArray().map(x=>x.body).join('')||'null')
+ }
+ limit=limiter()
+ async publicData(ip,query){
+ if(!this.limit('read'+ip,60))return {error:'Rate limit reached',status:429}
+ const d=this.snapshotData()
+ if(!d)return {error:'Snapshot unavailable',status:503}
+ return apiResponse(feedRows(d),new URL(query),d.created)
+ }
+ async chat(ip,q,previous,ids){
+ if(!this.env.OPENAI_API_KEY)return {status:503}
+ if(!this.limit('chat'+ip,4))return {status:429}
+ const rows=new Map([...archiveFacts,...feedRows(this.snapshotData())].map(r=>[r.id,r]))
+ const selected=ids.map(id=>rows.get(id)).filter(Boolean)
+ if(!selected.length)return {status:400}
+ const {body}=requestFor(q,previous,selected)
+ try{
+ const res=await fetch('https://api.openai.com/v1/responses',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+this.env.OPENAI_API_KEY},body:JSON.stringify(body),signal:AbortSignal.timeout(30000)})
+ if(!res.ok)return {status:502}
+ const d=await res.json()
+ const answer=d.output?.flatMap(o=>o.content||[]).filter(c=>c.type==='output_text').map(c=>c.text).join('\n')
+ return answer?{answer}:{status:502}
+ }catch{return {status:502}}
+ }
  async read(compact=false,previous=''){
- const intel=this.cache??=JSON.parse(this.sql.exec('select body from intelligence order by id').toArray().map(x=>x.body).join('')||'null')
- if(compact&&intel?.created===previous)return null
- return {posts:(await this.ctx.storage.get('social')||[]).filter(p=>!withdrawn.has(p.link)),withdrawn:[...withdrawn],runs:compact?[]:this.sql.exec('select info from runs order by at desc limit 24').toArray().map(r=>JSON.parse(r.info)),rows:compact&&intel?[]:this.reports(),intel}
+ const intel=this.snapshotData()
+ const runs=this.sql.exec('select info from runs order by at desc limit 24').toArray().map(r=>JSON.parse(r.info))
+ if(compact&&intel?.created===previous)return {unchanged:true,runs}
+ return {posts:(await this.ctx.storage.get('social')||[]).filter(p=>!withdrawn.has(p.link)),withdrawn:[...withdrawn],runs,rows:compact&&intel?[]:this.reports(),intel}
  }}
 const desk=e=>e.DB.getByName('news')
 export default {async scheduled(c,e){await desk(e).refresh(new Date(c.scheduledTime).toISOString())},async fetch(r,e){
  const url=new URL(r.url)
+ const ip=r.headers.get('CF-Connecting-IP')||'local'
+ if(url.pathname==='/api/v1/incidents'){
+ const headers={'Access-Control-Allow-Origin':'*','Cache-Control':'no-store'}
+ if(r.method!=='GET')return Response.json({error:'GET only'},{status:405,headers})
+ const out=await desk(e).publicData(ip,r.url)
+ return Response.json(out,{status:out.status||(out.error?400:200),headers})
+ }
+ if(url.pathname==='/api/chat'){
+ if(!e.OPENAI_API_KEY)return Response.json({disabled:true},{status:503})
+ if(r.method!=='POST'||r.headers.get('Origin')!==url.origin||r.headers.get('Content-Type')!=='application/json'||Number(r.headers.get('Content-Length')||Infinity)>8192)return new Response(null,{status:403})
+ const input=await r.json().catch(()=>null)
+ if(typeof input?.q!=='string'||!input.q.trim()||input.q.length>500||!Array.isArray(input.ids)||input.ids.length>6||!input.ids.every(id=>typeof id==='string'))return new Response(null,{status:400})
+ const result=await desk(e).chat(ip,input.q,String(input.previous||'').slice(0,300),input.ids)
+ return Response.json(result,{status:result.status||200,headers:{'Cache-Control':'no-store'}})
+ }
  if(url.pathname==='/api'){
  const data=await desk(e).read(r.headers.has('X-Intel'),r.headers.get('X-Intel'))
- return Response.json(data,{headers:{'Cache-Control':'no-store'}})
+ return Response.json({...data,chatEnabled:!!e.OPENAI_API_KEY},{headers:{'Cache-Control':'no-store'}})
  }
  return e.ASSETS.fetch(r)}}

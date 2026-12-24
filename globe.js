@@ -1,3 +1,4 @@
+import capitals from './capitals.json'
 import * as T from 'three'
 import {feature} from 'topojson-client'
 import {geoPath,geoEquirectangular,geoBounds,geoCentroid} from 'd3-geo'
@@ -33,18 +34,19 @@ export async function globe(el,C,choose,tip){
  const scene=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,.01,30)
  cam.position.z=10
  const loader=new T.TextureLoader()
- const uniforms={land:{value:texture},heightMap:{value:loader.load('/height.jpg',()=>dirty=true)},photo:{value:loader.load('/earth.jpg',()=>dirty=true)},mode:{value:0}}
+ let sunTime=0,links=[],city='',showHeat=false
+ const uniforms={sunDir:{value:new T.Vector3(1,0,0)},night:{value:loader.load('/night.jpg',()=>dirty=true)},land:{value:texture},heightMap:{value:loader.load('/height.jpg',()=>dirty=true)},photo:{value:loader.load('/earth.jpg',()=>dirty=true)},mode:{value:0}}
  const mat=new T.ShaderMaterial({uniforms,vertexShader:`
  varying vec2 v;varying vec3 n;
  void main(){v=uv;n=normalMatrix*normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
  `,fragmentShader:`
  varying vec2 v;varying vec3 n;
- uniform sampler2D land,heightMap,photo;uniform float mode;
+ uniform sampler2D land,heightMap,photo,night;uniform vec3 sunDir;uniform float mode;
  void main(){
  vec3 m=texture2D(land,v).rgb;
  float h=texture2D(heightMap,v).r;
  float relief=clamp((h-texture2D(heightMap,v+vec2(-.001,.001)).r)*3.,-.35,.35);
- vec3 sun=normalize(vec3(-.55,.72,.55));
+ vec3 sun=normalize(sunDir);
  vec3 N=normalize(n);
  vec3 dx=dFdx(N),dy=dFdy(N);
  vec3 terrain=normalize(N-clamp(dFdx(h)*8.,-.4,.4)*normalize(dx)-clamp(dFdy(h)*8.,-.4,.4)*normalize(dy));
@@ -55,18 +57,27 @@ export async function globe(el,C,choose,tip){
  vec2 grid=v*vec2(540.,270.);
  float dots=1.-smoothstep(.14,.29,length(fract(grid)-.5));
  float fade=1.-smoothstep(.45,1.25,length(fwidth(grid)));
- vec3 ocean=vec3(.004,.055,.033)+vec3(.012,.078,.043)*max(0.,light);
- vec3 ground=vec3(.018,.225,.114)+vec3(.054,.39,.18)*(h+relief)+vec3(.17,.74,.34)*dots*fade;
- vec3 col=mix(ocean,ground,m.r);
- if(mode==1.)col=mix(ocean,vec3(.13,.32,.21)+vec3(.49,.52,.47)*(h+relief*1.8),m.r);
- if(mode==2.)col=texture2D(photo,v).rgb+relief*.32;
- col*=.61+.52*light;
- col+=vec3(.14,.3,.25)*sheen*(1.-m.r);
- col+=vec3(.03,.24,.17)*pow(edge,3.)*max(light+.52,0.);
- if(mode==0.){vec2 q=abs(fract(v*vec2(24.,12.)+.5)-.5)/max(fwidth(v*vec2(24.,12.)),vec2(.00001));col+=vec3(.007,.055,.037)*(1.-smoothstep(.1,1.,min(q.x,q.y)));}
- 
- col+=m.g*vec3(.23,.71,.42)+m.b*vec3(.47,.62,.18);
- col+=vec3(.015,.36,.155)*pow(edge,2.)+vec3(.46,1.,.64)*pow(edge,9.);
+ vec3 earth=texture2D(photo,v).rgb;
+ vec3 dark=texture2D(night,v).rgb;
+ float dusk=smoothstep(-.17,.26,light);
+ vec3 lamps=max(dark-vec3(.07,.10,.15),vec3(0.))*vec3(1.45,1.27,1.1);
+ vec3 water=vec3(.002,.043,.05)+vec3(.018,.2,.21)*max(0.,light);
+ float lum=dot(earth,vec3(.27,.6,.13));
+ vec3 landTint=vec3(.025,.30,.19)+vec3(.33,.60,.47)*(lum*.85+relief*.8+h*.32);
+ vec3 afterDark=mix(vec3(.006,.042,.056),vec3(.035,.146,.139)+lum*.084,m.r)+lamps;
+ vec3 col=mix(afterDark,mix(water,landTint,m.r)*(.63+.52*max(light,0.)),dusk);
+ if(mode==1.) col=mix(water,vec3(.09,.27,.19)+vec3(.64,.63,.41)*(h+relief*1.8)+lum*.27,m.r)*(.88+.23*light);
+ if(mode==2.) col=mix(afterDark,earth*(.92+.25*light)+relief*.3,dusk);
+ if(mode==5.) col=afterDark+lamps*.36;
+ if(mode==4.) col=mix(vec3(.006,.043,.045),vec3(.028,.14,.10)+lum*.07,m.r);
+ vec2 lines=v*vec2(24.,12.);
+ vec2 q=abs(fract(lines+.5)-.5)/max(fwidth(lines),vec2(.00001));
+ float wire=1.-smoothstep(.15,1.,min(q.x,q.y));
+ if(mode==0.)col+=vec3(.01,.048,.045)*wire;
+ if(mode==3.)col=vec3(.001,.024,.018)+vec3(.08,.74,.38)*(dots*fade*m.r*.7+wire*.36+m.r*.10);
+ if(mode<3.)col+=vec3(.19,.43,.46)*sheen*(1.-m.r);
+ col+=m.g*vec3(.15,.56,.37)*(mode==2.?.22:1.)+m.b*vec3(.33,.6,.18);
+ col+=vec3(.012,.27,.19)*pow(edge,2.3)+vec3(.43,.98,.69)*pow(edge,11.);
  gl_FragColor=vec4(col,1.);
  }`})
  const sphere=new T.Mesh(new T.SphereGeometry(1,192,128).rotateY(-Math.PI/2),mat)
@@ -108,6 +119,7 @@ export async function globe(el,C,choose,tip){
  if(X<radius+2||X>w-radius-2||Y<H*.04+radius||Y>H*.96-radius)continue
  if(Y<64&&Math.abs(X-w/2)<Math.min(195,w*.38)&&w>460)continue
  if(X>w*.96-52&&Y>H*.89-235&&Y<H*.89+20)continue
+ if(city&&z>2&&Math.abs(X-w/2)<90&&Math.abs(Y-H/2+46)<18)continue
  if(occupied.some(([a,b])=>(a-X)**2+(b-Y)**2<(radius*2+3)**2))continue
  let score=distance+j*.05
  if(!banks)for(const [a,b] of marks){
@@ -139,17 +151,42 @@ export async function globe(el,C,choose,tip){
  function frame(t){
  requestAnimationFrame(frame)
  if(!w||document.hidden)return
+ if(t-sunTime>30000||!sunTime){sunTime=t;dirty=true}
  if(spin&&!pointers.size){goal[1]+=Math.min(60,t-last)*.002;dirty=true}
  last=t
  if(!dirty)return
- const a=motion?1:.115,delta=((goal[1]-lon)%360+540)%360-180
+ const a=motion?1:.097,delta=((goal[1]-lon)%360+540)%360-180
  lat+=(goal[0]-lat)*a;lon+=delta*a;z+=(goal[2]-z)*a
  dirty=Math.abs(goal[0]-lat)+Math.abs(delta)+Math.abs(goal[2]-z)>.001
  sphere.rotation.set(lat*rad,-lon*rad,0,'XYZ')
+ const stamp=Date.now(),days=stamp/864e5
+ const tilt=23.44*Math.sin(((stamp-Date.UTC(new Date(stamp).getUTCFullYear(),2,20))/864e5)/365.2422*2*Math.PI)
+ uniforms.sunDir.value.setFromSphericalCoords(1,(90-tilt)*rad,(.5-days%1)*Math.PI*2).applyQuaternion(sphere.quaternion)
+ el.previousElementSibling.style.width=el.previousElementSibling.style.height=(2*R)+'px'
  el.previousElementSibling.style.opacity=Math.max(0,1-Math.abs(z-1)*12);const r=R*z
  Object.assign(cam,{left:-w/(2*r),right:w/(2*r),top:H/(2*r),bottom:-H/(2*r)})
  cam.updateProjectionMatrix();renderer.render(scene,cam)
  g.clearRect(0,0,w,H);marks=[]
+ g.save()
+ for(const [from,to] of links){
+ const A=point(from),B=point(to)
+ g.beginPath()
+ let visible=false
+ for(let j=0;j<=48;j++){
+ const t=j/48,p=A.clone().lerp(B,t).normalize().multiplyScalar(1+.13*Math.sin(Math.PI*t)).applyQuaternion(sphere.quaternion)
+ if(p.z<0){visible=false;continue}
+ g[visible?'lineTo':'moveTo'](w/2+p.x*r,H/2-p.y*r);visible=true
+ }
+ g.setLineDash([4,4]);g.strokeStyle='#ffcf81';g.lineWidth=1.6;g.stroke()
+ }
+ g.restore()
+ if(city&&capitals[city]){
+ const [name,la,lo]=capitals[city],p=new T.Vector3().setFromSphericalCoords(1,(90-la)*rad,lo*rad).applyQuaternion(sphere.quaternion)
+ const x=w/2+p.x*r,y=H/2-p.y*r
+ if(p.z>0&&z>2){
+ g.save();g.fillStyle='#ceffdc';g.fillRect(x-3,y-3,6,6)
+ g.font='bold 12px monospace';g.textAlign='center';g.shadowColor='#000';g.shadowBlur=4;g.fillText(name+' · capital',x,y-42);g.restore()
+ }}
  for(const [k,num] of Object.entries(counts).sort((a,b)=>a[1]-b[1])){
  if(!C[k])continue
  const p=point(k).applyQuaternion(sphere.quaternion)
@@ -158,6 +195,12 @@ export async function globe(el,C,choose,tip){
  if(x<-30||x>w+30||y<-30||y>H+30)continue
  marks.push([x,y,k])
  const size=(num>=25?5:num>=10?3.7:num>=4?2.7:1.8)*(w<450?.8:1)
+ if(showHeat){
+ const radius=Math.min(110,23+Math.sqrt(num)*13)
+ const haze=g.createRadialGradient(x,y,0,x,y,radius)
+ haze.addColorStop(0,num>3?'#ff512acc':'#ffd968bd');haze.addColorStop(.36,num>3?'#ff88288c':'#98fe6261');haze.addColorStop(1,'#2ced7900')
+ g.fillStyle=haze;g.fillRect(x-radius,y-radius,radius*2,radius*2)
+ }
  const color=num>=25?'#ff7543':num>=10?'#ffdc63':num>=4?'#adff70':'#5de5b4'
  function disc(r,c,stroke){g.beginPath();g.arc(x,y,r,0,Math.PI*2);if(stroke){g.strokeStyle=c;g.stroke()}else{g.fillStyle=c;g.fill()}}
  const grad=g.createRadialGradient(x,y,0,x,y,size*5)
@@ -196,7 +239,14 @@ export async function globe(el,C,choose,tip){
  el.onkeydown=e=>{const k=e.key;if(k==='Enter'){e.preventDefault();return choose('list')}
  if(k.startsWith('Arrow')){e.preventDefault();goal[1]+=k==='ArrowRight'?10:k==='ArrowLeft'?-10:0;goal[0]=clamp(goal[0]+(k==='ArrowUp'?10:k==='ArrowDown'?-10:0),-89,89);dirty=true}}
  return (action,val)=>{
- if(action==='fly'&&C[val])goal=[C[val][3],C[val][4],2.15]
+ if(action==='links')links=val
+ if(action==='fly'&&C[val]){
+ city=capitals[val]?val:''
+ goal=city?[capitals[val][1],capitals[val][2],4.25]:[C[val][3],C[val][4],2.15]
+ }
+ if(action==='capital'&&capitals[val]){city=val;goal=[capitals[val][1],capitals[val][2],13]}
+ if(action==='focus'||action==='spin'&&val)city=''
+ if(action==='mode')showHeat=val===4
  if(action==='data')counts=val
  if(action==='recent')recent=val
  if(action==='banks')updatePins(val)

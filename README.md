@@ -4,6 +4,24 @@
 
 An interactive globe of publicly reported attacks targeting banks. The Three.js frontend, Cloudflare Worker, SQLite-backed Durable Object and source adapters live in this repository.
 
+## Version 2.0
+
+Press **A** for incident questions, **W** for the rotating War Room, **T** for recent processing runs and **Cmd/Ctrl + K** to find a bank or tool. Select a bank marker to explore a 3D model, follow the institution or ask about its reports. Watchlists are stored in the browser. The notification center shows three distinct recent banking incidents worldwide.
+
+The globe supports signals, terrain, satellite, wireframe, heat and night views, plus historical playback. Locations are approximate and buildings are illustrative. Lines connect related places in selected records without asserting where an attacker operated. The night texture is a historical composite. Period comparisons, reported groups and financial amounts depend on coverage. Amounts use their original currencies. The return of funds in the Maharashtra case is based on [Indian Express reporting](https://indianexpress.com/article/cities/pune/bank-of-maharashtra-cyberattack-17-crore-frozen-recovered-bcci-11013732/).
+
+See the [public API and activity index](API.md) for fields, scoring and limitations. Run `npm run check` for pipeline and Worker tests and `npm run test:terminal` for Chrome checks with simulated chat replies.
+
+### Incident analyst
+
+The Worker uses GPT-5.4 mini when the Cloudflare secret `OPENAI_API_KEY` is present. Set it interactively with `npx wrangler secret put OPENAI_API_KEY`. Never include it in public assets or Git. Removing the secret disables model requests and leaves source lookup available. The scheduled importer works independently of chat.
+
+Each model request sends the question, optional previous question and up to six server-selected records for the requested IDs to OpenAI with `store: false`. Avoid sensitive information and check answers against the linked sources. The Worker allows four requests per IP per minute. These in-memory counters reset on restart. **There is no monthly application spending cap.** Public use can incur API charges across many addresses. Provider billing and limits are managed separately.
+
+### Visual credits
+
+Night imagery comes from [NASA Earth Observatory, Black Marble 2016](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/). Capital coordinates are derived from [Natural Earth](https://www.naturalearthdata.com/). Selected site icons and source URLs are listed in [marks.json](marks.json). Marks belong to their respective owners. Space Grotesk and IBM Plex Mono are distributed with their licenses in the licenses directory.
+
 ## Quick start
 
 Use Node.js 24 and npm.
@@ -26,7 +44,7 @@ Work on a branch and run `npm run check` before merging. Edit the root source fi
 
 Cloudflare runs the importer every minute. Three additional international feeds rotate each minute. The nine regional feeds cover French, German, Spanish, Portuguese, Hindi, Arabic, Russian, Japanese and Chinese. The classifier matches a limited bank dictionary against local event terms and returns English categories with the source title intact. It has no paid model binding. SEC EDGAR rotates through six US issuers at five-minute intervals. Item 1.05 reports and amendments are listed in News. They do not independently prove that a bank was attacked.
 
-The scheduled job builds the processed feed and stores it in the Durable Object's SQLite database. The snapshot covers the latest 5,000 retrieved links plus selected historical items. A visible tab checks for changes every 30 seconds. Its X-Intel header identifies the last snapshot, so unchanged checks can return null. The local preview shares production data. Offline or older feeds fall back to the browser classifier.
+The scheduled job builds the processed feed and stores it in the Durable Object's SQLite database. The snapshot covers the latest 5,000 retrieved links plus selected historical items. A visible tab checks for changes every 30 seconds. Its X-Intel header identifies the last snapshot, so unchanged checks can return just the update flag, chat availability and recent runs. The local preview shares production data. Offline or older feeds fall back to the browser classifier.
 
 Comparisons use distinct first reports and historic start dates over rolling 7, 30 and 365 day periods. Coverage varies. The global alert requires at least four incidents in 48 hours and double the preceding 28-day rate, with a baseline of at least one per 48 hours. Alerts describe observed reporting volumes. They are not forecasts. The money summary includes provisional amounts by currency and excludes broad economic impact bands. Only specific record counts contribute to record totals.
 

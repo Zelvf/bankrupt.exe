@@ -1,10 +1,13 @@
+import {within,actor,aliases,ref,byDate,first,indexFor,ledger,amounts,research} from './research.mjs'
+import capitals from './capitals.json'
+import marks from './marks.json'
 import {trends,warnings} from './signals.mjs'
 import {bank} from './bank'
 import {isBank,bankTarget,bankAlerts} from './bank-targets.mjs'
 import {globe} from './globe'
 import {assemble} from './stories'
-import {Search,ChevronDown,CalendarDays,Earth,Globe,SlidersHorizontal,Download,Shield,Activity,Radio,ArrowRight,ArrowUpRight,Plus,Minus,Maximize,Rotate3d,Mountain,Satellite,RotateCcw,Info,Layers,Building2,X,ChevronRight,Sparkles,Share2,MapPin,ChartNoAxesCombined,Landmark,Newspaper,Telescope,BrainCircuit,Infinity as AllTime,ArrowLeft,Clock,CalendarRange,MapPinOff,ScanEye,Box,Bell,History,Volume2,VolumeX,Play,Pause} from 'lucide'
-const icons={Search,ChevronDown,CalendarDays,Earth,Globe,SlidersHorizontal,Download,Shield,Activity,Radio,ArrowRight,ArrowUpRight,Plus,Minus,Maximize,Rotate3d,Mountain,Satellite,RotateCcw,Info,Layers,Building2,X,ChevronRight,Sparkles,Share2,MapPin,ChartNoAxesCombined,Landmark,Newspaper,Telescope,BrainCircuit,AllTime,ArrowLeft,Clock,CalendarRange,MapPinOff,ScanEye,Box,Bell,History,Volume2,VolumeX,Play,Pause}
+import {Search,ChevronDown,CalendarDays,Earth,Globe,SlidersHorizontal,Download,Shield,Activity,Radio,ArrowRight,ArrowUpRight,Plus,Minus,Maximize,Rotate3d,Mountain,Satellite,RotateCcw,Info,Layers,Building2,X,ChevronRight,Sparkles,Share2,MapPin,ChartNoAxesCombined,Landmark,Newspaper,Telescope,BrainCircuit,Infinity as AllTime,ArrowLeft,Clock,CalendarRange,MapPinOff,ScanEye,Box,Bell,History,Volume2,VolumeX,Play,Pause,MessagesSquare,Bookmark,BookmarkCheck,Fingerprint,Coins,Terminal,Code,MonitorPlay,Command,Rewind,SkipBack,SkipForward,Grid3X3,Flame,Moon} from 'lucide'
+const icons={Search,ChevronDown,CalendarDays,Earth,Globe,SlidersHorizontal,Download,Shield,Activity,Radio,ArrowRight,ArrowUpRight,Plus,Minus,Maximize,Rotate3d,Mountain,Satellite,RotateCcw,Info,Layers,Building2,X,ChevronRight,Sparkles,Share2,MapPin,ChartNoAxesCombined,Landmark,Newspaper,Telescope,BrainCircuit,AllTime,ArrowLeft,Clock,CalendarRange,MapPinOff,ScanEye,Box,Bell,History,Volume2,VolumeX,Play,Pause,MessagesSquare,Bookmark,BookmarkCheck,Fingerprint,Coins,Terminal,Code,MonitorPlay,Command,Rewind,SkipBack,SkipForward,Grid3X3,Flame,Moon}
 const $=s=>document.querySelector(s),html=(s,v)=>$(s).innerHTML=v
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 const icon=(k,size=17)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[k].map(([tag,a])=>'<'+tag+' '+Object.entries(a).map(([k,v])=>k+'="'+v+'"').join(' ')+'/>').join('')}</svg>`
@@ -65,7 +68,7 @@ function intelligence(){
  for(const r of events){
  if(r.money){const [code,value]=r.money;money[code]=(money[code]||0)+value}
  if(r.recordCount>0){records+=r.recordCount;n++}
- if(r.group)groups.set(r.group,(groups.get(r.group)||0)+1)
+ if(actor(r))groups.set(actor(r),(groups.get(actor(r))||0)+1)
  }
  const values=Object.entries(money).map(([code,value])=>esc(code)+' '+fmt(value)).join(' · ')
  const tile=(label,v,note)=>'<div><small>'+label+'</small><strong>'+v+'</strong><small>'+note+'</small></div>'
@@ -91,6 +94,7 @@ function ingest(){
  updateCenter()
  for(const r of all)r.search=[r.title,r.org,r.impact,r.cat,r.sector,r.actor,locations(r),r.id,...r.reports.map(p=>p.title+' '+p.source)].join(' ').toLowerCase()
 }
+let inReplay=false
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
 let historyOpen=false,audio,sound=false,knownAlerts,toastTimer,flight,playing,steps=[],step=0
 const notice=document.createElement('div')
@@ -105,8 +109,8 @@ function chime(){
 function notify(list){
  const fresh=list.filter(p=>p.date&&!knownAlerts?.has(p.id)&&Date.now()-Date.parse(p.date)<864e5)
  if(knownAlerts&&fresh.length){
- const p=fresh[0]
- notice.innerHTML=btn('arrival:'+p.id,icon('Bell')+'<span>New bank incident<br><b>'+esc(p.item.org)+' · '+esc(locations(p.item))+'</b></span>'+icon('ArrowRight'))+tool('dismiss','X','Dismiss')
+ const p=fresh.find(x=>matched(x.item))||fresh[0]
+ notice.innerHTML=btn('arrival:'+p.id,icon('Bell')+'<span>'+(matched(p.item)?'Watchlist alert':'New bank incident')+'<br><b>'+esc(p.item.org)+' · '+esc(locations(p.item))+'</b></span>'+icon('ArrowRight'))+tool('dismiss','X','Dismiss')
  clearTimeout(toastTimer);toastTimer=setTimeout(()=>notice.replaceChildren(),9000)
  chime()
  }
@@ -123,7 +127,7 @@ function visit(r,rows=[]){
  if(!document.fullscreenElement)$('#middle').scrollIntoView({block:'center',behavior:'instant'})
  spin=false;send('spin',false);controls();send('fly',r.c[0])
  if(reduced)return detail(r,rows)
- flight=setTimeout(()=>detail(r,rows),620)
+ flight=setTimeout(()=>detail(r,rows),780)
 }
 function stopReplay(){
  clearInterval(playing);playing=null
@@ -131,21 +135,42 @@ function stopReplay(){
  if(b){b.innerHTML=icon('Play');b.dataset.hint='Play timeline';b.setAttribute('aria-label',b.dataset.hint)}
 }
 function timeline(){
+ inReplay=false
  steps=filtered.filter(r=>r.date&&C[r.c[0]]).sort((a,b)=>a.date.localeCompare(b.date))
  step=0
  if(!steps.length)return ''
- return '<div class="replay">'+tool('replay','Play','Play timeline')+'<input id="scrub" aria-label="Incident timeline" type="range" min="0" max="'+(steps.length-1)+'" value="0"><button data-a="event" id="event">'+esc(steps[0].date+' · '+steps[0].org)+'</button></div>'
+ return '<div class="replay"><div class="transport">'+tool('rewind','Rewind','Rewind')+tool('prevEvent','SkipBack','Previous incident')+tool('replay','Play','Play timeline')+tool('nextEvent','SkipForward','Next incident')+btn('speed',speed+'×','pace','Playback speed')+'</div>'+'<input id="scrub" aria-label="Incident timeline" type="range" min="0" max="'+(steps.length-1)+'" value="0"><button data-a="event" id="event">'+esc(steps[0].date+' · '+steps[0].org)+'</button><button id="returnLive" hidden data-a="leaveReplay">Exit replay ×</button></div>'
 }
 function seek(n){
  step=n
+ inReplay=true
  const r=steps[n]
+ const subset=steps.slice(0,n+1)
+ const historical={}
+ for(const row of subset)for(const k of row.c)historical[k]=(historical[k]||0)+1
+ send('data',historical);send('recent',new Set(r.c))
+ send('banks',{only:true,pins:new Map(Object.keys(historical).map(k=>[k,bankName(subset.filter(x=>x.c.includes(k)).at(-1))+' · '+geo(k)]))})
+ $('#returnLive').hidden=false
  $('#scrub').value=n;$('#event').textContent=r.date+' · '+r.org
- send('fly',r.c[0])
+ send('fly',r.c[0]);send('links',routeFor(r))
 }
 function impact(){
  const rows=filtered.filter(r=>r.loss||r.records).sort((a,b)=>b.date.localeCompare(a.date))
  if(!rows.length)return ''
  return '<section class="card impact"><h2>Reported losses & exposure</h2><small>Figures by incident · estimates may change</small>'+rows.map(r=>btn('detail:'+r.id,'<b>'+esc(r.org)+'</b><span>'+esc([r.loss,r.records].filter(Boolean).join(' · '))+'</span>'+icon('ChevronRight'))).join('')+'</section>'
+}
+function animateMoney(){
+ if(reduced)return
+ const el=$('#hub .metrics strong')
+ if(!el)return
+ const final=el.textContent,t0=performance.now()
+ function draw(t){
+ if(!el.isConnected)return
+ const x=Math.min(1,Math.max(0,(t-t0)/640))
+ el.textContent=final.replace(/[0-9,]+/g,v=>fmt(Math.round(Number(v.replaceAll(',',''))*(1-(1-x)**4))))
+ if(x<1)requestAnimationFrame(draw)
+ }
+ requestAnimationFrame(draw)
 }
 function animateCount(){
  const el=$('#summary .big'),n=total(filtered)
@@ -159,6 +184,197 @@ function animateCount(){
  }
  requestAnimationFrame(tick)
 }
+
+const banksNow=()=>all.filter(isBank).sort(byDate)
+const panels=[
+ ['analyst','MessagesSquare','Incident analyst'],['watch','Bookmark','Watchlist'],['groups','Fingerprint','Threat groups'],['finance','Coins','Financial impact'],['compare','CalendarRange','Compare periods'],['console','Terminal','Processing terminal'],['api','Code','Developer API'],['room','MonitorPlay','War room'],['palette','Command','Commands · ⌘ K']]
+const menu=panels.map(([a,i,t])=>tool('hub:'+a,i,t)).join('')
+const hub=document.createElement('dialog')
+hub.id='hub';document.body.append(hub)
+let activePanel='',watch=new Set(),conversation=[],chatContext=[],previous='',pending=false,speed=1,roomTimer,roomDraw,roomItems=[],roomIndex=0,roomPaused=false
+try{watch=new Set(JSON.parse(localStorage.watchBanks||'[]'))}catch{}
+const matched=r=>watch.has('bank|'+r.org)||r.c.some(k=>watch.has('country|'+geo(k)))||!!actor(r)&&watch.has('group|'+actor(r))
+const watchBtn=key=>tool('follow:'+encodeURIComponent(key),watch.has(key)?'BookmarkCheck':'Bookmark',(watch.has(key)?'Unfollow ':'Follow ')+key.split('|')[1],watch.has(key)?'on':'')
+const evDate=r=>first(r)?.slice(0,10)||'Undated'
+const mark=r=>{
+ const entry=marks[r.id]||marks[banksNow().find(x=>x.org===r.org&&marks[x.id])?.id]
+ return entry?'<img width="30" height="30" class="insignia" src="/marks/'+esc(entry[0])+'" alt="'+esc(r.org)+' site icon">':icon('Landmark',21)
+}
+const caseRow=r=>btn('detail:'+r.id,mark(r)+'<span><b>'+esc(r.org)+'</b><small>'+esc(evDate(r)+' · '+r.cat+' · '+locations(r))+'</small></span>'+icon('ChevronRight'),'case')
+const listRows=a=>a.map(caseRow).join('')||'<p class="muted">No incidents in this selection.</p>'
+const hubTitles=Object.fromEntries(panels.map(([a,,t])=>[a,t]))
+function indexBadge(){
+ const d=indexFor(banksNow())
+ return btn('hub:index','<span class="dial" style="--score:'+d.score+'%"><b>'+d.score+'</b></span><span><small>THREAT INDEX</small><strong>'+d.label+'</strong><small>7 days · Worldwide</small></span>'+icon('ChevronRight'),'indexBadge','How the threat index works')
+}
+function facts(){
+ const d=indexFor(banksNow())
+ return indexBadge()+'<p>A 7-day measure of public reporting. It cannot predict the safety of any bank.</p>'+['Frequency · 4 per incident, up to 40','Reach · 5 per country, up to 25','Severity · 5 per disruption, theft or ransomware incident, up to 20','Impact · 5 per quantified monetary or record loss, up to 15'].map((label,i)=>'<div class="split"><span>'+label+'</span><strong>+'+d.factors[i]+'</strong></div>').join('')+'<p>0–20 Minimal · 21–40 Guarded · 41–60 Elevated · 61–80 Severe · 81–100 Critical</p><p>'+d.single+' of '+d.week.length+' incidents have only one linked report. Publication delays and missing figures can lower the score.</p>'+listRows(d.week)
+}
+function dossier(r){
+ const history=banksNow().filter(x=>x.org===r.org&&r.org!=='Not available'&&x.c.some(k=>r.c.includes(k)))
+ const group=actor(r)
+ const connection=({E2773:'China ↔ United States · ICBC and its affected US operations',E752:'Vietnam ↔ Philippines · banks named in the same campaign'})[r.id]
+ const timeline=history.length?history:[r]
+ return '<section class="profile"><div class="line">'+mark(r)+'<b>'+esc(r.org)+'</b>'+(r.org==='Not available'?'':watchBtn('bank|'+r.org))+tool('ask:'+r.id,'MessagesSquare','Ask about this incident')+'</div><div class="tags">'+r.c.map(k=>btn('follow:'+encodeURIComponent('country|'+geo(k)),icon(watch.has('country|'+geo(k))?'BookmarkCheck':'Bookmark',14)+' '+esc(geo(k)),'chip')).join('')+(group?btn('group:'+encodeURIComponent(group),icon('Fingerprint')+' '+esc(group),'chip'):'')+(capitals[r.c[0]]?btn('city:'+r.c[0],icon('MapPin')+' '+esc(capitals[r.c[0]][0])+' · capital','chip'):'')+'</div>'+(connection?'<small>'+esc(connection)+'</small>':'')+'<p>'+esc(r.impact)+'</p><details><summary>Incident history · '+timeline.length+' &nbsp; / &nbsp; Linked reports · '+timeline.reduce((n,x)=>n+x.reports.length,0)+'</summary>'+timeline.map(x=>caseRow(x)+x.reports.map(p=>'<div class="ref">'+esc(p.date.slice(0,10))+' · '+external(p.link,p.source)+'<br>'+esc(p.title)+'</div>').join('')).join('')+'</details></section>'
+}
+function financial(){
+ const rows=banksNow(),l=ledger(rows)
+ const figures=[['Reported estimates',amounts(l.reported)],['Documented thefts',amounts(l.stolen)],['Returned funds',amounts(l.returned)],['Exact record counts',l.records?fmt(l.records):'Unknown'],['Bank targets',fmt(new Set(rows.map(r=>r.org)).size)],['Countries',new Set(rows.flatMap(r=>r.c)).size]]
+ return '<div class="eyebrow">All recorded periods · Gross figures</div><div class="metrics">'+figures.map(([k,v])=>'<div><small>'+k+'</small><strong>'+v+'</strong></div>').join('')+'</div><p>Amounts use their original currencies. Initial estimates can change. The theft figure uses the Bangladesh and Cosmos Bank cases. The reported return to the BCCI is separate from frozen funds. No estimates are added to documented thefts. Record totals exclude customer counts.</p>'+listRows(rows.filter(r=>r.money||r.recordCount||['E842','E1144'].includes(r.id)))+external('https://indianexpress.com/article/cities/pune/bank-of-maharashtra-cyberattack-17-crore-frozen-recovered-bcci-11013732/','Source for the BCCI recovery')
+}
+function groups(group){
+ const rows=banksNow().filter(r=>actor(r))
+ const names=unique(rows.map(actor))
+ if(!group)return '<p>Publicly named groups, including disputed claims. Select a group to inspect the evidence.</p>'+names.map(n=>btn('group:'+encodeURIComponent(n),icon('Fingerprint')+'<span><b>'+esc(n)+'</b><small>'+rows.filter(r=>actor(r)===n).length+' linked incidents</small></span>'+icon('ChevronRight'),'case')).join('')
+ const subset=rows.filter(r=>actor(r)===group)
+ return '<div class="line">'+tool('hub:groups','ArrowLeft','All groups')+'<h3>'+esc(group)+'</h3>'+watchBtn('group|'+group)+'</div><p>'+esc(aliases[group]?'Also referenced as '+aliases[group]+' · ':'')+esc(unique(subset.flatMap(r=>r.c.map(geo))).join(', '))+'</p><small>Attribution is based on public reporting. An incident confidence label does not confirm the actor.</small>'+subset.map(r=>caseRow(r)+'<p>'+esc(r.title)+' · '+esc(r.confidence)+'</p>'+external(ref(r),'Evidence')).join('')
+}
+function watchList(){
+ const rows=banksNow()
+ const options=[...unique(rows.filter(r=>r.org!=='Not available').map(r=>'bank|'+r.org)),...unique(rows.flatMap(r=>r.c.map(k=>'country|'+geo(k)))),...unique(rows.filter(actor).map(r=>'group|'+actor(r)))]
+ return '<p>Follow banks, countries or groups on this device. Matching alerts appear first while the site is open.</p><div class="line"><select id="watchPick" aria-label="Follow a bank, country or group">'+options.filter(x=>!watch.has(x)).map(k=>'<option value="'+esc(k)+'">'+esc(k.replace('|',' · '))+'</option>').join('')+'</select>'+tool('addWatch','Plus','Follow selection')+'</div><div class="tags">'+[...watch].map(k=>btn('follow:'+encodeURIComponent(k),esc(k.split('|')[1])+' ×','chip')).join('')+'</div>'+listRows(rows.filter(matched))
+}
+function consoleBody(){
+ const runs=data.runs||[]
+ return '<div class="line"><div class="eyebrow">Cloudflare · UTC · Last 24 checks</div>'+tool('poll','RotateCcw','Refresh log')+'</div><p>Actual completed imports. Unchanged links are skipped. Counts cover all monitored sectors.</p><div id="runs">'+(runs.map(d=>'<section><div><time>'+esc(d.at.slice(11,19))+'</time> IMPORT &nbsp; '+Number(d.count)+' read · '+Number(d.added)+' new'+(d.revised!=null?' · '+d.revised+' revised':'')+'</div>'+(d.events||[]).map(ev=>btn('detail:'+ev.id,'↳ '+esc(ev.kind+' · '+ev.org+' · '+ev.count),'link')).join('')+(d.errors?.length?'<div class="warn">UNAVAILABLE &nbsp; '+esc(d.errors.join(' · '))+'</div>':'')+'</section>').join('')||'Waiting for an import log.')+'</div>'
+}
+function comparison(){
+ return '<p>Compare worldwide bank incidents by first publication or archive date, inclusive UTC. Historical coverage varies.</p><div id="periods">'+[0,1].map(i=>'<fieldset><legend>Period '+(i?'B':'A')+'</legend><input aria-label="Start '+i+'" type="date" value="'+ago(29+30*i)+'"><input aria-label="End '+i+'" type="date" value="'+ago(30*i)+'"><div></div></fieldset>').join('')+'</div><p id="delta"></p>'
+}
+function compare(){
+ const totals=[]
+ for(const field of hub.querySelectorAll('fieldset')){
+ const [a,b]=[...field.querySelectorAll('input')].map(x=>x.value)
+ const valid=a&&b&&a<=b
+ const rows=banksNow().filter(r=>first(r)&&evDate(r)>=a&&evDate(r)<=b)
+ field.querySelector('div').innerHTML=valid?'<strong>'+rows.length+' incidents</strong><small>'+new Set(rows.flatMap(r=>r.c)).size+' countries · '+rows.filter(r=>r.ai).length+' AI mentions</small>'+listRows(rows):'Select a valid range.'
+ totals.push(valid?rows.length:null)
+ }
+ $('#delta').textContent=totals.includes(null)?'':'A minus B · '+(totals[0]-totals[1])+' incidents'
+}
+function palette(){
+ return '<input type="search" id="commands" placeholder="Find a command, bank or country…" aria-label="Find a command"><div id="results"></div>'
+}
+function commands(text=''){
+ const hit=s=>s.toLowerCase().includes(text.toLowerCase())
+ html('#results',[...panels.slice(0,-1),['index','Activity','Threat index']].filter(x=>hit(x[2])).map(([k,i,n])=>btn('hub:'+k,icon(i)+' '+n,'case')).join('')+banksNow().filter(r=>hit(r.org+' '+locations(r))).map(caseRow).join(''))
+}
+const apiDoc=()=>'<p>Public feed · bank incident metadata and source links. Excludes archive text and publisher articles. Cite the original publishers and check reuse permissions.</p><pre>GET /api/v1/incidents?country=IN&amp;limit=5</pre><p>Optional parameters include country (two-letter code), since (YYYY-MM-DD) and limit (1–100, defaults to 50). Results include a global index and matching incident IDs, banks, categories, dates, assessments and source links. Expect HTTP 429 above 60 requests per IP per minute.</p>'+external('https://bankruptdotexe.xyz/api/v1/incidents','Explore live JSON')+' · '+external('https://github.com/Zelvf/bankrupt.exe/blob/main/API.md','API guide')
+function openHub(key,detailKey=''){
+ if(key==='room')return startRoom()
+ stopReplay();clearTimeout(flight)
+ if($('#detail').open)$('#detail').close()
+ hideHint()
+ activePanel=key
+ const parent=document.fullscreenElement||document.body
+ if(hub.parentElement!==parent)parent.append(hub)
+ hub.innerHTML='<div class="line"><h2>'+icon(panels.find(x=>x[0]===key)?.[1]||'Activity',20)+' '+esc(hubTitles[key]||'Bankrupt Threat Index')+'</h2>'+tool('close','X','Close panel')+'</div><section class="inside">'+({index:facts,console:consoleBody,groups:()=>groups(detailKey),watch:watchList,finance:financial,compare:comparison,palette,api:apiDoc,analyst:chatView}[key])()+'</section>'
+ if(!hub.open)hub.showModal()
+ hub.scrollTop=0
+ if(key==='palette'){commands();$('#commands').focus()}
+ if(key==='compare')compare()
+ if(key==='finance')animateMoney()
+ if(key==='analyst'){$('#question').focus();scrollChat()}
+}
+function toggleWatch(key,b){
+ if(!key)return
+ if(watch.has(key))watch.delete(key);else watch.add(key)
+ try{localStorage.watchBanks=JSON.stringify([...watch])}catch{}
+ if(hub.open&&activePanel==='watch')return openHub('watch')
+ if(b.classList.contains('chip'))b.querySelector('svg').outerHTML=icon(watch.has(key)?'BookmarkCheck':'Bookmark',14)
+ else b.outerHTML=watchBtn(key)
+}
+let useModel=false
+function chatView(){
+ useModel=!!data.chatEnabled
+ return '<div class="eyebrow">'+(useModel?'GPT-5.4 mini · Check citations':'Source search · AI offline')+'</div><p>'+(useModel?'Questions, the previous question and selected evidence go to OpenAI. Avoid personal information. AI summaries may be wrong.':'Search linked reports here. Answers use stored facts while model access is unavailable.')+'</p><div id="discussion" aria-live="polite">'+conversation.join('')+'</div><div class="tags">'+['Banks attacked this week','Reported losses','Which threat groups?','Last 24 hours'].map(s=>btn('prompt',s,'chip')).join('')+'</div><form id="ask"><input id="question" autocomplete="off" maxlength="500" required placeholder="Ask about a bank, incident or group…" aria-label="Incident question">'+tool('submitQuestion','ArrowRight','Send question')+'</form>'+btn('clearChat','Clear conversation','link')
+}
+function scrollChat(){if($('#discussion'))$('#discussion').scrollTop=$('#discussion').scrollHeight}
+function drawChat(){
+ if(!hub.open||activePanel!=='analyst')return
+ html('#discussion',conversation.join('')+(pending?'<small>Reading incident evidence…</small>':''))
+ $('#question').disabled=pending
+ if(!pending)$('#question').focus()
+ scrollChat()
+}
+async function ask(q,forced){
+ if(pending||!q.trim())return
+ const {intro,found}=forced?{intro:'Selected incident · '+evDate(forced),found:[forced]}:research(banksNow(),q,C,chatContext)
+ const selected=found.slice(0,6)
+ chatContext=selected.map(r=>r.id)
+ conversation.push('<p class="question">'+esc(q)+'</p>')
+ pending=true;$('#question').value='';drawChat()
+ let answer='',notice=''
+ if(useModel&&data.chatEnabled&&selected.length){
+ try{
+ const res=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q,previous,ids:chatContext}),signal:AbortSignal.timeout(35000)})
+ if(res.ok)answer=(await res.json()).answer
+ else notice=res.status===429?'Chat rate limit reached. Try again in a minute.':'AI unavailable. Showing linked evidence.'
+ }catch{notice='AI unavailable. Showing linked evidence.'}
+ }
+ previous=answer?q:''
+ const sources=selected.map((r,i)=>'<div class="source">'+btn('detail:'+r.id,'['+(i+1)+'] '+esc(r.org)+' · '+esc(evDate(r)),'link')+external(ref(r),'Source')+'</div>'+(!answer?'<small>'+esc([r.cat,actor(r),r.impact,r.loss,r.records].filter(Boolean).join(' · '))+'</small>':'')).join('')
+ conversation.push('<div class="answer"><b>'+esc(intro)+'</b><p>'+esc(answer||notice)+'</p>'+sources+'</div>')
+ conversation=conversation.slice(-16);pending=false;drawChat()
+}
+hub.onkeydown=e=>{if(e.target.id==='commands'&&e.key==='Enter'){e.preventDefault();$('#results button')?.click()}}
+hub.onsubmit=e=>{e.preventDefault();if(e.target.id==='ask')ask($('#question').value)}
+function roomStep(){
+ if(!roomItems.length)return endRoom()
+ if(roomPaused)return
+ const r=roomItems[roomIndex++%roomItems.length]
+ roomDraw?.()
+ const stats=indexFor(banksNow())
+ send('spin',false);send('fly',r.c[0])
+ html('#roomPanel','<div class="eyebrow">Monitoring · '+String((roomIndex-1)%roomItems.length+1).padStart(2,'0')+' / '+roomItems.length+'</div>'+'<h2>'+esc(r.org)+'</h2><div class="muted">'+esc(locations(r)+' · '+evDate(r))+'</div><section class="model"><div id="roomModel"></div></section><strong>'+esc(r.cat)+' · '+esc(r.confidence)+'</strong><p>'+esc(r.impact)+'</p>'+btn('roomCase:'+r.id,'Inspect report ↗','link'))
+ html('#roomStats','<strong>'+stats.score+' / 100</strong> '+stats.label+' · '+stats.week.length+' incidents in 7 days · '+stats.places+' countries')
+ roomDraw=bank($('#roomModel'),bankName(r))
+ clearTimeout(roomTimer)
+ roomTimer=setTimeout(()=>{send('focus','');send('spin',!reduced);roomTimer=setTimeout(roomStep,5500)},8500)
+}
+function startRoom(){
+ hub.close();stopReplay();clearTimeout(flight)
+ if(page!=='Overview')go('Overview')
+ roomItems=filtered.filter(r=>r.date&&C[r.c[0]]).sort(byDate).slice(0,12)
+ if(!roomItems.length)return modal('War room','<p>No mapped incidents in this selection. Clear the filters to monitor all banks.</p>')
+ roomIndex=0;roomPaused=false;spin=false;inReplay=false;mapData()
+ $('#hero').classList.add('war');document.body.classList.add('presenting')
+ html('#broadcast','<div class="roomHead"><b>Bankrupt.exe</b><div id="roomStats"></div>'+tool('pauseRoom','Pause','Pause tour')+tool('nextRoom','ArrowRight','Next incident')+tool('endRoom','X','Exit war room')+'</div><aside id="roomPanel"></aside>')
+ roomStep()
+}
+function endRoom(){
+ clearTimeout(roomTimer);roomDraw?.();roomDraw=null;roomItems=[]
+ $('#hero').classList.remove('war');document.body.classList.remove('presenting')
+ html('#broadcast','');send('spin',false);send('focus',f.country);controls()
+}
+function pauseRoom(){
+ roomPaused=!roomPaused;clearTimeout(roomTimer);send('spin',false)
+ $('[data-a="pauseRoom"]').outerHTML=tool('pauseRoom',roomPaused?'Play':'Pause',roomPaused?'Resume tour':'Pause tour')
+ if(!roomPaused){roomIndex--;roomStep()}
+}
+function launchRow(r){
+ if(!r)return
+ if(hub.open)hub.close()
+ if(roomItems.length)endRoom()
+ return detail(r)
+}
+function replayStep(n){
+ if(!steps.length)return
+ stopReplay()
+ spin=false;send('spin',false);controls()
+ seek(Math.max(0,Math.min(n,steps.length-1)))
+}
+document.addEventListener('keydown',e=>{
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();if(roomItems.length)endRoom();if($('#drawer').open)$('#drawer').close();return openHub('palette')}
+ if(e.key==='Escape'&&roomItems.length)return endRoom()
+ if(e.target.matches('input,select,textarea,[contenteditable]')||document.querySelector('dialog[open]')||e.metaKey||e.ctrlKey||e.altKey)return
+ if(roomItems.length){if(e.key===' '){e.preventDefault();pauseRoom()}return}
+ if(e.key==='/'){e.preventDefault();$('#search').focus()}
+ if(e.key==='w')startRoom()
+ if(e.key==='t')openHub('console')
+ if(e.key==='a')openHub('analyst')
+})
 
 const center=$('#notifications')
 let newest=[],seenIds=new Set()
@@ -175,7 +391,11 @@ function updateBadge(){
  $('#bell').setAttribute('aria-label','Notifications'+(n?', '+n+' unread':''))
 }
 function setupCenter(){
- html('#right','<button class="tool" id="bell" popovertarget="notifications" data-hint="Notifications" aria-label="Notifications">'+icon('Bell',21)+'<span id="alertCount" hidden></span></button>'+tool('export','Download','Export CSV','export'))
+ html('#dock',menu)
+ html('#clock',icon('Radio',15)+'<time></time>')
+ const tick=()=>$('#clock time').textContent=new Date().toISOString().slice(11,19)+' UTC'
+ tick();setInterval(tick,1000)
+ html('#right',tool('hub:analyst','MessagesSquare','Incident analyst','chatTop')+'<button class="tool" id="bell" popovertarget="notifications" data-hint="Notifications" aria-label="Notifications">'+icon('Bell',21)+'<span id="alertCount" hidden></span></button>'+tool('export','Download','Export CSV','export'))
  html('footer',btn('method','Data & methodology · EuRepoC / CC BY-NC 4.0','link')+tool('share','Share2','Copy view link'))
  center.innerHTML='<div class="line"><div><h2>Notifications</h2><small>Latest 3 bank incidents worldwide</small></div><div id="noticeTools"></div><button class="tool" popovertarget="notifications" popovertargetaction="hide" aria-label="Close notifications">'+icon('X',18)+'</button></div><div id="alerts"></div>'
  center.addEventListener('beforetoggle',e=>{if(e.newState==='open'){hideHint();historyOpen=false;updateCenter();markSeen()}})
@@ -186,7 +406,8 @@ function updateCenter(){
  const signals=warnings(all.filter(isBank),C)
  const warning=signals.map(s=>'<div class="signal high">'+icon('Activity')+'<span>'+esc(s.region)+' · '+s.recent+' incidents in 48 hours · prior average '+s.baseline.toFixed(1)+' · leading type '+esc(s.top)+'</span></div>').join('')
  if(!center.querySelector('#warnings'))$('#alerts').insertAdjacentHTML('beforebegin','<div id="warnings"></div>')
- html('#warnings',warning)
+ html('#warnings',warning+(watch.size?btn('hub:watch',icon('Bookmark',15)+' '+list.filter(p=>matched(p.item)&&within(p.item,7)).length+' watchlist incidents · 7 days','watchLink'):''))
+
  newest=list.slice(0,3)
  notify(list)
  html('#noticeTools',tool('sound',sound?'Volume2':'VolumeX',sound?'Mute alerts':'Enable alert sound',sound?'on':'')+tool('history',historyOpen?'Bell':'History',historyOpen?'Latest three':'Incident history'))
@@ -201,10 +422,12 @@ async function refresh(){
  try{const res=await fetch('/api',{headers:{'X-Intel':data.intel?.created||'initial'},signal:AbortSignal.timeout(15000)})
  if(!res.ok)return
  const d=await res.json()
- if(!d){if(page==='Overview')mapData();return}
+ if(d?.unchanged){data.runs=d.runs;data.chatEnabled=d.chatEnabled}
+ if(d?.runs&&hub.open&&activePanel==='console'){data.runs=d.runs;html('#hub .inside',consoleBody())}
+ if(!d||d.unchanged){if(page==='Overview'&&!playing&&!roomItems.length&&!inReplay)mapData();return}
  const changed=d.intel?.created!==data.intel?.created||['rows','posts','withdrawn'].some(k=>JSON.stringify(d[k])!==JSON.stringify(data[k]))
  data=d;try{localStorage.desk=JSON.stringify(d)}catch{}
- if(changed){ingest();render(false)}else if(page==='Overview')mapData()
+ if(changed){ingest();render(false);if(roomItems.length)roomItems=filtered.filter(r=>r.date&&C[r.c[0]]).sort(byDate).slice(0,12)}else if(page==='Overview'&&!inReplay)mapData()
  }catch{/* Retain the last successful snapshot. */}
 }
 function update(patch,reset=false){f={...reset?{start:era}:f,...patch};pg=0;render()}
@@ -226,7 +449,7 @@ function render(sync=true){
  if(focus!==f.country){focus=f.country;send('focus',focus)}
  const label=f.country?geo(f.country):f.region||'Bank incidents'
  html('#summary',`<div class="eyebrow">${icon('Activity',16)} Bank observatory</div><h1>${esc(label)}</h1><div class="big">${fmt(total(filtered))}</div><div class="dim">${metric==='Reports'?'Linked reports':'Reported incidents'}</div><div class="stats">${btn('country','<b>'+Object.keys(counts).length+'</b>'+icon('Earth',15)+'Countries')}${btn('banklist','<b>'+Object.keys(tally('org')).length+'</b>'+icon('Landmark',15)+'Targets')}</div>`+btn('method',icon('Info',14)+' '+(preset==='AI era'?'Since 30 Nov 2022 · AI era':'Selected coverage')+'<br>Public reports · Coverage varies','note')+`<div class="legend"><div class="eyebrow">${metric} per country</div><div class="scale"></div><div class="line"><span>1–3</span><span>4–9</span><span>10–24</span><span>25+</span></div></div>`)
- animateCount();html('.legend','<div class="eyebrow">'+icon('Landmark',16)+' 3D banks</div><p class="note">Select a bank marker to explore its reports and rotate the building.</p>')
+ animateCount();html('.legend',indexBadge())
  const seen=new Set()
  const recent=filtered.filter(r=>r.coverage==='Feed'&&r.reports.length)
  .map(r=>({...r.reports[0],update:r.reports[0].date!==all.find(x=>x.id===r.id)?.reports.at(-1)?.date,item:r,id:r.id})).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,4)
@@ -246,7 +469,7 @@ const tag=r=>'<span class="tag '+(r?.confidence||'')+'">'+(r?.confidence||'News'
 const empty=()=>'<div class="empty"><h3>No matching records</h3><p>Try a wider date range or clear the filters.</p>'+btn('clear','Show all time','pill')+'</div>'
 function controls(){
  html('#tools',tool('world','Earth','World · reset camera and location')+tool('plus','Plus','Zoom in')+tool('minus','Minus','Zoom out')+tool('spin','Rotate3d','Toggle rotation',spin?'on':'')+tool('full','Maximize','Full screen'))
- html('#modes',['Signals','Terrain','Satellite'].map((v,i)=>tool('mode:'+i,['Activity','Mountain','Satellite'][i],v,mode===i?'on':'')).join(''))
+ html('#modes',['Signals · solar lighting','Terrain','Satellite · solar lighting','Wireframe','Incident heatmap','Night lights'].map((v,i)=>tool('mode:'+i,['Activity','Mountain','Satellite','Grid3X3','Flame','Moon'][i],v,mode===i?'on':'')).join(''))
 }
 function insight(k){
  const [v,n]=rank(tally(k))[0]||[],s=total(filtered)
@@ -320,9 +543,13 @@ function modal(title,body,drawer=false){
  if(!d.open)d.showModal()
  d.scrollTop=0
 }
+// Only documented relationships. These arcs do not identify attack origins.
+function routeFor(r){
+ return ({E2773:[['CN','US']],E752:[['VN','PH']]})[r.id]||[]
+}
 function mapData(){
  if(page!=='Overview')return
- send('data',counts)
+ send('data',counts);send('links',filtered.flatMap(routeFor))
  send('recent',new Set(filtered.filter(r=>r.coverage==='Feed'&&r.reports.length&&Date.now()-Date.parse(all.find(x=>x.id===r.id)?.reports.at(-1)?.date)<864e5).flatMap(r=>r.c)))
  const pins=new Map()
  for(const r of filtered.filter(isBank).sort((a,b)=>b.date.localeCompare(a.date))){
@@ -344,17 +571,17 @@ function cleanBank(){disposeBank?.();disposeBank=null;$('#detail').classList.rem
 $('#detail').addEventListener('close',()=>{if($('#detail').classList.contains('bankDialog'))send('focus',f.country);cleanBank()})
 function detail(r,related=[]){
  if(!r)return
- cleanBank()
+ clearTimeout(flight);cleanBank()
  const archive=r.coverage==='Archive'
  const building=isBank(r)?'<section class="model"><div id="bank" tabindex="0" aria-label="Interactive bank illustration. Use arrows to rotate, plus and minus to zoom."></div><div class="modelKeys">'+[['left','ArrowLeft','Rotate left'],['right','ArrowRight','Rotate right'],['in','Plus','Zoom in'],['out','Minus','Zoom out'],['reset','RotateCcw','Reset view']].map(([a,i,t])=>'<button data-bank="'+a+'" data-hint="'+t+'" aria-label="'+t+'" class="tool">'+icon(i)+'</button>').join('')+'</div></section>':''
- 
+
  const picker=related.length>1?'<label class="bankPicker">Bank reports<select id="chooseBank">'+related.map(row=>'<option value="'+esc(row.id)+'" '+(row.id===r.id?'selected':'')+'>'+esc(bankName(row))+' · '+esc(row.date)+'</option>').join('')+'</select></label>':''
  const hud=building?'<aside class="hud"><div class="eyebrow">'+icon('Landmark')+' '+esc(r.c[0]||'—')+'</div><h3>'+esc(r.org)+'</h3>'+[r.cat,r.date,r.confidence,r.loss,r.records].filter(Boolean).map(v=>'<div>'+esc(v)+'</div>').join('')+'</aside>':''
- modal(r.title,(building?'<div class="scene">'+building+hud+'</div>':'')+picker+'<div class="bodycopy">'+tag(r)+' <small>'+r.id+'</small><p>'+esc(r.impact)+'</p><dl>'+Object.entries({'Organization':r.org,'Country':locations(r),'Precision':r.c.length?'Country only':'Unknown','Sector':r.sector,'Category':r.cat,'Actor':r.actor,'Motive':r.motive,'Start date':archive&&!r.published?r.date:'','Reported':r.reports[0]?.date||r.published||'','Named group':r.group,'Publishers':r.publishers,'Assessment':r.evidence,'AI evidence':r.ai||'No explicit evidence coded','Loss / recovery':r.loss,'Affected records':r.records,'Retrieved':r.reports[0]?.seen}).map(([k,v])=>'<dt>'+k+'</dt><dd>'+esc(v||'Not established')+'</dd>').join('')+'</dl><h3>Sources</h3>'+r.reports.map(p=>'<p>'+external(p.link,p.source)+' · '+time(p.date)+'<br><small>'+esc(p.normalized?p.normalized+' · '+p.title:p.title)+'</small>'+'</p>').join('')+r.links.map(l=>'<p>'+external(l)+'</p>').join('')+(r.id.startsWith('E')?external('https://zenodo.org/records/14965395','EuRepoC · '+r.id):'')+'</div>')
+ modal(r.title,(building?'<div class="scene">'+building+hud+'</div>':'')+picker+(building?dossier(r):'')+'<div class="bodycopy">'+tag(r)+' <small>'+r.id+'</small>'+(building?'':'<p>'+esc(r.impact)+'</p>')+'<dl>'+Object.entries({'Organization':r.org,'Country':locations(r),'Precision':r.c.length?'Country only':'Unknown','Sector':r.sector,'Category':r.cat,'Actor':r.actor,'Motive':r.motive,'Start date':archive&&!r.published?r.date:'','Reported':r.reports[0]?.date||r.published||'','Named group':actor(r),'Publishers':r.publishers,'Assessment':r.evidence,'AI evidence':r.ai||'No explicit evidence coded','Loss / recovery':r.loss,'Affected records':r.records,'Retrieved':r.reports[0]?.seen}).map(([k,v])=>'<dt>'+k+'</dt><dd>'+esc(v||'Not established')+'</dd>').join('')+'</dl><h3>Sources</h3>'+r.reports.map(p=>'<p>'+external(p.link,p.source)+' · '+time(p.date)+'<br><small>'+esc(p.normalized?p.normalized+' · '+p.title:p.title)+'</small>'+'</p>').join('')+r.links.map(l=>'<p>'+external(l)+'</p>').join('')+(r.id.startsWith('E')?external('https://zenodo.org/records/14965395','EuRepoC · '+r.id):'')+'</div>')
  if(picker)$('#chooseBank').onchange=e=>detail(related.find(row=>row.id===e.target.value),related)
  if(building){$('#detail').classList.add('bankDialog');disposeBank=bank($('#bank'),bankName(r))}
 }
-const method=`<div class="bodycopy"><p>30 November 2022 marks the public launch of ${external('https://openai.com/index/chatgpt/','ChatGPT')}. The AI era is a date preset. Only explicit claims appear in the AI subset.</p>
+const method=`<div class="bodycopy"><h3>Globe layers</h3><p>Night lights use NASA Black Marble 2016, by Joshua Stevens using Suomi NPP VIIRS data. Populated places are from Natural Earth. Sunlight is an approximate UTC simulation. Capital markers are geographic references. Dashed amber arcs indicate a documented relationship between two affected countries or an institution and its affected operation. They do not show traffic or an attacker’s location.</p><p>Bank models are illustrative. Icons come from institution websites where available, with generic symbols elsewhere. Press W for War Room, T for the import log, A for the analyst, / for search or ⌘/Ctrl K for commands.</p><p>30 November 2022 marks the public launch of ${external('https://openai.com/index/chatgpt/','ChatGPT')}. The AI era is a date preset. Only explicit claims appear in the AI subset.</p>
 <h3>Reporting trends</h3><p>Worldwide counts use distinct first reports and historical start dates across all filters. A worldwide or regional signal appears at four or more cases in 48 hours, at least twice the prior 28-day rate, with a baseline of at least one event per 48 hours. Sparse archives, new sources and delayed reports can distort comparisons. Signals describe reporting activity and do not predict attacks.</p><p>Amounts include selected reported thefts and initial estimates grouped by currency. Recoveries, demands and approximate economic impact bands are excluded. Records exclude estimates and counts of people. Group names reflect mentions in headlines or linked reporting. Multiple publishers can repeat a single source.</p><p>Selected international headlines are matched against bank names and local incident terms. The English summary is a classification. SEC Item 1.05 filings for selected US issuers appear in News. Filing alone does not establish a direct bank attack.</p><h3>What is counted?</h3><p>The globe and notifications include attacks targeting banks, including central banks. The bell uses the first linked report per incident and fills remaining slots with dated archive records. Archive dates refer to incident starts. Other views retain wider coverage.</p><p>One incident per archive ID or grouped event. The archive uses recorded start dates, which may be approximate. All time includes undated entries. Feed incidents use publication dates. Boundaries include both UTC calendar dates. News also includes unclassified coverage and follow-ups.</p>
 <p>The ${external('https://zenodo.org/records/14965395','EuRepoC Global Dataset v1.3.2')} by Zettl-Schabath et al. covers politically relevant incidents in 2000–2024. Adapted, shortened and regrouped under ${external('https://creativecommons.org/licenses/by-nc/4.0/','CC BY-NC 4.0')}. Selected FBI histories extend the timeline to 1988. A Marks & Spencer update uses the company’s publication date. Selected 2025 and 2026 reports supplement the archive. Additional sources include Banking Dive, Finextra, FinTech Futures, Cyber Security News, Infosecurity Magazine and The Hacker News. Google News search is supplementary and subject to availability. The report panel uses the latest publication per incident. Playback visits dated targets in sequence, skipping gaps. No continuous historical monitoring is implied.</p>
 <p>Country centers indicate named targets or organizational bases, never attack origins or street addresses. One event may affect several countries. Heat uses absolute counts and four fixed bands. Sector, actor and type summarize primary classifications. Missing data is not a measured zero.</p>
@@ -387,6 +614,11 @@ function download(){
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+[Object.keys(rows[0]),...rows.map(Object.values)].map(r=>r.map(quote).join(',')).join('\r\n')],{type:'text/csv'}));a.download='Bankrupt.exe-'+metric+'-'+now()+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
 }
 function globePick(k,pin=false){
+ if(inReplay){
+ const items=steps.slice(0,step+1).reverse().filter(r=>r.c.includes(k))
+ if(items.length)return visit(items[0],items)
+ return
+ }
  if(pin||(k!=='list'&&counts[k])){
  const rows=filtered.filter(r=>isBank(r)&&r.c.includes(k)).sort((a,b)=>b.date.localeCompare(a.date))
  if(rows.length)return visit(rows[0],rows)
@@ -400,6 +632,29 @@ document.onclick=e=>{
  if(b.dataset.go)return go(b.dataset.go)
  if(!b.dataset.a)return
  const [a,v]=b.dataset.a.split(':'),[k,y]=(v||'').split('=')
+ if(a==='hub'){if(center.matches(':popover-open'))center.hidePopover();return openHub(v)}
+ if(a==='follow')return toggleWatch(decodeURIComponent(v),b)
+ if(a==='addWatch')return toggleWatch($('#watchPick').value,b)
+ if(a==='group')return openHub('groups',decodeURIComponent(v))
+ if(a==='poll')return refresh().then(()=>{if(hub.open&&activePanel==='console')openHub('console')})
+ if(a==='detail'&&hub.contains(b))return launchRow(all.find(r=>r.id===v))
+ if(a==='prompt'){e.preventDefault();if(!pending){previous='';chatContext=[];return ask(b.textContent)}return}
+ if(a==='clearChat'){if(!pending){conversation=[];chatContext=[];previous='';drawChat()}return}
+ if(a==='ask'){
+ const r=all.find(x=>x.id===v);openHub('analyst')
+ chatContext=[v];previous='';$('#question').placeholder='Ask about '+r.org
+ conversation.push('<small>Selected · '+esc(r.org)+' · '+esc(evDate(r))+'</small>');drawChat();return
+ }
+ if(a==='city'){$('#detail').close();if(page!=='Overview')go('Overview');spin=false;send('spin',false);$('#middle').scrollIntoView({block:'center'});setTimeout(()=>send('capital',v),120);return}
+ if(a==='leaveReplay'){stopReplay();inReplay=false;mapData();send('focus',f.country);$('#replaySlot').innerHTML=timeline();return}
+ if(a==='prevEvent')return replayStep(step-1)
+ if(a==='nextEvent')return replayStep(step+1)
+ if(a==='rewind')return replayStep(0)
+ if(a==='speed'){const resume=!!playing;stopReplay();speed=speed===1?2:speed===2?4:speed===4?.5:1;b.textContent=speed+'×';if(resume)$('[data-a="replay"]').click();return}
+ if(a==='pauseRoom')return pauseRoom()
+ if(a==='nextRoom'){if(roomPaused){roomPaused=false;$('[data-a="pauseRoom"]').outerHTML=tool('pauseRoom','Pause','Pause tour')}return roomStep()}
+ if(a==='endRoom')return endRoom()
+ if(a==='roomCase')return launchRow(all.find(r=>r.id===v))
  if(a==='target'){$('#search').value=decodeURIComponent(v);return update({q:decodeURIComponent(v)})}
  if(a==='history'){historyOpen=!historyOpen;updateCenter();center.scrollTop=0;return}
  if(a==='sound'){
@@ -413,7 +668,7 @@ document.onclick=e=>{
  spin=false;send('spin',false);controls()
  seek(step===steps.length-1?0:step)
  b.innerHTML=icon('Pause');b.dataset.hint='Pause timeline';b.setAttribute('aria-label',b.dataset.hint)
- playing=setInterval(()=>{if(step>=steps.length-1)return stopReplay();seek(step+1)},2300)
+ playing=setInterval(()=>{if(step>=steps.length-1)return stopReplay();seek(step+1)},2300/speed)
  return
  }
  if(a==='banks')return update({banks:f.banks?'':'1'})
@@ -442,14 +697,14 @@ document.onclick=e=>{
  if(a==='next'||a==='prev'){pg+=a==='next'?1:-1;showPage();scrollTo(0,0);return}
  if(a==='articles'||a==='posts'){posts=a==='posts';pg=0;showPage();return}
  if(a==='metric'){metric=v;return render()}
- if(a==='world'){setCountry('');send('focus','');return}
+ if(a==='world'){inReplay=false;setCountry('');send('focus','');return}
  if(a==='plus'||a==='minus')send('zoom',a==='plus'?1.3:1/1.3)
  if(a==='spin')send('spin',spin=!spin)
  if(a==='full'){if(!$('#hero').requestFullscreen)return $('#hero').classList.toggle('expanded');return document.fullscreenElement?document.exitFullscreen():$('#hero').requestFullscreen()}
  if(a==='mode')send('mode',mode=+v)
  if(['mode','spin'].includes(a)){controls();document.querySelector('[data-a="'+b.dataset.a+'"]')?.focus({preventScroll:true})}
 }
-document.oninput=e=>{if(e.target.id==='scrub'){stopReplay();spin=false;send('spin',false);controls();return seek(+e.target.value)};if(e.target.id==='search')update({q:e.target.value})}
+document.oninput=e=>{if(e.target.id==='commands')return commands(e.target.value);if(e.target.closest('#periods'))return compare();if(e.target.id==='scrub'){stopReplay();spin=false;send('spin',false);controls();return seek(+e.target.value)};if(e.target.id==='search')update({q:e.target.value})}
 document.onchange=e=>{if(e.target.id==='sort'){sort=e.target.value;pg=0;showPage()}}
 let rainTimer
 function stars(){

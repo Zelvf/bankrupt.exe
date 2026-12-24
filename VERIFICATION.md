@@ -1,3 +1,7 @@
+# Bankrupt.exe 2.0 verification
+
+The Worker test uses an isolated snapshot and simulated OpenAI responses. It checks bank filtering, invalid dates and limits, index scoring, ledger totals, cross-origin rejection, absent key behavior and per-IP throttling. It makes no paid model request. The earlier release notes below describe their original configurations.
+
 # Bankrupt.exe intelligence verification · 24 December 2026 UTC
 
 The release uses a shared server-side incident snapshot and the historical archive. Workers Paid was active when deployed. No separate subscription, model binding or paid API was added. Worker usage remains metered under the account plan.
