@@ -1,3 +1,4 @@
+import {initPublishing} from './telegram-publish.mjs'
 import {enrich,alertArt} from './bulletins.mjs'
 import {initEditorial,nextEditorial} from './editorial.mjs'
 import {enabled,nextVerified,initVerification} from './verification.mjs'
@@ -36,6 +37,8 @@ export function initTelegram(sql){
  initNews(sql)
  initVerification(sql)
  initEditorial(sql)
+ initPublishing(sql)
+ sql.exec("INSERT OR IGNORE INTO tg_cursor VALUES('xLeadStart',?)",Date.now())
  sql.exec('CREATE TABLE IF NOT EXISTS tg_group(singleton INTEGER PRIMARY KEY CHECK(singleton=1),chat TEXT,owner TEXT,botId TEXT,paired INTEGER)')
  sql.exec('CREATE TABLE IF NOT EXISTS tg_delivery(id TEXT PRIMARY KEY,attempt INTEGER,state TEXT,retry INTEGER,tries INTEGER);CREATE INDEX IF NOT EXISTS tg_attempt ON tg_delivery(attempt)')
 }
@@ -91,7 +94,7 @@ export function telegramStatus(desk){
  const c=credentials(desk.env)
  if(!c)return {configured:false}
  const group=pairedGroup(desk.sql,c)
- return {configured:true,bot,...stats(desk.sql,c),group:group?stats(desk.sql,group):null}
+ return {configured:true,bot,leads:desk.sql.exec("SELECT count(*) received,max(seen) latest FROM research_alerts WHERE seen>=(SELECT v FROM tg_cursor WHERE k='xLeadStart')").toArray()[0],...stats(desk.sql,c),group:group?stats(desk.sql,group):null}
 }
 function notification(chat,text){
  return {chat_id:chat,text,link_preview_options:{is_disabled:true},allow_paid_broadcast:false,
@@ -133,10 +136,11 @@ function nextMessage(desk,c,now){
  (SELECT 1 FROM news_queue n WHERE n.link=json_extract(d.body,'$.source'))))
  ORDER BY d.created,d.id LIMIT 1`,prefix,since,now,Number(verified),Number(verified)).toArray()[0]
  if(draft)return {id:prefix+draft.id,body:telegramMessage(c.chat,{...JSON.parse(draft.body),state:draft.state},c.group)}
- if(verified)return
- const alert=nextAlert(sql,c.chat,prefix,since,now)
+ // Only deliver incoming AI-selected groups, never replay the stored backlog.
+ const cut=sql.exec("SELECT v FROM tg_cursor WHERE k='xLeadStart'").toArray()[0].v
+ const alert=nextAlert(sql,c.chat,prefix,Math.max(since,cut),now)
  if(alert)return alert
- if(c.group)return
+ if(verified||c.group)return
  // No X text, IDs, source links or event details leave the private inbox.
  const lead=sql.exec(`SELECT l.group_id FROM x_leads l LEFT JOIN tg_delivery t ON t.id='lead:'||l.group_id
  WHERE l.seen>=? AND l.seen<=? AND (t.id IS NULL OR t.state='retry') AND json_extract(l.body,'$.draft')<>''
@@ -185,7 +189,7 @@ async function deliverTo(desk,c,now){
  try{result=await send(c,task.body)}catch{return}
  const state=result.state==='retry'&&claim.tries>=4?'rate limited':result.state
  sql.exec('UPDATE tg_delivery SET state=?,retry=? WHERE id=?',state,result.delay?now+result.delay*1000:0,task.id)
- if(state==='delivered'&&task.article?.art)rememberMedia(sql,task.id,now,result.message,task.article)
+ if(state==='delivered'&&task.article?.art)rememberMedia(sql,task.id,now,result.message,{...task.article,buttons:task.article.buttons||task.body.reply_markup?.inline_keyboard})
 }
 
 // The text and three-photo album have separate receipts. Never resend the
@@ -196,7 +200,7 @@ export function recipients(desk){
 }
 export function rememberMedia(sql,id,now,message,item,state='pending'){
  sql.exec('INSERT OR IGNORE INTO tg_media(id,created,state,reply,art) VALUES(?,?,?,?,?)',
-  id,now,state,message,JSON.stringify({design:item.art,expires:item.expires}))
+  id,now,state,message,JSON.stringify({design:item.art,expires:item.expires,tweet:item.tweet||item.buttons?.[0]?.[0]?.copy_text?.text}))
 }
 export async function botCall(c,method,payload){
  const form=payload instanceof FormData
@@ -223,7 +227,7 @@ async function album(c,pictures,reply){
   return {type:'photo',media:'attach://image'+i,caption:['1 / 3   ·   Bank illustration','2 / 3   ·   Geography','3 / 3   ·   Key figures'][i]}
  })))
  const v=await botCall(c,'sendMediaGroup',form)
- if(v.ok===true&&v.result?.length===3&&v.result.every(m=>m.message_id>0&&String(m.chat?.id)===c.chat))return {state:'delivered'}
+ if(v.ok===true&&v.result?.length===3&&v.result.every(m=>m.message_id>0&&String(m.chat?.id)===c.chat))return {state:'delivered',messages:v.result.map(m=>m.message_id)}
  if(v.ok===false&&v.error_code===429)return {state:'retry',delay:Math.max(60,v.parameters?.retry_after||60)}
  return {state:v.ok===false?'rejected':'check manually'}
 }
@@ -249,6 +253,7 @@ export async function deliverAlbums(desk,render,now=Date.now()){
   sql.exec("UPDATE tg_media SET state='check manually' WHERE id=?",row.id)
   try{
    const result=await album(c,images,row.reply)
+   for(const id of result.messages||[])sql.exec('INSERT OR REPLACE INTO tg_photos VALUES(?,?,?,?)',c.chat,id,row.id,now)
    sql.exec("UPDATE tg_media SET state=?,retry=? WHERE id=?",result.state==='retry'&&claim.tries>=4?'rate limited':result.state,now+(result.delay||0)*1000,row.id)
   }catch{}
  }

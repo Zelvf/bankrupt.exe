@@ -37,14 +37,14 @@ export function queueAlerts(sql,items,now=Date.now()){
  return accepted
 }
 export function nextAlert(sql,chat,prefix,since,now){
- const r=sql.exec("SELECT a.* FROM research_alerts a LEFT JOIN tg_delivery t ON t.id=(?||a.gid) WHERE a.seen>=? AND a.seen<=? AND (t.id IS NULL OR t.state='retry') ORDER BY a.seen,a.gid LIMIT 1",prefix+'research:',since,now).toArray()[0]
+ const r=sql.exec("SELECT a.* FROM research_alerts a LEFT JOIN tg_delivery t ON t.id=(?||a.gid) WHERE a.seen>=? AND a.seen<=? AND NOT EXISTS (SELECT 1 FROM v_signals WHERE link='https://x.com/i/status/'||a.post) AND NOT EXISTS (SELECT 1 FROM v_case_social WHERE post=a.post) AND (t.id IS NULL OR t.state='retry') ORDER BY a.seen,a.gid LIMIT 1",prefix+'research:',since,now).toArray()[0]
  if(!r)return
  const url='https://x.com/i/status/'+r.post
  const row=sql.exec('SELECT body FROM alert_copy WHERE gid=?',r.gid).toArray()[0]
  const draft=row&&formatDraft(JSON.parse(row.body))
  const original={text:'View original on X',url}
  const advice=draft?.mode==='quote'?'Quote the original':'Post standalone'
- const text=draft?[draft.tweet,advice+' · '+draft.why,'Unverified · Check the source before posting.',url].join('\n\n'):r.note+'\n\n'+url
+ const text=draft?['Unverified X lead · Check the source before posting.',draft.tweet,advice+' · '+draft.why,url].join('\n\n'):r.note+'\n\n'+url
  const buttons=draft?[{text:'Copy draft',copy_text:{text:draft.tweet}},original]:[original,{text:'Copy note',copy_text:{text:r.note}}]
  return {id:prefix+'research:'+r.gid,body:{chat_id:chat,text,allow_paid_broadcast:false,link_preview_options:{is_disabled:false,url,show_above_text:false},
   reply_markup:{inline_keyboard:[buttons]}}}

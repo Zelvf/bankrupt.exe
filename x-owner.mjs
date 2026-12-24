@@ -27,7 +27,7 @@ if(action==='status'){
   res.setHeader('Content-Type','text/html; charset=utf-8')
   const reject=()=>{res.statusCode=403;res.end('Closed')}
   if(req.headers.host!==origin.slice(7)||req.url!=='/connect'||claimed)return reject()
-  if(req.method==='GET')return res.end('<title>Bankrupt.exe · Private X authorization</title><h1>Connect @Bankruptexe</h1><p>Preview only. No posts will be sent.</p><form action="/connect" method="post"><input name="nonce" type="hidden" value="'+nonce+'"><button>Authorize through X</button></form>')
+  if(req.method==='GET')return res.end('<title>Bankrupt.exe · Private X authorization</title><h1>Connect @Bankruptexe</h1><p>Allow image uploads and private Telegram confirmations. Connecting never sends a post.</p><form action="/connect" method="post"><input name="nonce" type="hidden" value="'+nonce+'"><button>Authorize through X</button></form>')
   if(req.method!=='POST'||(req.headers.origin!==origin&&req.headers.referer!==origin+'/connect')||!(Number(req.headers['content-length'])<=150))return reject()
   let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>150)return reject()}
   if(claimed||raw!=='nonce='+nonce)return reject()

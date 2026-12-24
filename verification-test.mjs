@@ -64,8 +64,11 @@ assert.equal(sent.length,0)
 const unverified={bank:'HSBC',post:'122',gid:'122',seen:now,lane:'Bank lead',kind:'Cyber incident',copy:{label:'breaking',reason:'notice',text:'HSBC says it suffered a cyberattack on its own infrastructure.'}}
 queueAlerts(sql,[unverified],now)
 assert.equal(xSignal(sql,unverified,now),false)
-await run(2)
-assert.equal(sent.length,0)
+queueAlerts(sql,[{...unverified,post:'120',gid:'120',seen:now-60000}],now)
+assert.equal((await run(2)).length,0)
+assert.equal(sent.length,2)
+assert.ok(sent.every(m=>m.text.startsWith('Unverified X lead')&&m.text.endsWith('status/122')))
+sent.length=0
 await ingest({...probe,link:'https://two.example/es',title:'HSBC confirma un ciberataque contra sus sistemas',lang:'es',source:'Dos'})
 const published=await run(3)
 assert.equal(published.length,1)

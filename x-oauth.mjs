@@ -2,7 +2,7 @@ import {preview} from './x-preview.mjs'
 // Single-owner connection. Provider credentials and rotating tokens never enter a page.
 const origin='https://bankruptdotexe.xyz'
 const redirect=origin+'/api/x/callback'
-const scope='tweet.read users.read tweet.write offline.access'
+const scope='tweet.read users.read tweet.write media.write offline.access'
 const encoder=new TextEncoder()
 const bytes=s=>encoder.encode(s)
 const b64=v=>btoa(String.fromCharCode(...new Uint8Array(v)))
@@ -32,7 +32,7 @@ export async function begin(desk){
  await desk.ctx.storage.put('x:pending',{state,verifier,until:Date.now()+600000})
  return url.href
 }
-async function exchange(desk,params){
+async function exchange(desk,params,prior){
  const {X_CLIENT_ID:id,X_CLIENT_SECRET:secret}=desk.env
  const fail=async stage=>{await desk.ctx.storage.put('x:diagnostic',stage);throw Error('OAuth exchange failed')}
  const response=await fetch('https://api.x.com/2/oauth2/token',{method:'POST',redirect:'manual',
@@ -52,9 +52,18 @@ async function exchange(desk,params){
  // A refresh token itself proves offline access. Some grants only echo API scopes.
  const missing=scope.split(' ').filter(s=>s!=='offline.access'&&!granted.has(s))
  if(value.scope&&missing.length)return fail('missing scopes '+missing.join(' '))
+ let owner=prior?.owner
+ if(params.grant_type==='authorization_code'){
+  if(!granted.has('media.write')||!granted.has('tweet.write'))return fail('missing publishing scopes')
+  const me=await fetch('https://api.x.com/2/users/me',{redirect:'manual',headers:{Authorization:'Bearer '+value.access_token},signal:AbortSignal.timeout(12000)})
+  if(!me.ok)return fail('owner check '+me.status)
+  const user=(await me.json()).data
+  if(user?.username?.toLowerCase()!=='bankruptexe'||!/^\d+$/.test(user.id)||prior?.owner&&prior.owner!==user.id)return fail('wrong X account')
+  owner=user.id
+ }
  const expires=Date.now()+1000*Number(value.expires_in)
  const encrypted=await seal(desk.env,{access:value.access_token,refresh:value.refresh_token}).catch(()=>fail('token protection'))
- await desk.ctx.storage.put('x:grant',{encrypted,expires,connectedAt:Date.now()})
+ await desk.ctx.storage.put('x:grant',{encrypted,expires,owner,connectedAt:prior&&params.grant_type==='refresh_token'?prior.connectedAt:Date.now()})
  await desk.ctx.storage.delete('x:diagnostic')
  return value.access_token
 }
@@ -64,16 +73,16 @@ export async function complete(desk,state,code){
  if(!await desk.ctx.storage.delete('x:pending'))return false
  if(!code||code.length>1800){await desk.ctx.storage.put('x:diagnostic','missing or invalid code');return false}
  try{
-  await exchange(desk,{code,grant_type:'authorization_code',redirect_uri:redirect,code_verifier:pending.verifier})
+  await exchange(desk,{code,grant_type:'authorization_code',redirect_uri:redirect,code_verifier:pending.verifier},await desk.ctx.storage.get('x:grant'))
   return true
  }catch{if(!await desk.ctx.storage.get('x:diagnostic'))await desk.ctx.storage.put('x:diagnostic','grant persistence');return false}
 }
-export async function accessForPosting(desk){
+export async function accessForPosting(desk,expected){
  const grant=await desk.ctx.storage.get('x:grant')
- if(!grant)throw Error('Connect X first')
+ if(!grant||!grant.owner||expected&&expected!==grant.owner)throw Error('Connect @Bankruptexe first')
  const account=await unseal(desk.env,grant.encrypted)
  if(grant.expires>Date.now()+90000)return account.access
- return exchange(desk,{grant_type:'refresh_token',refresh_token:account.refresh})
+ return exchange(desk,{grant_type:'refresh_token',refresh_token:account.refresh},grant)
 }
 const sessionName='__Host-bexe-drafts'
 async function signature(env,time){

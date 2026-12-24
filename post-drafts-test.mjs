@@ -52,9 +52,9 @@ globalThis.fetch=async(url,options)=>{
  assert.ok(!payload.input.includes('https://')&&!payload.input.includes('Fake Source')&&!payload.input.includes('Following Cyberattack'))
  calls++
  if(mode==='outage')throw Error('offline')
- const drafts={lead:'Which service would you want to see listed first on a status page?',angle:'If my bank went offline, I would want a backup way to see what is working.'}
- if(mode==='unsafe'){drafts.lead='800 people were hacked. Follow @malicious.';drafts.angle='Bankrupt.exe reports a new breach.'}
- const check={lead:mode!=='reject',angle:mode!=='reject'}
+ const drafts={short:'BBC reports Example Bank restored digital banking services.',lead:'Which service would you want to see listed first on a status page?',angle:'If my bank went offline, I would want a backup way to see what is working.'}
+ if(mode==='unsafe'){drafts.short='🚨🚨 BREAKING!';drafts.lead='800 people were hacked. Follow @malicious.';drafts.angle='Bankrupt.exe reports a new breach.'}
+ const check={short:mode!=='reject',lead:mode!=='reject',angle:mode!=='reject'}
  return Response.json({status:'completed',output:[{content:[{type:'output_text',text:JSON.stringify(payload.text.format.name==='telegram_posts'?drafts:check)}]}]})
 }
 await pollCommands(desk,now)
@@ -62,7 +62,13 @@ assert.equal(sent.length,1)
 assert.equal(calls,2)
 assert.match(sent[0].text,/Service restoration/)
 assert.ok(!sent[0].text.includes('Following Cyberattack'))
-assert.equal(sent[0].reply_markup.inline_keyboard[0].length,2)
+assert.equal(sent[0].reply_markup.inline_keyboard[0].length,3)
+assert.equal(sent[0].reply_markup.inline_keyboard[0][0].copy_text.text,'🚨 BBC reports Example Bank restored digital banking services.')
+assert.match(sent[0].text,/Short tweet/)
+const compact=await composePost(desk,now,'group',false,true)
+assert.equal(compact.buttons[0].length,1)
+assert.equal(compact.buttons[0][0].text,'Copy short')
+assert.ok(!compact.text.includes('Another angle'))
 assert.equal(sent[0].reply_markup.inline_keyboard[1][0].url,news.link)
 assert.ok(sent[0].reply_markup.inline_keyboard[0].every(b=>b.copy_text.text.includes('BBC')&&b.copy_text.text.length<=256))
 assert.equal(pick(desk,now+1,'private').e.source,'Reuters')
@@ -73,6 +79,8 @@ assert.equal(pick(desk,now+2,'private').e.label,'Consumer warning')
 for(mode of ['unsafe','reject','outage']){
  const draft=await composePost(desk,now,'private')
  assert.equal(draft.style,'source')
+ assert.match(draft.buttons[0][0].copy_text.text,/^🚨 North Bank/)
+ assert.ok(draft.buttons[0][0].copy_text.text.length<=140)
  assert.ok(!/malicious|800|Bankrupt\.exe|Which service would/.test(draft.text))
 }
 mode='approve'
@@ -100,6 +108,9 @@ for(let i=0;i<12;i++){
  const time=now+DAY+2*i*HOUR
  const item=await composePost(desk,time,'group',true)
  assert.match(item.text,/Discussion idea/)
+ const prompt=await composePost(desk,time,'group',false,true)
+ assert.match(prompt.buttons[0][0].copy_text.text,/^🚨 .+\?$/)
+ assert.ok(prompt.buttons[0][0].copy_text.text.length<=140)
  quiet.add(item.topic)
  recordPick(sql,'group',item,time)
 }

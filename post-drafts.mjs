@@ -8,8 +8,7 @@ const when=t=>new Date(t).toISOString().slice(0,16).replace('T',' ')
 const period=2*HOUR
 const answerSchema=props=>({type:'object',additionalProperties:false,properties:props,required:Object.keys(props)})
 const string={type:'string'},bool={type:'boolean'}
-const options=answerSchema({lead:string,angle:string})
-const assessment=answerSchema({lead:bool,angle:bool})
+const schemaFor=(keys,type)=>answerSchema(Object.fromEntries(keys.map(k=>[k,type])))
 const emptyPrompt=[
  ['Payment status','You tap Pay. The app freezes. Should the bank show your balance first, or tell you whether that payment went through?',
   'If a transfer gets stuck between “sent” and “received,” what should both banks show you while they sort it out?'],
@@ -68,20 +67,37 @@ function caseCard(r){
   reports:news.slice(0,3).map(p=>({title:p.title,source:p.source,date:when(p.date)})),customers:r.customers,amount:r.money}
  const fact=label+' · '+headline+'.'
  const q=/disrupt/i.test(r.cat)?'What could customers still do while services were interrupted?':'What has the bank established about who was affected?'
- return {topic:r.id,stamp,expires:deadline([r]),e,links:[...sources.map(([name,url])=>[{text:name.slice(0,45)+' ↗',url}]),
+ const name=r.cat.toLowerCase()
+ const event=(['ransomware','data theft'].includes(name)?'':/^[aeiou]/.test(name)?'an ':'a ')+name
+ const brief=label==='Bank disclosure'?r.org+' disclosed '+event+'.':'Multiple sources report '+event+' at '+r.org+'.'
+ return {brief,topic:r.id,stamp,expires:deadline([r]),e,links:[...sources.map(([name,url])=>[{text:name.slice(0,45)+' ↗',url}]),
   [{text:'View incident',url:'https://bankruptdotexe.xyz/#incident='+encodeURIComponent(r.id)}]],art:caseArt([r],headline,stamp),
   fallback:[fact+' '+(summary?.split(/(?<=\.)\s+/)[0]||q),q+'\n\n'+fact]}
 }
 function serviceCard(s){
  const [a,b]=s.buttons.filter(line=>line[0].url)
  const sources=[a[0].text,b[0].text],headline=s.art.headline
- return {topic:s.topic,stamp:s.expires-DAY,expires:s.expires,links:[a,b],art:s.art,
+ return {brief:headline+'. The cause is unconfirmed.',topic:s.topic,stamp:s.expires-DAY,expires:s.expires,links:[a,b],art:s.art,
   e:{type:'service report',label:'Service watch',headline,sources,firstReport:when(s.expires-DAY)},
   fallback:[s.text.split('\n\n')[0],headline+'. What has the bank confirmed about which services people can use? The cause remains unconfirmed.']}
 }
+const briefQuestions={
+ 'Payment status':'If your banking app froze mid-transfer, how would you know the money went through?',
+ 'Bank alerts':'What would make a real fraud alert impossible to mistake for a scam?',
+ 'Cash access':'If your banking app went down, what would you need first, an ATM or a support line?',
+ 'Fraud controls':'Would you accept a delay on new transfers if it gave you time to cancel a scam payment?',
+ 'Incident notices':'What should a bank tell you first if it discovers a data breach?',
+ 'Account recovery':'If you lost your phone abroad, how would you want your bank to verify you?',
+ 'Status pages':'If your bank went offline, where would you look for a reliable update?',
+ 'Travel alerts':'If your card stopped working abroad, what would you want your bank to tell you?',
+ 'Shared access':'Would you let someone you trust receive your fraud alerts without seeing your balance?',
+ 'Card controls':'Should freezing your card also pause your subscriptions?',
+ 'Bank support':'How would you verify a call from your bank before saying a word?',
+ 'Privacy':'What should your bank delete as soon as it verifies your identity?'
+}
 function questionCard(index,now){
  const [topic,...fallback]=emptyPrompt[index%emptyPrompt.length]
- return {topic:'question:'+topic,stamp:now,expires:now+period,links:[],e:{type:'discussion',label:'Discussion',headline:topic},fallback,
+ return {brief:briefQuestions[topic],topic:'question:'+topic,stamp:now,expires:now+period,links:[],e:{type:'discussion',label:'Discussion',headline:topic},fallback,
   art:{headline:fallback[0],label:'Open question',stamp:when(now),codes:[],meta:'Bankrupt.exe   /   Discussion',
    factLabel:'Discussion',facts:[['Topic',topic],['Focus','Bank customers'],['Format','Open question']]}}
 }
@@ -123,42 +139,60 @@ function valid(s,e){
  if(numbers(s).some(n=>!numbers(facts).includes(n)))return false
  return Array.from(s).reduce((n,c)=>n+(c.codePointAt(0)<=4351?1:2),0)<=262
 }
-async function draft(card,env){
- const {e,style}=card
- if(!env.OPENAI_API_KEY||env.EDITORIAL_AI==='off')return []
- try{
-  const raw=await generate(env.OPENAI_API_KEY,'telegram_posts',card.fact?frame:write,{story:e,angle:style},options,{limit:450,timeout:16500})
-  const posts=card.fact?{lead:card.fact+'\n\n'+raw.lead,angle:raw.angle+'\n\n'+card.fact}:raw
-  const accepted=await generate(env.OPENAI_API_KEY,'telegram_post_check',check,{story:e,posts},assessment,{limit:150,timeout:11000})
-  return [...new Set(['lead','angle'].filter(k=>accepted?.[k]===true&&valid(posts?.[k],e)).map(k=>posts[k].trim()))]
- }catch{return []}
+const tweet=`For the short field only, write a standalone tweet in English, one punchy sentence in 45 to 125 characters. Lead with the bank and what changed. Use a precise verb. Preserve attribution and uncertainty. A publisher headline requires the exact publisher name in this sentence as well as the bank, even when other fields are only additional lines. Never infer a breach, loss, cause or customer experience. For service watch state the cause is unconfirmed. For discussion write one vivid hypothetical question with no real event or named bank. No emoji, labels, links, hashtags, sales pitch or claims of breaking news. The app adds the emoji.`
+function shortEnough(s,e){
+ if(!valid(s,e)||s.length+('🚨 ').length>140||/[\r\n\p{Extended_Pictographic}]/u.test(s))return false
+ if(e.type==='service report'&&!/cause (?:is |remains )?unconfirmed/i.test(s))return false
+ return true
 }
-export async function composePost(desk,now,room,automatic=false){
+async function draft(card,env,automatic,shortOnly){
+ const {e,style}=card
+ if(!env.OPENAI_API_KEY||env.EDITORIAL_AI==='off')return {}
+ const keys=automatic?['lead','angle']:shortOnly?['short']:['lead','angle','short']
+ const instruction=shortOnly?tweet:(card.fact?frame:write)+(automatic?'':' The preceding format applies to lead and angle only. '+tweet)
+ try{
+  const raw=await generate(env.OPENAI_API_KEY,'telegram_posts',instruction,{story:e,angle:style},schemaFor(keys,string),{limit:shortOnly?110:450,timeout:16500})
+  const posts=card.fact&&!shortOnly?{...raw,lead:card.fact+'\n\n'+raw.lead,angle:raw.angle+'\n\n'+card.fact}:raw
+  const accepted=await generate(env.OPENAI_API_KEY,'telegram_post_check',check,{story:e,posts},schemaFor(keys,bool),{limit:150,timeout:11000})
+  const result={}
+  for(const k of keys){
+   const test=k==='short'?shortEnough:valid
+   if(accepted?.[k]===true&&test(posts?.[k],e))result[k]=posts[k].trim()
+  }
+  return result
+ }catch{return {}}
+}
+export async function composePost(desk,now,room,automatic=false,shortOnly=false){
  const card=pick(desk,now,room,automatic)
  const start=Date.now()
- const written=await draft(card,desk.env)
+ const written=await draft(card,desk.env,automatic,shortOnly)
  if(now+Date.now()-start>=card.expires)return
- return format(card,written,automatic)||format(pick(desk,now,room,automatic,true),[],automatic)
+ return format(card,written,automatic,shortOnly)||format(pick(desk,now,room,automatic,true),{},automatic,shortOnly)
 }
-function format(card,written,automatic){
+function format(card,written,automatic,shortOnly){
  const {e,topic,expires,turn}=card
- const copies=[...written]
+ const copies=[...new Set([written.lead,written.angle].filter(Boolean))]
  for(const text of card.fallback){
   if(copies.length===2)break
   if(card.fact&&copies.length&&text.startsWith(card.fact)===copies[0].startsWith(card.fact))continue
   if(valid(text,e)&&!copies.includes(text))copies.push(text)
  }
  const question=e.type==='discussion'
+ const brief=!automatic&&[written.short,card.fact,card.brief,...copies].find(text=>shortEnough(text,e))
  if(!copies.length&&card.fact&&valid(card.fact,e))copies.push(card.fact)
- if(!copies.length)return
  const siren=e.type==='reviewed bank case'?'🚨 ':''
- const shown=copies.slice(0,automatic?1:2).map(s=>siren+s)
+ const shown=[]
+ if(brief)shown.push({label:'Short tweet',button:'Copy short',text:'🚨 '+brief})
+ if(!shortOnly)copies.filter(copy=>copy!==brief).slice(0,automatic?1:2).forEach((copy,i)=>{
+  shown.push({label:i?'Another angle':'Lead',button:i?'Copy angle':'Copy lead',text:siren+copy})
+ })
+ if(!shown.length)return
  const attribution=e.source||e.sources?.join(' and ')||e.reports?.[0]?.source
  const heading=question?'Discussion idea · No qualifying new story':[e.label,attribution,when(card.stamp)].filter(Boolean).join(' · ')+' UTC\n'+e.headline
- const body=shown.map((s,i)=>shown.length===1?s:(i?'02  /  Another angle':'01  /  Lead')+'\n'+s).join('\n\n')
- const buttons=[shown.map((text,i)=>({text:shown.length===1?'Copy post':'Copy '+(i+1),copy_text:{text}})),...card.links]
- const art=question?{...card.art,headline:shown[0]}:card.art
- return {topic,expires,turn,text:heading+'\n\n'+body,buttons,art,style:written.length?'checked':'source'}
+ const body=shown.map(({label,text})=>shown.length===1?text:label+'\n'+text).join('\n\n')
+ const buttons=[shown.map(({text,button})=>({text:automatic?'Copy post':button,copy_text:{text}})),...card.links]
+ const art=question?{...card.art,headline:shown[0].text}:card.art
+ return {topic,expires,turn,text:heading+'\n\n'+body,buttons,art,style:Object.keys(written).length?'checked':'source'}
 }
 export function recordPick(sql,room,item,now){
  sql.exec('INSERT OR REPLACE INTO post_picks VALUES(?,?,?,?,?)',room,item.topic,now,item.turn,item.style)

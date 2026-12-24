@@ -28,7 +28,8 @@ const snapshot=rows=>({created:new Date(now).toISOString(),events:rows.map(({rep
 let intel=snapshot(reviewed)
 const post=await composePost(desk,now,'private')
 assert.match(post.text,/Indian Bank/)
-assert.ok(post.buttons[0][0].copy_text.text.length<=256)
+assert.ok(post.buttons[0][0].copy_text.text.length<=140)
+assert.match(post.buttons[0][0].copy_text.text,/^🚨 .*Indian Bank/)
 assert.match(onDemand(desk,'article',now).text,/Indian Bank/)
 assert.equal(enrich(desk,{id:'editorial:article:y',expires:now+1,text:'#incident=B_sangsangin',buttons:[]},now),undefined)
 const row=reviewed[0],latest={...row.reports[0],date:new Date(now-50000).toISOString()}
@@ -50,6 +51,11 @@ const calls=[],msg=(text,chat=Number(group))=>({message_id:101,date:Math.floor(n
 const list=recipients(desk)
 for(const m of [msg('/post',-1234),msg('/image@OtherBot'),{...msg('/article'),date:0},{...msg('/post'),forward_origin:{}},{...msg('/post'),from:{id:6,is_bot:true}},{...msg('/image'),chat:{id:Number(group),type:'group',title:'Other'}}])assert.equal(commandFor(m,list,now),undefined)
 assert.equal(commandFor(msg('/post@BankruptExeDraftsBot'),list,now).op,'post')
+assert.equal(commandFor(msg('/post@BankruptExeDraftsBot short'),list,now).op,'short')
+assert.equal(commandFor(msg('/tweet'),list,now).op,'tweet')
+assert.equal(commandFor({...msg('/tweet'),from:{id:12,is_bot:false}},list,now),undefined)
+assert.equal(commandFor(msg('/tweet@wrong hello'),list,now),undefined)
+assert.equal(commandFor(msg('/image short'),list,now),undefined)
 const wasm=await WebAssembly.compile(readFileSync('node_modules/@resvg/resvg-wasm/index_bg.wasm'))
 let updates=[],attempt=0,mode='ok',photos
 globalThis.fetch=async(url,options)=>{

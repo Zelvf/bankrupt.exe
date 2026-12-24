@@ -4,7 +4,7 @@ import {accessForPosting,fingerprint,configured} from './x-oauth.mjs'
 import pkg from './package.json' with {type:'json'}
 import countries from './public/countries.json' with {type:'json'}
 
-// No runtime variable alone can enable publishing in this release.
+// The scheduled outbox stays locked. Owner-confirmed Telegram posts use a separate path.
 export const releaseAllowsPosts=false
 const DAY=86400000
 const clean=v=>String(v??'').normalize('NFKC').replace(/[\p{C}]+/gu,' ').replace(/\S*(?:https?:|www\.|@|\.[\p{L}]{2,}\b)\S*/giu,'').replace(/[#＃$](?=\p{L})/gu,'').replace(/\s+/g,' ').trim()
@@ -102,7 +102,7 @@ const stamp=d=>fingerprint(d.id+'\n'+d.created+'\n'+d.body)
 export async function inspect(desk){
  const grant=await desk.ctx.storage.get('x:grant')
  const rows=desk.sql.exec('SELECT * FROM x_drafts ORDER BY created DESC,id LIMIT 60').toArray()
- return {diagnostic:await desk.ctx.storage.get('x:diagnostic'),mode:releaseAllowsPosts&&desk.env.X_MODE==='approved'?'approved only':'preview only',configured:configured(desk.env),connected:!!grant,connectedAt:grant?.connectedAt,
+ return {diagnostic:await desk.ctx.storage.get('x:diagnostic'),telegramPublishing:!!grant?.owner,mode:releaseAllowsPosts&&desk.env.X_MODE==='approved'?'approved only':'preview only',configured:configured(desk.env),connected:!!grant,connectedAt:grant?.connectedAt,
   drafts:await Promise.all(rows.map(async d=>({...JSON.parse(d.body),created:d.created,state:d.state,remote:d.remote,approval:await stamp(d)})))}
 }
 // Only the cron handler can reach this path. An approved digest binds the exact
