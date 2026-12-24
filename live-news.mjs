@@ -34,7 +34,9 @@ function subject(r){
  if(/transfer|payment/i.test(text)&&/suspend|halt|paus|block|freez|disrupt/i.test(text))return 'Payment disruption'
  if(/unauthori[sz]ed transactions?|suspicious transactions?/i.test(text))return 'Transaction investigation'
  if(/ransomware/i.test(text))return 'Ransomware'
- return r.kind
+ // A broad theft keyword can also occur in a denial, or refer to data.
+ if(r.kind==='Theft')return /expos|personal data|phone numbers|IBAN/i.test(text)?'Data security':'Financial security'
+ return r.kind||'Security report'
 }
 // The public feed gets category labels and original links only. Never
 // return raw X posts, private Telegram copy, internal scores or recipients.
