@@ -205,7 +205,7 @@ export function recipients(desk){
 }
 export function rememberMedia(sql,id,now,message,item,state='pending'){
  sql.exec('INSERT OR IGNORE INTO tg_media(id,created,state,reply,art) VALUES(?,?,?,?,?)',
-  id,now,state,message,JSON.stringify({design:item.art,expires:item.expires,tweet:item.tweet||item.buttons?.[0]?.[0]?.copy_text?.text}))
+  id,now,state,message,JSON.stringify({design:item.art,origin:item.origin,expires:item.expires,tweet:item.tweet||item.buttons?.[0]?.[0]?.copy_text?.text}))
 }
 export async function botCall(c,method,payload){
  const form=payload instanceof FormData

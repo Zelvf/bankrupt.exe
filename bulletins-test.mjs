@@ -129,6 +129,47 @@ await deliverImages(desk,render,now+150000)
 assert.equal(attempt,4)
 assert.equal(photoForm.get('chat_id'),group)
 assert.equal(sql.exec("SELECT state FROM tg_media WHERE id='group:cmd:10'").toArray()[0].state,'check manually')
+// The first picture is older than the newly queued story. Photo replies must
+// stay on its content, including when the user keeps replying to the original.
+const parent=receipt[0].parent
+const saved=id=>JSON.parse(sql.exec('SELECT art FROM tg_media WHERE id=?',id).toArray()[0].art)
+const initial=saved(parent)
+mode='ok'
+const replyPhoto=async (n,photoId,extra={},room=Number(group))=>{
+ const at=now+160000+(n-11)*30000
+ const command={...msg('/image',room),message_id:400+n,date:Math.floor(at/1000)}
+ command.reply_to_message={from:{id:12345678,is_bot:true},chat:command.chat,message_id:photoId,photo:[{file_id:'sample'}],...extra}
+ updates=[{update_id:n,message:command}]
+ await pollCommands(desk,at)
+ await deliverImages(desk,render,at+100)
+}
+const alternatives=[]
+for(const [n,photoId] of [[11,201],[12,201],[13,206]]){
+ await replyPhoto(n,photoId)
+ const key='group:cmd:'+n
+ const item=saved(key)
+ assert.equal(item.origin,parent)
+ assert.equal(item.expires,initial.expires)
+ assert.equal(item.tweet,initial.tweet)
+ const {layout,...design}=item.design
+ assert.deepEqual(design,initial.design)
+ assert.equal(JSON.parse(photoForm.get('reply_parameters')).message_id,400+n)
+ assert.equal(sql.exec('SELECT parent FROM tg_photos WHERE chat=? AND message=?',group,200+attempt).toArray()[0].parent,key)
+ alternatives.push(Buffer.from(await photoForm.get('photo').arrayBuffer()))
+}
+assert.equal(attempt,7)
+assert.ok(!bytes.equals(alternatives[0])&&!bytes.equals(alternatives[1]))
+assert.ok(!alternatives[0].equals(alternatives[1])&&!alternatives[1].equals(alternatives[2]))
+await replyPhoto(14,201,{forward_origin:{}})
+await replyPhoto(15,201,{from:{id:111,is_bot:true}})
+await replyPhoto(16,201,{},Number(config.chat))
+await replyPhoto(17,99999)
+assert.equal(attempt,7)
+sql.exec("UPDATE tg_media SET art=json_set(art,'$.expires',?) WHERE id=?",now,parent)
+await replyPhoto(18,201)
+assert.equal(attempt,7)
+assert.match(calls.at(-1).body.text,/fresh draft or image/)
+console.log('Image replies passed. Different PNGs, original text and expiry, repeat requests, chat isolation and stale photos.')
 await queueScheduled(desk,now+HOUR)
 assert.equal(sql.exec('SELECT * FROM editorial_jobs').toArray().length,1)
 await queueScheduled(desk,now+2*HOUR)

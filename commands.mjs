@@ -1,3 +1,4 @@
+import {nextLayout} from './art/layout.mjs'
 import {requestTweet,confirmTweet,purgePublishing,groupMember} from './telegram-publish.mjs'
 import {composePost,recordPick} from './post-drafts.mjs'
 import {botCall,direct,recipients,rememberMedia} from './telegram.mjs'
@@ -7,14 +8,14 @@ import {DAY} from './fresh.mjs'
 const commands=[
  ['post','Get a short 🚨 tweet and two longer takes on fresh bank news'],
  ['article','Get an article based on verified reporting from the last 24 hours'],
- ['image','Get one 5:2 image. Reply to a draft to use that draft'],
+ ['image','Get one 5:2 image. Reply to a bot image for another design'],
  ['tweet','Preview text or a photo for X · Any member can approve group previews'],
  ['help','See how verification and images work']
 ].map(([command,description])=>({command,description}))
 const one=(sql,q,...args)=>sql.exec(q,...args).toArray()[0]
 const value=(sql,k)=>one(sql,'SELECT v FROM tg_cursor WHERE k=?',k)?.v||0
 const put=(sql,k,v)=>sql.exec('INSERT OR REPLACE INTO tg_cursor VALUES(?,?)',k,v)
-const help={text:'Bankrupt.exe · Telegram drafts\n\n/post   A short 🚨 tweet and two longer takes.\n/post short   Only the short tweet, with a copy button.\n/article   A fresh, verified article when available\n/image   One 5:2 image. Reply to a draft for its image.\n\nIf no current story qualifies, /post offers a discussion idea. The group receives a draft every two hours. News must be less than 24 hours old. Figures describe our coverage. Check the linked sources before sharing. \n\n/tweet   Anyone in the Bankrupt group can submit a tweet. Reply to a bot draft or your own message with /tweet, type /tweet followed by your text, or use it as a photo caption. Any member can tap Post to X on a group preview, including their own. This publishes to @Bankruptexe and uses X credits. Private previews stay owner-only. Previews expire within 10 minutes.'}
+const help={text:'Bankrupt.exe · Telegram drafts\n\n/post   A short 🚨 tweet and two longer takes.\n/post short   Only the short tweet, with a copy button.\n/article   A fresh, verified article when available\n/image   Reply to a draft for one 5:2 image. Reply to the image with /image to change the design for that same story.\n\nIf no current story qualifies, /post offers a discussion idea. The group receives a draft every two hours. News must be less than 24 hours old. Figures describe our coverage. Check the linked sources before sharing. \n\n/tweet   Anyone in the Bankrupt group can submit a tweet. Reply to a bot draft or your own message with /tweet, type /tweet followed by your text, or use it as a photo caption. Any member can tap Post to X on a group preview, including their own. This publishes to @Bankruptexe and uses X credits. Private previews stay owner-only. Previews expire within 10 minutes.'}
 export function commandFor(m,list,now){
  if(!m||!Number.isSafeInteger(m.message_id)||!Number.isSafeInteger(m.from?.id)||m.from.is_bot!==false||
     m.sender_chat||m.forward_origin||m.forward_date||m.via_bot||!Number.isSafeInteger(m.date)||Math.abs(now-m.date*1000)>300000)return
@@ -36,15 +37,30 @@ async function answer(desk,now,update,c,op){
  const {sql}=desk,m=update.message
  const prefix=c.group?'group:':'',id=prefix+'cmd:'+update.update_id
  if(op==='tweet')return requestTweet(desk,c,recipients(desk)[0],m,now)
- const prior=m.reply_to_message
- const recent=one(sql,`SELECT art FROM tg_media WHERE ${c.group?"id LIKE 'group:%'":"id NOT LIKE 'group:%'"} AND created>?
- AND (?=0 OR reply=?) ORDER BY created DESC LIMIT 1`,now-DAY,prior?.message_id||0,prior?.message_id||0)
  if(op==='image'){
+  const prior=m.reply_to_message
+  const room=c.group?"id LIKE 'group:%'":"id NOT LIKE 'group:%'"
+  // Telegram photo IDs differ from the draft and command they reply to.
+  const photo=prior?.photo&&one(sql,'SELECT parent FROM tg_photos WHERE chat=? AND message=?',c.chat,prior.message_id)
+  const recent=prior?.photo?
+   photo&&one(sql,`SELECT id,art,state FROM tg_media WHERE ${room} AND created>? AND id=?`,now-DAY,photo.parent):
+   one(sql,`SELECT id,art,state FROM tg_media WHERE ${room} AND created>? AND (?=0 OR reply=?) ORDER BY created DESC,rowid DESC LIMIT 1`,now-DAY,prior?.message_id||0,prior?.message_id||0)
   const entry=recent&&JSON.parse(recent.art)
-  if(prior&&(!entry||entry.expires<=now||String(prior.from?.id)!==c.token.split(':')[0])){
-   return (await direct(c,{text:'Reply to a fresh draft from this bot. Older drafts, unrelated messages and expired reports cannot be used.'},m.message_id)).state
+  if(prior&&(!entry?.design||!(entry.expires>now)||prior.from?.is_bot!==true||String(prior.from.id)!==c.token.split(':')[0]||
+   String(prior.chat?.id)!==c.chat||prior.forward_origin||prior.forward_date||prior.sender_chat)){
+   return (await direct(c,{text:'Reply to a fresh draft or image from this bot in this chat. Expired or forwarded items cannot be used.'},m.message_id)).state
   }
-  const item=entry?.expires>now?{art:entry.design,expires:entry.expires,tweet:entry.tweet}:onDemand(desk,op,now)
+  let item
+  if(entry?.design&&entry.expires>now){
+   const origin=entry.origin||recent.id
+   const last=one(sql,`SELECT art FROM tg_media WHERE ${room} AND json_extract(art,'$.origin')=? AND state IN ('pending','rendering','retry','delivered','check manually') ORDER BY created DESC,rowid DESC LIMIT 1`,origin)
+   const latest=last&&JSON.parse(last.art).design
+   const design={...entry.design}
+   if(latest||photo||recent.state!=='available'){
+    design.layout=nextLayout(design,latest,photo&&prior.caption)
+   }
+   item={art:design,origin,expires:entry.expires,tweet:entry.tweet}
+  }else item=onDemand(desk,op,now)
   rememberMedia(sql,id,now,m.message_id,item)
   return 'queued'
  }
@@ -63,14 +79,14 @@ export async function pollCommands(desk,now=Date.now()){
  put(sql,'nextPoll',now+25000)
  purgePublishing(sql,now)
  for(const c of list){
-  const key='menu9'+(c.group?'group':'private')
+  const key='menu10'+(c.group?'group':'private')
   if(value(sql,key))continue
   try{
    const res=await botCall(c,'setMyCommands',{commands,scope:{type:'chat',chat_id:c.chat}})
    if(res.ok){
     put(sql,key,1)
     // Probe read access once per menu rollout. Never reuse it for approval.
-    if(c.group)put(sql,'memberLookup9',await groupMember(c,Number(list[0].chat))?1:-1)
+    if(c.group)put(sql,'memberLookup10',await groupMember(c,Number(list[0].chat))?1:-1)
    }
   }catch{}
  }
@@ -97,7 +113,7 @@ export async function pollCommands(desk,now=Date.now()){
  }
 }
 export function commandStatus(sql){
- return {membershipProbe:value(sql,'memberLookup9'),checked:value(sql,'checked'),error:value(sql,'apiError'),privateMenu:!!value(sql,'menu9private'),groupMenu:!!value(sql,'menu9group'),
+ return {membershipProbe:value(sql,'memberLookup10'),checked:value(sql,'checked'),error:value(sql,'apiError'),privateMenu:!!value(sql,'menu10private'),groupMenu:!!value(sql,'menu10group'),
   postStyles:sql.exec("SELECT style,count(*) n FROM post_picks GROUP BY style").toArray(),
   requests:sql.exec('SELECT state,count(*) n FROM tg_commands GROUP BY state').toArray(),
   albums:sql.exec('SELECT state,count(*) n FROM tg_media GROUP BY state').toArray()}

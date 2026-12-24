@@ -1,3 +1,4 @@
+import {layoutFor} from './layout.mjs'
 // All illustrations are local. Headline text can never create SVG links, fonts or markup.
 import {initWasm,Resvg} from '@resvg/resvg-wasm'
 import {geoOrthographic,geoPath,geoGraticule10} from 'd3-geo'
@@ -94,8 +95,7 @@ export async function renderImage(module,d){
  await initialized
  fonts??=Object.values(type).map(f=>Uint8Array.from(atob(f.bytes),c=>c.charCodeAt(0)))
  // Render only the layout that fits this draft.
- const layout=d.label==='Hourly coverage'||d.label==='Banking analysis'?2:
-  d.label==='Service watch'||d.codes?.length>1?1:0
+ const layout=layoutFor(d)
  const svg='<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1600" height="640" viewBox="0 0 1600 640">'+defs+body(d,layout)+'</svg>'
  const renderer=new Resvg(svg,{font:{fontBuffers:fonts,defaultFontFamily:'DeskSpace'}})
  let img
