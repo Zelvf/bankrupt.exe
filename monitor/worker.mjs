@@ -45,7 +45,7 @@ export class Reader extends DurableObject{
   return true
  }
  async alarm(){await this.poll()}
- status(){return {...monitorStatus(this),recovery:summary(this.sql),ownerGuard:!!this.owner,screening:stats(this.sql),...this.sql.exec('SELECT count(*) classified,count(DISTINCT group_id) leads FROM x_leads').one(),finance:this.sql.exec("SELECT count(*) selected,count(DISTINCT group_id) groups FROM x_leads WHERE json_extract(body,'$.review') IN ('FINANCE','FINANCE_UPDATE')").one(),originalsAndQuotes:this.verifiedFilters||0,verifiedAt:this.verifiedAt||null,relay:this.relayState||null,forwarded:this.sql.exec("SELECT count(*) n FROM forwarded").one().n,heartbeat:this.heartbeat||null,reason:this.reason||null}}
+ status(){const m=monitorStatus(this);return {...m,recovery:summary(this.sql,m.cap),ownerGuard:!!this.owner,screening:stats(this.sql),...this.sql.exec('SELECT count(*) classified,count(DISTINCT group_id) leads FROM x_leads').one(),finance:this.sql.exec("SELECT count(*) selected,count(DISTINCT group_id) groups FROM x_leads WHERE json_extract(body,'$.review') IN ('FINANCE','FINANCE_UPDATE')").one(),originalsAndQuotes:this.verifiedFilters||0,verifiedAt:this.verifiedAt||null,relay:this.relayState||null,forwarded:this.sql.exec("SELECT count(*) n FROM forwarded").one().n,heartbeat:this.heartbeat||null,reason:this.reason||null}}
  clean(){purge(this.sql);this.sql.exec('DELETE FROM screening WHERE seen<?',Date.now()-7*86400000);this.sql.exec('DELETE FROM forwarded WHERE stamp<?',Date.now()-7*86400000)}
 }
 const reader=e=>e.DB.get(e.DB.idFromName('single-pilot'))

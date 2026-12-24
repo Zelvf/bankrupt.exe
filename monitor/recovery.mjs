@@ -1,6 +1,6 @@
 // Search the same public originals and quotes during uncovered intervals.
 // Reserve the full page in both counters before making a billable request.
-const hour=3600000,limit=100,page=10
+const hour=3600000,page=10
 export const exclude=' -from:Bankruptexe'
 export const fields='created_at,note_tweet,edit_history_tweet_ids,referenced_tweets,author_id,entities'
 export function skip(d,owner){
@@ -27,7 +27,8 @@ export function initRecovery(db){
  INSERT OR IGNORE INTO recovery VALUES(1,0,'',0,0,0,0,0,'waiting');
  CREATE TABLE IF NOT EXISTS gaps(id INTEGER PRIMARY KEY,start INTEGER,stop INTEGER,idx INTEGER,token TEXT,initial INTEGER);`)
 }
-export function summary(db){
+export function summary(db,cap=1000){
+ const limit=cap===6000?600:100
  return {...one(db,'SELECT beat,used,requests,matched,blocked,retry,state FROM recovery WHERE id=1'),...one(db,'SELECT count(*) windows FROM gaps'),limit}
 }
 export function heartbeat(desk,now){
@@ -63,7 +64,7 @@ export function eligible(desk,d){
  return false
 }
 export async function recover(desk,opts,filters){
- if(!desk.recoveryEnabled||!opts||opts.cap!==1000||opts.until!==null||desk.recovering)return
+ if(!desk.recoveryEnabled||!opts||![1000,6000].includes(opts.cap)||opts.until!==null||desk.recovering)return
  desk.recovering=true
  try{
   const db=desk.sql,queue=queries(filters)
@@ -71,10 +72,10 @@ export async function recover(desk,opts,filters){
   for(let i=0;i<6;i++){
    const now=Date.now(),job=one(db,'SELECT * FROM gaps WHERE stop<=? ORDER BY initial=2 DESC,initial,stop,id LIMIT 1',now-30000)
    if(!job)return
-   const s=summary(db),used=one(db,'SELECT n FROM x_meter WHERE start=?',opts.from)?.n||0
+   const s=summary(db,opts.cap),used=one(db,'SELECT n FROM x_meter WHERE start=?',opts.from)?.n||0
    if(s.retry>now)return
    if(job.initial===1&&s.used>=40){db.exec('DELETE FROM gaps WHERE id=?',job.id);db.exec("UPDATE recovery SET state='initial allowance used'");continue}
-   if(s.used+page>limit||used+page+30>opts.cap){
+   if(s.used+page>s.limit||used+page+30>opts.cap){
     db.exec("UPDATE recovery SET state='live allowance protected'")
     return
    }

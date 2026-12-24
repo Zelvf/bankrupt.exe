@@ -35,7 +35,13 @@ export function credentialReady(env){
 // Created by the local approval check only after an explicit, scoped X decision.
 // The credential, an OAuth grant or legacy X_WATCH flags cannot authorize reads.
 // A separately authorized increase never changes the original grant timestamp.
-export const deliveryLimit=env=>env.KRATOS_LIMIT==='33775359:USD5:1000'?1000:200
+export function deliveryLimit(env){
+ if(env.KRATOS_LIMIT!=='33775359:USD5:1000')return 200
+ // The approved extension belongs to this continuous run only. Reapplying
+ // the setting cannot increment the ceiling or restart the cumulative meter.
+ const start=env.KRATOS_CONTINUOUS_FROM
+ return /^[1-9]\d{12}$/.test(start)&&env.KRATOS_EXTENSION==='33775359:USD25:5000:'+start?6000:1000
+}
 export function settings(env,now=Date.now()){
  if(!credentialReady(env)||!env.X_OWNER_KEY||!env.X_PILOT_APPROVAL)return null
  let a
