@@ -1,0 +1,15 @@
+.wrangler/
+node_modules/
+tests/*.png
+.dev.vars
+.dev.vars.*
+.env
+.env.*
+*.pem
+*.key
+*.log
+*.sqlite*
+.DS_Store
+coverage/
+dist/
+tests/runs.txt

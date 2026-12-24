@@ -1,0 +1,603 @@
+[
+ {
+  "id": "B_wa",
+  "org": "Western Alliance Bank",
+  "c": [
+   "US"
+  ],
+  "cat": "Data breach",
+  "impact": "The bank disclosed exposure of customer information through a file transfer tool.",
+  "confidence": "Reported",
+  "aliases": [],
+  "records": "Nearly 22,000 customers",
+  "loss": "",
+  "articles": [
+   {
+    "title": "Western Alliance Bank · Data breach",
+    "source": "The Record",
+    "date": "2025-03-18T18:00:03.000Z",
+    "link": "https://therecord.media/western-alliance-bank-data-breach"
+   },
+   {
+    "title": "Western Alliance Bank Discloses Data Breach Linked to Cleo Hack",
+    "source": "SecurityWeek",
+    "date": "2025-03-18T07:00:00.000Z",
+    "link": "https://news.google.com/rss/articles/CBMimAFBVV95cUxNdVIyblBtX0ZIWDU1SEtucFk3ZWhoMXA4SnZfaGZndWN4Qm1ZU3I4QTlZdWFiNkNFMkhZanF6akVTU1VGQlVlVnRuSFBqUDB6a09weHZfWEVzU0ZPQ1hFM0JWV3BFcGZHT3k4clIwRmZFWXIzTEhkenNYSDA4M29SaTIzUmVYaFY1UElGMnhhSkJkNE5mcFRiQw"
+   },
+   {
+    "title": "Western Alliance Bank Discloses Data Breach Impacting Nearly 22,000 Customers",
+    "source": "Bitdefender",
+    "date": "2025-03-19T07:00:00.000Z",
+    "link": "https://news.google.com/rss/articles/CBMiywFBVV95cUxPZVhWSG1vMWZFU2FYclZIUnBTTmlSMlFheS1TT3h6V1hEaXl3eUhNSmFMb085cUgzdDJYNHdHVGlYTlhYa1UyYWVGQXVlQnRlT2o3UEdKdkNnZXY4OUp6ZUEzeUZhR0FlS0VpeHNjY1JHczZvelZPMTY5SDZ1emRURWdwYU9lUHZGNXVIdm5sSEhpaE8zdGF5Q3V6NXJIMTJxVnFhQl9GNTE2VS0zb3VqUHVCOWswVkxDYldtVXpJMG9tc2J3UUhfdWU3VQ"
+   }
+  ]
+ },
+ {
+  "id": "B_sepah",
+  "org": "Bank Sepah",
+  "c": [
+   "IR"
+  ],
+  "cat": "Disruption",
+  "impact": "Card payments and withdrawals were disrupted. Predatory Sparrow claimed responsibility.",
+  "confidence": "Reported",
+  "aliases": [
+   "sepah bank"
+  ],
+  "records": "",
+  "loss": "",
+  "articles": [
+   {
+    "title": "Bank Sepah · Disruption",
+    "source": "The Record",
+    "date": "2025-06-17T11:49:44.000Z",
+    "link": "https://therecord.media/pro-israel-hackers-claim-attack-on-iranian-bank"
+   }
+  ],
+  "group": "predatory sparrow"
+ },
+ {
+  "id": "B_iran",
+  "org": "Iranian banks",
+  "c": [
+   "IR"
+  ],
+  "cat": "Disruption",
+  "impact": "Iran says card-based banking hit by cyberattack on three lenders",
+  "confidence": "Reported",
+  "aliases": [],
+  "records": "",
+  "loss": "",
+  "articles": [
+   {
+    "title": "Iran says card-based banking hit by cyberattack on three lenders",
+    "source": "Reuters",
+    "date": "2026-06-23T07:00:00.000Z",
+    "link": "https://news.google.com/rss/articles/CBMitgFBVV95cUxNRHhTemlqM2FLbkZLRG9tYmpfMVBxREt3dGF3QUNuOE9xLWF5U1A4bXYyVmc1OW1VbmtvZld3d21VNG5wYkRXYzAtRVl5QkN3eDBuc3NDRE54RVpFNUlfRW5lWWYxTWhDRDYtMUtYR1FYYURuclhRZndvMlRlRkl3M0EzYXpjS1c3SVhrcHZaNzdqNjVvUktlUkFKV3d3czRTcWFuZ2VtLWQ0SV9OYUdMMmdMdnpVdw"
+   }
+  ]
+ },
+ {
+  "id": "B_baroda",
+  "org": "Bank of Baroda",
+  "c": [
+   "IN"
+  ],
+  "cat": "Intrusion",
+  "impact": "Employee email was compromised. Access to core banking systems was not confirmed.",
+  "confidence": "Reported",
+  "aliases": [],
+  "records": "",
+  "loss": "",
+  "articles": [
+   {
+    "title": "Bank of Baroda · Intrusion",
+    "source": "The Record",
+    "date": "2026-07-28T14:46:04.000Z",
+    "link": "https://therecord.media/india-bank-of-baroda-reports-cybersecurity-incident"
+   }
+  ]
+ },
+ {
+  "id": "B_korea",
+  "org": "South Korean banks",
+  "c": [
+   "KR"
+  ],
+  "cat": "Intrusion",
+  "impact": "Officials investigated a campaign across multiple institutions.",
+  "confidence": "Reported",
+  "aliases": [],
+  "records": "At least 68,000 people",
+  "loss": "",
+  "articles": [
+   {
+    "title": "South Korean banks · Intrusion",
+    "source": "The Record",
+    "date": "2026-10-06T15:33:03.000Z",
+    "link": "https://therecord.media/south-korean-bank-hacks-ai-agents"
+   }
+  ],
+  "ai": "South Korean officials suspected AI agents in the campaign."
+ },
+ {
+  "id": "B_jan",
+  "org": "Janata Bank",
+  "c": [
+   "BD"
+  ],
+  "cat": "Disruption",
+  "impact": "Janata Bank website hit by cyberattack despite being taken offline",
+  "confidence": "Reported",
+  "aliases": [],
+  "records": "",
+  "loss": "",
+  "articles": [
+   {
+    "title": "Janata Bank website hit by cyberattack despite being taken offline",
+    "source": "Prothom Alo English",
+    "date": "2026-10-25T07:00:00.000Z",
+    "link": "https://news.google.com/rss/articles/CBMiVEFVX3lxTE1UNkhuY2UxUHFoZVNwTi1rb0pmTzlqQXFJUjdnQjZaUFBnd2hqR2pDYTdJaE4wZVNoOW55YXJsSmlvY1JOX0Y5RTMyaDlEZzFZdTg2StIBYkFVX3lxTE1CVDdaRnltM1dmbTBKUEg1T0gySHNSV1dWNkRaVTJQTDZGTVlDenJMRk9ZY2tUTUVHU2IyekZ3dEVyc1JVZ1hFY2k0dUhKM1FCQVQxSWJtYmVwYmpXbGpBT0dR"
+   }
+  ]
+ },
+ {
+  "id": "B_arkea",
+  "org": "Crédit Mutuel Arkéa",
+  "c": [
+   "FR"
+  ],
+  "cat": "Intrusion",
+  "impact": "Unauthorized transfers affected the bank’s own account. The bank reported no access to customer accounts.",
+  "confidence": "Reported",
+  "aliases": [
+   "arkea"
+  ],
+  "records": "",
+  "loss": "€100 million reported missing initially. Final loss unknown.",
+  "articles": [
+   {
+    "title": "Crédit Mutuel Arkéa · Intrusion",
+    "source": "The Record",
+    "date": "2026-11-04T19:01:55.000Z",
+    "link": "https://therecord.media/french-bank-confirms-cyber-heist"
+   },
+   {
+    "title": "French bank Credit Mutuel Arkea says €100 million missing after cyberattack",
+    "source": "Reuters",
+    "date": "2026-11-05T08:00:00.000Z",
+    "link": "https://news.google.com/rss/articles/CBMixgFBVV95cUxObnU2SlpvVWVvS09oNFhpM25OcnhQeDhHLVF5SC1HSjZSY2dUMVZ1eFlyX1J6OGxyQVctbVRGRnF6X2luaFhnZVlaTmRnaTl3MXd2YnVONS1fbFZhQ2xBUFZmR3JETFQwTWh6cjF1Ty0yMjFlTjRDN2QwVzFFekhPZTMwY19la3QxdldNUUhFbFVoRjNtOXdFSTNlMzBHRU1JRnlaWUxUY01RVHUyeTUtYjZDSDhPUjFlOXcwV3B5Nkkzakh0c1E"
+   },
+   {
+    "link": "https://gbhackers.com/french-bank-credit-mutuel-arkea-cyberattack/",
+    "source": "GBHackers News",
+    "title": "French Bank Crédit Mutuel Arkéa Cyberattack Losses Could Reach €220 Million",
+    "date": "2026-12-23T11:15:56.000Z",
+    "seen": "2026-12-24T01:07:49.485Z"
+   }
+  ],
+  "money": [
+   "EUR",
+   100000000
+  ]
+ },
+ {
+  "id": "B_ghana",
+  "org": "Ghanaian banks",
+  "c": [
+   "GH"
+  ],
+  "cat": "Disruption",
+  "impact": "The central bank reported disruptions across financial institutions.",
+  "confidence": "Reported",
+  "aliases": [],
+  "records": "",
+  "loss": "",
+  "articles": [
+   {
+    "title": "Ghanaian banks · Disruption",
+    "source": "The Record",
+    "date": "2026-11-30T21:17:39.000Z",
+    "link": "https://therecord.media/ghana-cyberattack-financial-system"
+   }
+  ]
+ },
+ {
+  "id": "B_bred",
+  "org": "BRED Banque Populaire",
+  "c": [
+   "FR"
+  ],
+  "cat": "Data breach",
+  "impact": "Customer identifiers and IBANs were exposed. The bank restricted online access.",
+  "confidence": "Reported",
+  "aliases": [],
+  "records": "Fewer than 3% of 1.7 million customers",
+  "loss": "",
+  "articles": [
+   {
+    "title": "BRED Banque Populaire · Data breach",
+    "source": "The Record",
+    "date": "2026-12-03T16:14:20.000Z",
+    "link": "https://therecord.media/france-cyberattack-bred-breach"
+   }
+  ]
+ },
+ {
+  "id": "B_nab",
+  "org": "National Australia Bank",
+  "c": [
+   "AU"
+  ],
+  "cat": "Disruption",
+  "impact": "National Australia Bank says cyberattack disrupts banking services",
+  "confidence": "Reported",
+  "aliases": [
+   "nab"
+  ],
+  "records": "",
+  "loss": "",
+  "articles": [
+   {
+    "title": "National Australia Bank says cyberattack disrupts banking services",
+    "source": "Reuters",
+    "date": "2026-12-09T08:00:00.000Z",
+    "link": "https://news.google.com/rss/articles/CBMiywFBVV95cUxPeUtYLUUxajZRWmZYSlRRcHUyd0tXbXpTUEQwSFJFc2FjRVFWZUdBd1NsNmNYYVhjQWxfQ2YyT3A4d3JKNUowd2lGUHhXNTM1ODZ1ZHF0UW9QQS1jUnpzZzZJUjliV0dWd3FXNXMyREtvNTJaWi1TckV3bWIzTkdzU0lSMmt4ajk5UUVZekdMVF9GZmtjeVQ4cFBtMUdxR3JYMm9uSVlyZU1sS2hhMEVxTWJLS0pOZUlKdXJ6YVlQRFpsRXZaaXplMXpRdw"
+   }
+  ]
+ },
+ {
+  "id": "B_ibc",
+  "org": "International Bank of Commerce",
+  "c": [
+   "US"
+  ],
+  "cat": "Data theft",
+  "impact": "The bank reported theft of customer account details and Social Security numbers.",
+  "confidence": "Reported",
+  "aliases": [
+   "ibc bank"
+  ],
+  "records": "",
+  "loss": "",
+  "articles": [
+   {
+    "title": "International Bank of Commerce · Data theft",
+    "source": "The Record",
+    "date": "2026-12-09T17:32:48.000Z",
+    "link": "https://therecord.media/texas-bank-cyberattack-ransomware"
+   }
+  ]
+ },
+ {
+  "id": "B_hunt",
+  "org": "Huntington Bank",
+  "c": [
+   "US"
+  ],
+  "cat": "Intrusion",
+  "impact": "Huntington investigates claim that hackers breached systems",
+  "confidence": "Claim",
+  "aliases": [
+   "huntington"
+  ],
+  "records": "",
+  "loss": "",
+  "articles": [
+   {
+    "title": "Huntington investigates claim that hackers breached systems",
+    "source": "American Banker",
+    "date": "2026-12-11T08:00:00.000Z",
+    "link": "https://news.google.com/rss/articles/CBMimwFBVV95cUxOQXdXbk1Sb3lTNjlTbjQyWmpVSUl5Q3BpRUNtMDhxMlB2eUpablBtOTlaSmRycFB2S1hCM3FhYUNXaW05eGJtMExINUFsWXJ5N0Z4WVpIVmdiS3RKUUVEeHlGNkxvTk9YbGEtVXNGVndzQ1dXMk9nMGRkQnR2cXBMRzVFYXMxc25La2tCYTRTRmd5WVp0SHNBNnlwcw"
+   },
+   {
+    "title": "Investigation into cyber ‘incident’ at Huntington is ongoing, bank says",
+    "source": "Crain's Cleveland Business",
+    "date": "2026-12-14T19:34:00.000Z",
+    "link": "https://news.google.com/rss/articles/CBMilwFBVV95cUxObWI1NEtYYWZWV0IwSEVVdGhpU3ZWdHVSWk9nT1hiNGF2bUlMV0d3N1MtbWVtZFk3UjVybUtTT0FEOWF6b0loMDhTbFNOTVBfN05YOVNldWNsS0tmMTdjUWNtM3ZkcmdhcGdqT015b0hQSHZLbVA2cTRkQjdsMU1CM2o1TVYtRHNJcFIzeWo4SWhnUW5keV9j"
+   }
+  ]
+ },
+ {
+  "id": "B_art",
+  "org": "Artea Bank",
+  "c": [
+   "LT"
+  ],
+  "cat": "Data breach",
+  "impact": "Lithuania probes data breach affecting 25,000 Artea Bank customers: Report",
+  "confidence": "Reported",
+  "aliases": [],
+  "records": "25,000 customers reported",
+  "loss": "",
+  "articles": [
+   {
+    "title": "Lithuania probes data breach affecting 25,000 Artea Bank customers: Report",
+    "source": "Anadolu Ajansı",
+    "date": "2026-12-14T08:00:00.000Z",
+    "link": "https://news.google.com/rss/articles/CBMiswFBVV95cUxQWmxrSko0RWFzSXZzMEt5MXlwQllmTWtjdEh4OWk0enROczFFeXdJZzhENGhNN2pYb1NjVHo0OG1rZlNDVjdfT3Q5bjNfMDRTMUVaM1JjbzY4aHRDb1I0em5qYTB4MnM1VkhJV0N1UEx5OUh2OEZJeWR4a2pzbno5TnlGOWttVV9rUVR2LWlxcFh1UFJiS0dRcWFyY1kwTjhCQXNsa240ZHNoQjYyallQd082aw"
+   }
+  ]
+ },
+ {
+  "id": "B_buck",
+  "org": "Buckeye State Bank",
+  "c": [
+   "US"
+  ],
+  "cat": "Data breach",
+  "impact": "Buckeye State Bank Data Breach Exposes Social Security Numbers",
+  "confidence": "Reported",
+  "aliases": [],
+  "records": "",
+  "loss": "",
+  "articles": [
+   {
+    "title": "Buckeye State Bank Data Breach Exposes Social Security Numbers",
+    "source": "Claim Depot",
+    "date": "2026-12-18T18:37:54.000Z",
+    "link": "https://news.google.com/rss/articles/CBMic0FVX3lxTE5ETld6YlJKbFhTMWxVamFPNGgxWWpwcWtkSmZGUmpSZnR3ZWZraWtPcjZoNzFxWGpVWjc0N1FNUEdqbGMzM1JrUHhzRTRFMF93em83V1cydXhmQl9CdlJCS0NzaFNZWWVHQkhMLVRzX0d2MVU"
+   }
+  ]
+ },
+ {
+  "id": "B_amp",
+  "org": "AMP Bank",
+  "c": [
+   "AU"
+  ],
+  "cat": "Data breach",
+  "impact": "Australian Shares Close Higher; AMP Bank Discloses Data Breach",
+  "confidence": "Reported",
+  "aliases": [],
+  "records": "",
+  "loss": "",
+  "articles": [
+   {
+    "title": "Australian Shares Close Higher; AMP Bank Discloses Data Breach",
+    "source": "Yahoo Finance Australia",
+    "date": "2026-12-18T05:37:00.000Z",
+    "link": "https://news.google.com/rss/articles/CBMiiwFBVV95cUxPbTBkLWwyb0o5Z3BmcUVXZ3RfM1NmTDRtLTVyMFhxYS00cXMtYnF3VTI4cm5RMjlHc0g2YTdNdTVoVHd3LVRnMUdRMEdvOTlncmc4emYtYXIxUHpvRGkzWENrY1pMcnZBWWZIZjBjaGdyUF9YdW5OZFFlMlU0SHJ6aUVmYTcyYXZiU1pJ"
+   }
+  ]
+ },
+ {
+  "id": "B_maha",
+  "org": "Bank of Maharashtra",
+  "c": [
+   "IN"
+  ],
+  "cat": "Intrusion",
+  "impact": "Investigators reported funds frozen and a partial return to the BCCI. Frozen funds do not establish the final recovery.",
+  "confidence": "Reported",
+  "aliases": [],
+  "records": "",
+  "loss": "₹92.54 crore alleged theft · ₹17 crore frozen",
+  "articles": [
+   {
+    "title": "Bank of Maharashtra · Intrusion",
+    "source": "The Indian Express",
+    "date": "2026-12-20T09:34:56.000Z",
+    "link": "https://indianexpress.com/article/cities/pune/bank-of-maharashtra-cyberattack-17-crore-frozen-recovered-bcci-11013732/"
+   },
+   {
+    "title": "IP addresses used in Bank of Maharashtra cyberattack flagged a month ago: Probe",
+    "source": "The Indian Express",
+    "date": "2026-12-23T01:49:38.000Z",
+    "link": "https://news.google.com/rss/articles/CBMi1wFBVV95cUxOOUxkbUd4QzRNd1lQVkV6TW5sZHBzdW5Pdkk3WTc2RFcwQjh0YlkzQXhSWi14eW5neV9wTW92cTEwOENDVVpuMFh5QnVQa3FRYVBRcEs3enJlY0hJdkg0QzBHR1ZEcHFsTld2YzVxVjFEMHJ3OHhFRlo4TGhjWW1MNDRVbmtSS1NTb2R4TWlaWE85eGh0ZFFaUGd1YW1OVEczbVgzSWF0TWU1N19qeG5IYlNnOGpGUktwRkJxRDdYNC1sSHVtY1pJaDR0SzF1SV9wQnRHUjEtSdIB3gFBVV95cUxPSDF3dzRSUTdxUUF1aUF3N0U5QVpRaXJzNDgwR2JpalBuSEVBaDNfN1pwa1lub0Fuamp4Nm5uMU9TTExYZ20yUDdNc0QtMEt0VW5Rd1BQY2dhMkN0d1NsNWZBa0lYTkV5NENXWklzTlJab2JMU3BWa0xELVgwRFZnbUoyTkljNW5hMlRMbTJ2ZmJ3WEVVaGpCVEpLVmNhQmZtbFdOa01mdmRrSW02TmI2RGg3enRmcV90RUw3dUN4NnhMb1RpNFdPb0JGVUdMeUh1Qkt4UmdJUHctNmc4V0E"
+   },
+   {
+    "title": "Bank of Maharashtra files cyber incident disclosure",
+    "date": "2026-12-19T08:37:26.000Z",
+    "source": "NSE · Bank disclosure",
+    "link": "https://nsearchives.nseindia.com/corporate/MAHABANK_19122026140726_LettertoSE_Cyber_breach_incident_19122026.pdf"
+   }
+  ],
+  "money": [
+   "INR",
+   925400000
+  ]
+ },
+ {
+  "id": "B_cgd",
+  "org": "Caixa Geral de Depósitos",
+  "c": [
+   "PT"
+  ],
+  "cat": "Disruption",
+  "impact": "Online access was disrupted. The bank reported no loss of customer data.",
+  "confidence": "Reported",
+  "aliases": [
+   "portugal largest bank",
+   "portuguese bank cgd",
+   "caixa geral",
+   "cgd"
+  ],
+  "records": "",
+  "loss": "",
+  "articles": [
+   {
+    "title": "Portugal's largest bank targeted by cyberattack",
+    "source": "The Brussels Times",
+    "date": "2026-12-23T00:07:57.000Z",
+    "link": "https://www.brusselstimes.com/business/2461347/portugals-largest-bank-targeted-by-cyberattack"
+   },
+   {
+    "title": "Portugal’s largest bank suspends online services after cyberattack",
+    "source": "Anadolu Ajansı",
+    "date": "2026-12-21T14:48:17.000Z",
+    "link": "https://news.google.com/rss/articles/CBMiqgFBVV95cUxQQWNrUzUtYmdUYkJvNVRIdlR2ZHNkRTFoY0liWXR4VkxiQUNPSmJxOWpSZ09OTzlyODJKRWpVSVRFay12XzE2UWgyUHFsa3NfX19hLWtVSlhib1c4U00tZ0h4NFBiRzFGWnBQMDA0NzdvWWFySTJmQTczM0xEV1ZNSUQxc0dNY19maDJhbTgyYzZtdllYTE1JdllROWFkRXE5X0R3bUJSX29Hdw"
+   },
+   {
+    "title": "Portugal’s largest bank Caixa Geral de Depositos targeted by cyberattack",
+    "source": "The Straits Times",
+    "date": "2026-12-22T00:05:00.000Z",
+    "link": "https://news.google.com/rss/articles/CBMizwFBVV95cUxNcjYyU3NXcjRNaWdkLWlZUEkyeTVuSHBSaVdqTWpHTEprM1VJRW1YR3gteWdwdjh1QTlUUlh3Z3AzX1ZJeDdnc3d1NEloR01XOURFQjA0OTdrMkt3NzFKTElVdGJxUDdOR2FWNC1RUXB1YXZXUXJRNUdKY1J1bXhrbmJScTB5elJsTEJrcm9YcUhsTjNNd19ONDNsZUFCdmRwb3NlSkd1WGQxZEpVaFdDcDNacUxSRHJ5ZjdQaGFFSUY4cjNtU1pfeVVDVGlXWTg"
+   },
+   {
+    "title": "Portugal’s Largest Bank Hit by Cyberattack Ahead of Holidays",
+    "source": "Yahoo",
+    "date": "2026-12-23T19:24:45.000Z",
+    "link": "https://news.google.com/rss/articles/CBMimgFBVV95cUxNcTVFLUtXbWNFak5xTWFLVFE3amtMNlJ1d29JMHVvZTFSVFhsZlFvQXJjZ3pTeVMxYXphR2VfSkVUUHhFR1ZRSGstTFNzQUExdVVmSzVPUEw1c1lRa01LVDRDUVN3a0E0TWJ1T2FGYnNjWjY0TDlsQzJZUUlaZC1iYXREYU94Vm42Wk1NeDhnLTBXcmZrX0FueWhB"
+   },
+   {
+    "title": "International News: Portugal’s largest bank suspends online services following cyberattack",
+    "source": "Belize News and Opinion on www.breakingbelizenews.com",
+    "date": "2026-12-23T20:27:57.000Z",
+    "link": "https://news.google.com/rss/articles/CBMi0AFBVV95cUxQUlVSREhXMk1ZY3hpWmtWSlpFelo5aXd6T0Vnc2ZIVWFha1lqUzJVWUhSR2VpdmlmN2VrX3ZMeHpUa3UxZlhuei04ZEtyQ2tYYVRVdHExejZTVm1sT1VlNGFXV0g5YTBzNkRKODNram9TTU5hTXJOZTlSMENNUDZJX01XNWJ1M0prSWF4ai0zaGxTUWlweHppNm91WFBxUF9HMmRsSnFrd2VlUVVreGgxNi02R2lCR2RrUmg1bUJGYjNNQmtQbzN2Uy1rVUlMQTZ0"
+   }
+  ]
+ },
+ {
+  "id": "B_arg",
+  "org": "Argenta",
+  "c": [
+   "BE"
+  ],
+  "cat": "Data breach",
+  "impact": "Argenta hacked: Belgian bank victim of a data leak",
+  "confidence": "Claim",
+  "aliases": [],
+  "records": "",
+  "loss": "",
+  "articles": [
+   {
+    "title": "Argenta hacked: Belgian bank victim of a data leak",
+    "source": "French Breaches",
+    "date": "2026-12-21T14:11:00.000Z",
+    "link": "https://news.google.com/rss/articles/CBMipwFBVV95cUxQZW1yQ3IyREUtLU41NTYyalNUTVAyTjFhMFh1V3UxTk54Q2J2bV9lU1pRVDgyVU5JWHV2S1hrWDFLZENsdWpXUU1hV1ptNEZhdFJFdEdsTURqQzN5Q3EtRktuVmhHVWJzQkRWZEo5OXhBT3Vqejg4Z05xWEVyRDFLZ0QzTnBwY1VCQUxibGxvM1dWQTZ4cTl5RmJTTWFMUjc4LUhKeWVDWQ"
+   }
+  ]
+ },
+ {
+  "id": "B_tw",
+  "org": "Cathay United Bank",
+  "c": [
+   "TW"
+  ],
+  "cat": "Intrusion",
+  "impact": "The bank reported abnormal login attempts and no personal data leak.",
+  "confidence": "Reported",
+  "aliases": [
+   "cathay united"
+  ],
+  "records": "",
+  "loss": "",
+  "articles": [
+   {
+    "title": "Cathay United Bank reports no personal data leaked after cyberattack in Taiwan",
+    "source": "Taiwan News",
+    "date": "2026-12-22T02:16:00.000Z",
+    "link": "https://www.taiwannews.com.tw/news/6491498"
+   }
+  ]
+ },
+ {
+  "id": "B_bz",
+  "org": "Belize Bank",
+  "c": [
+   "BZ"
+  ],
+  "cat": "Disruption",
+  "impact": "Online services were taken offline following unauthorized activity.",
+  "confidence": "Reported",
+  "aliases": [],
+  "records": "",
+  "loss": "",
+  "articles": [
+   {
+    "title": "Belize Bank · Disruption",
+    "source": "Greater Belize Media",
+    "date": "2026-12-22T18:20:28.000Z",
+    "link": "https://www.greaterbelize.com/belize-bank-digital-banking-stays-offline-after-unauthorized-activity-confirmed/"
+   },
+   {
+    "title": "PM Confirms Cyberattack on Belize Bank Ahead of Christmas",
+    "source": "Love FM Belize",
+    "date": "2026-12-23T03:18:24.000Z",
+    "link": "https://lovefm.com/pm-confirms-cyberattack-on-belize-bank-ahead-of-christmas/"
+   },
+   {
+    "title": "Belize Bank confirms cyberattack as online and mobile banking remain offline days before Christmas",
+    "source": "Belize News and Opinion on www.breakingbelizenews.com",
+    "date": "2026-12-23T17:23:33.000Z",
+    "link": "https://news.google.com/rss/articles/CBMi3gFBVV95cUxPSGlXZElzT2hUNTJORmxYbG1iS1ctUlhqS1ZoaDR1Tl8zX1d2T1cweTMwU3B1UE90ckgxN2JScFZmNVZNd09JUkxoUFpCc1RQRWt3NXFYUmJKRXFkbVo2LU9ieFlBSDZsY2JsT2NjdVQ0YzFCSjRZVnZkMEZudFR1S1pQenNZTHJ6a0l0bHR5Y2toMWREbUx1Rm5PRUFTUTR6RWlTUzJ0cEw3cFFGSmY3MXdZSTFtbEJkS1dkU3gzZ3I5b2VIZUYzNHhacG4tLUVVZU9ZNTNQYTlEWTVxS1E"
+   }
+  ]
+ },
+ {
+  "id": "B_psb",
+  "org": "Punjab & Sind Bank",
+  "c": [
+   "IN"
+  ],
+  "cat": "Intrusion",
+  "impact": "The bank reported an attempted intrusion and no initial loss of customer funds.",
+  "confidence": "Reported",
+  "aliases": [
+   "punjab and sind bank"
+  ],
+  "records": "",
+  "loss": "No initial loss reported",
+  "articles": [
+   {
+    "title": "Punjab & Sind Bank · Intrusion",
+    "source": "India Today",
+    "date": "2026-12-23T09:33:25.000Z",
+    "link": "https://www.indiatoday.in/technology/news/story/punjab-sind-bank-flags-cyber-attempt-says-customer-funds-and-services-safe-3067394-2026-12-23"
+   },
+   {
+    "title": "Punjab & Sind Bank reports attempted cyberattack with no financial loss",
+    "source": "TechGig",
+    "date": "2026-12-23T23:39:43.000Z",
+    "link": "https://news.google.com/rss/articles/CBMi7wFBVV95cUxPWjViYUxaeHdkcEpUYkdvOUJHbFBSeXM5UkZWQ1dDX0JxRXRSdTJ5ay1oSF9YYUtxdVFSbERIaGlneHRhM2Noc0NGZVNQejVON1VTWWl0c2ptLTlXQjNNcS1FdGpSblg1dEttTnJkNFJUbERTaHVEVjVHZ20zSDVYcU1qeFlEWjFPUU1ESnZBNnJwWGRYVlZ3VzJDSm9QcVJ6emlPUWYwSHNpazJqT1M2Sk9mVXZyNlVmNG9ULVVVUXIzQXhhelNocmhfenZUMGJ0eXBVOUdkSlI5R2QwN0VuV3MxQk01bHJxelRjenVzUdIBvwFBVV95cUxNVTN0b3NLRHRPOFllN0k5REt2eVJRdHU4TzNralB0R0pBX2Exa29Vd0JNVlF4UExWdHZmQ2otZFZhMW1kcFNQdlczUEZONXluLXhSbkRVdEUtRG1YWjAyUTdGLWNmNWF4c0xHa1NfamNjdTVrbUM5enNYRU42Q2lxQkI1QzVoUTFwQ3kxQVBKVDlUUVlpMkh4RW1GYnRQUzFlRFoyWUNyVHpkaG9PcEd5VzlhXzduRDU0YUIzRnE1RQ"
+   },
+   {
+    "title": "Punjab & Sind Bank discloses attempted intrusion",
+    "date": "2026-12-22T18:05:47.000Z",
+    "source": "NSE · Bank disclosure",
+    "link": "https://nsearchives.nseindia.com/corporate/PSB_22122026233547_bsense22122026.pdf"
+   }
+  ]
+ },
+ {
+  "id": "B_finwise",
+  "org": "FinWise Bank",
+  "c": [
+   "US"
+  ],
+  "cat": "Data breach",
+  "impact": "An insider accessed data held for American First Finance. The reported customer count is specific to that partner.",
+  "aliases": [],
+  "confidence": "Reported",
+  "records": "689,000 partner customers",
+  "articles": [
+   {
+    "title": "FinWise Bank · Data breach",
+    "source": "BleepingComputer",
+    "date": "2025-09-15T00:00:00.000Z",
+    "link": "https://www.bleepingcomputer.com/news/security/finwise-insider-breach-impacts-689k-american-first-finance-customers/"
+   }
+  ]
+ },
+ {
+  "id": "B_postale",
+  "org": "La Banque Postale",
+  "c": [
+   "FR"
+  ],
+  "cat": "Disruption",
+  "impact": "A DDoS incident disrupted access to mobile and online banking. Card payments and ATM withdrawals continued.",
+  "aliases": [],
+  "confidence": "Reported",
+  "records": "",
+  "articles": [
+   {
+    "title": "La Banque Postale · Disruption",
+    "source": "The Record",
+    "date": "2025-12-22T00:00:00.000Z",
+    "link": "https://therecord.media/la-poste-france-ddos-disruption-days-before-christmas"
+   }
+  ]
+ }
+]

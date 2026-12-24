@@ -1,0 +1,30 @@
+const {chromium}=require('playwright'),assert=require('node:assert/strict')
+;(async()=>{
+ const b=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
+ for(const base of ['http://localhost:8832','https://bankruptdotexe.xyz']){
+ for(const width of [1366,390]){
+ const p=await b.newPage({viewport:{width,height:900},serviceWorkers:'block',reducedMotion:'reduce'})
+ const errors=[]
+ p.on('pageerror',e=>errors.push(e.message))
+ p.setDefaultTimeout(12000)
+ await p.goto(base)
+ await p.waitForFunction(()=>JSON.parse(localStorage.desk||'{}').intel?.version===2)
+ await p.waitForSelector('.bankPin:visible')
+ assert.equal(await p.title(),'Bankrupt.exe')
+ assert.equal(await p.innerText('#address'),'AbBkpmV3W7LdADZuAb5wMAps4kp2jNJJSzW4t1eZpump')
+ const pulse=await p.innerText('.pulse')
+ assert.match(pulse,/EUR 100,000,000/);assert.match(pulse,/INR 925,400,000/)
+ assert.equal(await p.evaluate(()=>document.body.scrollWidth<=innerWidth),true)
+ await p.click('#bell')
+ const ids=await p.locator('#alerts .report').evaluateAll(nodes=>nodes.map(b=>b.dataset.a.split(':')[1]))
+ assert.deepEqual(ids,await p.evaluate(()=>JSON.parse(localStorage.desk).intel.latest))
+ await p.keyboard.press('Escape')
+ await p.click('[data-a="go:Analytics"]');await p.waitForSelector('#page .pulse')
+ assert.equal(await p.evaluate(()=>document.body.scrollWidth<=innerWidth),true)
+ await p.locator('#page .pulse').screenshot({path:'tests/activity-'+width+'.png'})
+ console.log(base,width,ids,'ok',errors)
+ assert.deepEqual(errors,[])
+ await p.close()
+ }}
+ await b.close()
+})().catch(e=>{console.error(e);process.exit(1)})

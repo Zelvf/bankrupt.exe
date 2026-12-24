@@ -1,0 +1,77 @@
+# Bankrupt.exe
+
+[Open Bankrupt.exe](https://bankruptdotexe.xyz) · [Release history](https://github.com/Zelvf/bankrupt.exe/releases)
+
+An interactive globe of publicly reported attacks targeting banks. The Three.js frontend, Cloudflare Worker, SQLite-backed Durable Object and source adapters live in this repository.
+
+## Quick start
+
+Use Node.js 24 and npm.
+
+```sh
+git clone https://github.com/Zelvf/bankrupt.exe.git
+cd bankrupt.exe
+npm ci
+npm run build
+npm run preview
+```
+
+Open http://localhost:8832. For a development Worker with isolated storage, run `npm run dev -- --test-scheduled` and trigger the local `/__scheduled` endpoint.
+
+## Version changes
+
+Work on a branch and run `npm run check` before merging. Edit the root source files and rebuild the committed browser bundle in `public/app.js`. The initial public release is `v1.0.0`. Use `npm version patch` on a clean main branch for a patch release, then push the branch and tag. A Git push does not deploy Cloudflare. Production releases use an explicit `npm run deploy` from the intended revision. Restoring a code version leaves live database contents unchanged.
+
+## Intelligence release · 24 December 2026 UTC
+
+Cloudflare runs the importer every minute. Three additional international feeds rotate each minute. The nine regional feeds cover French, German, Spanish, Portuguese, Hindi, Arabic, Russian, Japanese and Chinese. The classifier matches a limited bank dictionary against local event terms and returns English categories with the source title intact. It has no paid model binding. SEC EDGAR rotates through six US issuers at five-minute intervals. Item 1.05 reports and amendments are listed in News. They do not independently prove that a bank was attacked.
+
+The scheduled job builds the processed feed and stores it in the Durable Object's SQLite database. The snapshot covers the latest 5,000 retrieved links plus selected historical items. A visible tab checks for changes every 30 seconds. Its X-Intel header identifies the last snapshot, so unchanged checks can return null. The local preview shares production data. Offline or older feeds fall back to the browser classifier.
+
+Comparisons use distinct first reports and historic start dates over rolling 7, 30 and 365 day periods. Coverage varies. The global alert requires at least four incidents in 48 hours and double the preceding 28-day rate, with a baseline of at least one per 48 hours. Alerts describe observed reporting volumes. They are not forecasts. The money summary includes provisional amounts by currency and excludes broad economic impact bands. Only specific record counts contribute to record totals.
+
+Use node intelligence-test.mjs for controlled data tests and node dashboard-test.cjs for the local and live UI checks. When changing the pipeline schema, invalidate the cached snapshot and update both the client and Worker. The cron rebuilds on source changes.
+
+## Local preview
+
+Run `npm run preview` and open http://localhost:8832. The preview serves this build and reads the Cloudflare public feed through a local endpoint. It requires Node 24 and uses no credentials. It does not write to production. Stop it with Ctrl+C. Use `npm run dev` for a separate development database.
+
+The header bell shows the latest three distinct bank incidents worldwide, using clearly labeled archive dates when there are fewer than three recent reports. The contract address in the top bar copies to the clipboard when clicked.
+
+## Explore the green observatory
+
+Hover or keyboard-focus the icons for labels. Click a bank symbol on the [main globe](https://bankocalypse.opensa.workers.dev/) to open the newest matching bank report and its 3D model. Use the Bank reports selector below the building for additional matches. Overview always shows bank attacks. The bank icon in its toolbar opens the 3D bank list. Other tabs retain cross-industry coverage and have an optional bank filter. The three building styles and monograms are illustrative. Playback visits dated bank incidents in sequence. Scrub to a date and select the event name to open its model. The report panel shows the newest article per incident, including updates. Use the bell for the three latest distinct events. Its history and sound controls expose earlier events and an optional chime for newly received reports in this tab. Drag to orbit, pinch or scroll to zoom, or use the controls below the building. Arrow keys, +, − and Home also work. Reduced motion stops the code rain.
+
+## Bank targets
+
+The globe, overview charts and notification center share bank-targets.mjs. The static archive uses an explicit list of bank-targeted IDs and corrections for multi-target incidents. On archive updates, check new bank targets and their country codes before inclusion. New live incidents are checked automatically against institution names and exclusion rules. This is conservative and can miss banks with unfamiliar names or an ambiguous target. The public feed remains multi-industry so the other views can still use it.
+
+## Automatic incident mapping
+
+The Worker persists incoming source links. The Worker groups events and the browser links them to the local archive. The dashboard uses distinct incidents by default. News keeps each article. Mint outlines indicate recent initial feed reports. Locations come from a named country or organization directory, never an arbitrary point. Use the location picker to find unlocated reports.
+
+The importer normalizes tracking URLs, collapses repeated titles, checks aliases and groups target matches within 90 days. Explicit repeat language can start a separate event. Some legal follow-ups are linked to prior incidents. Named targets and event wording are required for automatic classification. The rules are English-language heuristics. They can miss events, combine different attacks on one target or fail to link coverage of a shared breach with different target names. Review incident.mjs when adding new organization aliases and maintain tests with node auto-test.mjs. The automated labels do not imply confirmation.
+
+## Run
+
+Use Node 24, npm and a current Chrome installation. From the extracted folder run `npm ci`, `npm run build` and `npm run dev`. Open the localhost URL Wrangler prints. All display assets are local. The offline snapshot loads without source credentials. Local scheduling can be exercised with `npx wrangler dev --test-scheduled` and the local /__scheduled endpoint.
+
+For a repeatable frontend check, run `python3 -m http.server 8832 -d public` in a separate terminal. Run `npm test`, `node check.cjs`, `node replay.cjs`, `node bank-test.cjs`, `node update-test.cjs` and `node auto-test.mjs`. The tests use tests/feed.json as a captured response. Set URL to the production origin when running qa.cjs or check.cjs to exercise real endpoints. Counts in the regression checks reflect the release snapshot.
+
+## Publish
+
+Copy wrangler.example.jsonc to wrangler.jsonc for a separate deployment and change the Worker name. Use `npx wrangler login` for an account with Workers and SQLite Durable Objects enabled. Run `npm run deploy`. No paid subscription or external data API key is configured. Check account quotas and current usage pricing before scaling. Preserve the Desk binding, migration history and object name when updating the existing service. The once-per-minute UTC trigger runs without an open browser. Check /api for successful imports and upstream failures. Avoid redeploying on an HTTP 429 until Retry-After elapses.
+
+## Maintenance
+
+- worker.js reads The Record, SecurityWeek and DataBreaches RSS and BleepingComputer’s public Bluesky posts. RSS requests retry once. Social failures retain the previous snapshot and retry on the next scheduled check. Publisher titles, canonical URLs, timestamps and earlier versions are kept in SQLite. The endpoint returns up to 5,000 recently retrieved links, 24 runs and a rolling post window. Review storage growth periodically. The browser polls every 30 seconds while visible. Additional bank coverage comes from Banking Dive, Finextra, FinTech Futures, GBHackers News, Greater Belize Media, Cyber Security News, Infosecurity Magazine and The Hacker News. Google News search is supplementary and can be unavailable. Selected historical reports in backfill.json include 2025 and 2026 and link to the publisher or Google News article. Publisher availability, indexing delay and headline specificity limit coverage.
+- Keep public/seed.json in its original order. stories.js uses its positions to connect references with editorial IDs. For an additional reviewed story, append its exact URL, title, ISO date, retrieval time and source to the seed, then update labels or attach the URL index to an existing group. Review secondary sources and distinguish claims from confirmed disclosures. Rebuild and retest. New targets matching incident.mjs are included automatically. The curated rows only override the default classifier.
+- Correct changed classifications in stories.js. Add confirmed retractions to the withdrawn set in worker.js, remove any affected offline seed text while preserving index positions, then republish. Deleted posts roll out on the next successful social fetch. Rolling off RSS does not prove withdrawal. Remove superseded public content from local cache when necessary. Source revisions are private to the database.
+- To rebuild the historical extract, download eurepoc_global_dataset_1_3.csv from https://zenodo.org/records/14965395 and run `python3 prepare.py /path/to/file.csv`. Review column order before changing versions. Check IDs for overlaps and adjust date coverage disclosures. Blank starts appear only on All time. The archive does not infer explicit AI use.
+- Free text is escaped and references are limited to HTTPS. The public endpoint exposes feed data only. No visitor accounts, victim addresses or private source credentials are needed.
+
+## Sources and rights
+
+The adapted [EuRepoC Global Dataset of Cyber Incidents](https://zenodo.org/records/14965395) by Kerstin Zettl-Schabath and colleagues is licensed [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Only noncommercial use is covered. The extract selects fields, abbreviates descriptions, normalizes names and dates, groups sectors and preserves up to four HTTPS references. Additional material comes from the FBI, Marks & Spencer and attributed news sources. Check publisher permissions before redistribution.
+
+Country metadata is derived from [world-countries](https://github.com/mledoze/countries) under [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). The derived data is public/countries.json under the same terms. Map geometry is Natural Earth via world-atlas. [Earth image](https://threejs.org/examples/textures/planets/earth_atmos_2048.jpg) and [relief map](https://github.com/turban/webgl-earth/blob/master/images/elev_bump_4k.jpg) are visual references with exaggerated shading. They do not show real-time conditions. Check texture rights before commercial use.

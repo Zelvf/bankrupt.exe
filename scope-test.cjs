@@ -1,0 +1,43 @@
+const {chromium}=require('playwright'),assert=require('node:assert/strict')
+;(async()=>{
+ const b=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
+ for(const width of [1366,390]){
+ const p=await b.newPage({viewport:{width,height:900},reducedMotion:'reduce',serviceWorkers:'block'})
+ p.setDefaultTimeout(9000);p.on('pageerror',err=>{throw err})
+ const base=process.env.URL||'http://localhost:8832'
+ const response=p.waitForResponse(r=>r.url().endsWith('/api'))
+ await p.goto(base+'/?banks=0');await response;await p.waitForSelector('.bankPin:visible')
+ const count=async()=>Number((await p.locator('#summary .big').innerText()).replace(',',''))
+ const initial=await count()
+ console.log(width,'overview',initial,'countries',await p.locator('.bankPin').count())
+ assert.ok(initial>15&&initial<100)
+ await p.screenshot({path:'tests/bank-scope-'+width+'.png'})
+ await p.click('#bell')
+ const ids=await p.locator('#alerts .report').evaluateAll(nodes=>nodes.map(n=>n.dataset.a))
+ console.log(ids)
+ assert.equal(new Set(ids).size,3)
+ assert.equal(await p.locator('#alerts time').count(),3)
+ await p.screenshot({path:'tests/notifications'+width+'.png'})
+ await p.keyboard.press('Escape')
+ for(const q of ['Casio','Jacksonville University','French accounting software provider','MoneyGram','Subject Bank']){
+ await p.fill('#search',q);assert.equal(await count(),0,q);assert.equal(await p.locator('.bankPin').count(),0)
+ }
+ await p.click('#latest [data-a=clear]');assert.ok(await count()>initial)
+ await p.fill('#search','Casio');assert.equal(await count(),0)
+ await p.click('[data-a="go:Incidents"]');assert.ok(await p.locator('.listrow').count()>0)
+ await p.click('[data-a="go:Overview"]');assert.equal(await count(),0)
+ await p.click('#chips [data-a=reset]');assert.equal(await count(),initial)
+ await p.click('[data-a=banklist]');await p.locator('#detail .options button').first().click();await p.waitForSelector('#bank canvas');await p.keyboard.press('Escape')
+ const d=require('./tests/feed.json'),names=['Zenith Bank confirms ransomware attack','Hackers breach Zenith Bank customer records','Jacksonville University confirms data breach','Dallas Food Bank confirms ransomware attack','Children’s Hospital confirms data breach affecting bank accounts','Payments app confirms cyberattack on bank customers','HSBC customers hit by phishing attack','Zenith Bank vendor confirms data breach']
+ const rows=names.map((title,i)=>({title,date:new Date(Date.now()-50000+i*1000).toISOString(),source:'Test publisher '+i,link:'https://example.org/test/'+i}))
+ await p.route('**/api',r=>r.fulfill({json:{...d,rows:d.rows.concat(rows)}}))
+ await p.evaluate(()=>window.dispatchEvent(new Event('online')))
+ await p.waitForSelector('.bankPin[data-country=NG]')
+ await p.click('#bell');const alerts=await p.locator('#alerts').innerText()
+ console.log('controlled',await count(),alerts.slice(0,110))
+ assert.equal(await count(),initial+1)
+ assert.match(alerts,/Zenith/);assert.doesNotMatch(alerts,/Food Bank|Hospital|University|Payments|HSBC|vendor/)
+ await p.close()
+ }
+ await b.close()
+})().catch(e=>{console.error(e);process.exit(1)})
