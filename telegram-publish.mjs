@@ -1,11 +1,11 @@
 // The only entry to X publishing is a private, owner-matched confirmation
 // for the exact preview. The scheduled outbox and stream never call this.
 import {accessForPosting,fingerprint} from './x-oauth.mjs'
-import {botCall} from './telegram.mjs'
+import {botCall,direct,recipients} from './telegram.mjs'
 import {DAY} from './fresh.mjs'
 const one=(sql,q,...args)=>sql.exec(q,...args).toArray()[0]
 const url='https://api.x.com/2/'
-const usage='Reply to a recent bot draft or your own text or captioned photo with /tweet. To attach a photo, reply to it with /tweet followed by your text. Only you can approve the private preview.'
+const usage='Reply to a recent bot draft or your own text or captioned photo with /tweet. To attach a photo, reply to it with /tweet followed by your text. Only the account owner can approve the private preview.'
 export function initPublishing(sql){
  sql.exec(`CREATE TABLE IF NOT EXISTS tg_publish(
   id TEXT PRIMARY KEY,owner TEXT,account TEXT,preview INTEGER,expires INTEGER,
@@ -28,9 +28,20 @@ function storedDraft(sql,c,id){
  return one(sql,'SELECT art FROM tg_media WHERE '+room+' AND reply=? ORDER BY created DESC LIMIT 1',id)
 }
 export async function requestTweet(desk,c,owner,m,now){
- if(String(m.from.id)!==owner.chat||m.from.is_bot!==false)return 'ignored'
+ const sender=m.from?.id
+ if(!Number.isSafeInteger(sender)||sender<=0||m.from.is_bot!==false||m.sender_chat||m.forward_origin||m.forward_date||m.via_bot||String(m.chat?.id)!==c.chat)return 'ignored'
+ const member=String(sender)!==owner.chat
+ if(c.group){
+  const paired=recipients(desk)[1]
+  if(paired?.chat!==c.chat||!['group','supergroup'].includes(m.chat.type)||m.chat.title!=='Bankrupt')return 'ignored'
+ }else if(member||c.chat!==owner.chat||m.chat?.type!=='private')return 'ignored'
  const {sql}=desk
- const fail=async text=>{await note(owner,text);return 'preview declined'}
+ const reply=text=>direct(c,{text},m.message_id)
+ const fail=async (text,publicText=text)=>{
+  if(member)await reply(publicText)
+  else await note(owner,text)
+  return 'preview declined'
+ }
  const caption=m.caption||m.text||''
  const custom=caption.replace(/^\/tweet(?:@\w+)?(?:\s+|$)/i,'').trim()
  const prior=m.photo?m:m.reply_to_message
@@ -38,7 +49,7 @@ export async function requestTweet(desk,c,owner,m,now){
  if(prior&&(String(prior.chat?.id)!==c.chat||prior.has_protected_content||prior.document||prior.video||prior.animation||prior.sticker||prior.forward_origin||prior.sender_chat))return fail(usage)
  if(m.caption&&!m.photo||m.media_group_id)return fail('Use one photo at a time. You can also reply to a single photo in an album with /tweet and your text.')
  const bot=prior?.from?.is_bot===true&&String(prior.from.id)===owner.token.split(':')[0]
- if(prior&&!bot&&String(prior.from?.id)!==owner.chat)return fail('Use your own message or a draft from this bot.')
+ if(prior&&!bot&&prior.from?.id!==sender)return fail('Use your own message or a draft from this bot.')
  let text=custom,expires=now+600000
  if(bot){
   const row=storedDraft(sql,c,prior.message_id)
@@ -58,14 +69,17 @@ export async function requestTweet(desk,c,owner,m,now){
  if(!safeText(text))return fail('Use a shorter tweet, up to 280 weighted characters, without hidden control characters.')
  if(photo&&(!/^[\w-]{1,512}$/.test(photo.file_id)||photo.file_size>5000000))return fail('Choose a Telegram photo smaller than 5 MB.')
  const grant=await desk.ctx.storage.get('x:grant')
- if(!grant?.owner)return fail('Reconnect @Bankruptexe with image permission before using /tweet. Nothing posted.')
+ if(!grant?.owner)return fail('Reconnect @Bankruptexe with image permission before using /tweet. Nothing posted.','Submissions are unavailable right now. Nothing posted.')
  const digest=await fingerprint(text.trim().replace(/\s+/g,' '))
  const existing=one(sql,"SELECT state FROM tg_publish WHERE digest=? AND ((state IN ('pending','preparing') AND expires>?) OR (state IN ('uncertain','sent') AND expires>?))",digest,now,now-DAY)
- if(existing)return fail(['pending','preparing'].includes(existing.state)?'That tweet already has a private preview. Confirm or cancel it there.':'That tweet was posted or its result was uncertain. Check @Bankruptexe before trying again.')
+ if(existing)return fail(['pending','preparing'].includes(existing.state)?'That tweet already has a private preview. Confirm or cancel it there.':'That tweet was posted or its result was uncertain. Check @Bankruptexe before trying again.','Duplicate submission. No new preview was sent.')
  const id=crypto.randomUUID()
  const body=JSON.stringify({text,photo:photo?.file_id})
  sql.exec("INSERT INTO tg_publish VALUES(?,?,?,NULL,?,'preparing',?,?,NULL)",id,owner.chat,grant.owner,expires,body,digest)
- const label='Public on X · @Bankruptexe'+(photo?' · 1 photo':' · Text only')+'\n\n'+text+'\n\nReview before posting. Uses X credits. Expires within 10 minutes.'
+ // Only the private preview contains attribution. Keep it out of the X payload.
+ const by=/^[a-zA-Z0-9_]{1,32}$/.test(m.from.username||'')?'@'+m.from.username:'Telegram user '+sender
+ const source=member?'Bankrupt group · Submitted by '+by+'\n':''
+ const label=source+'Public on X · @Bankruptexe'+(photo?' · 1 photo':' · Text only')+'\n\n'+text+'\n\nReview before posting. Uses X credits. Expires within 10 minutes.'
  const params={chat_id:owner.chat,allow_paid_broadcast:false,protect_content:true,
   reply_markup:{inline_keyboard:[[{text:'Post to X',callback_data:'publish:'+id},{text:'Cancel',callback_data:'cancel:'+id}]]}}
  try{
@@ -73,11 +87,13 @@ export async function requestTweet(desk,c,owner,m,now){
    await botCall(owner,'sendMessage',{...params,text:label,link_preview_options:{is_disabled:true}})
   if(!r.ok||r.result?.chat?.type!=='private'||String(r.result.chat.id)!==owner.chat||!(r.result.message_id>0))throw Error()
   sql.exec("UPDATE tg_publish SET state='pending',preview=? WHERE id=? AND state='preparing'",r.result.message_id,id)
-  return 'preview delivered'
  }catch{
   sql.exec("UPDATE tg_publish SET state='failed',body=NULL WHERE id=?",id)
   return fail('Could not display the preview. Nothing posted.')
  }
+ // An acknowledgement failure cannot invalidate a delivered private preview.
+ if(member)await reply('Sent to the owner for private approval. Nothing posted yet.').catch(()=>{})
+ return 'preview delivered'
 }
 async function upload(c,token,file){
  const r=await botCall(c,'getFile',{file_id:file})

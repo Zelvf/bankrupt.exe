@@ -53,7 +53,11 @@ for(const m of [msg('/post',-1234),msg('/image@OtherBot'),{...msg('/article'),da
 assert.equal(commandFor(msg('/post@BankruptExeDraftsBot'),list,now).op,'post')
 assert.equal(commandFor(msg('/post@BankruptExeDraftsBot short'),list,now).op,'short')
 assert.equal(commandFor(msg('/tweet'),list,now).op,'tweet')
-assert.equal(commandFor({...msg('/tweet'),from:{id:12,is_bot:false}},list,now),undefined)
+const member={id:12,is_bot:false}
+assert.equal(commandFor({...msg('/tweet@BankruptExeDraftsBot Test'),from:member},list,now).op,'tweet')
+for(const chat of [-1234,12,Number(config.chat)])assert.equal(commandFor({...msg('/tweet',chat),from:member},list,now),undefined)
+for(const extra of [{sender_chat:{}},{forward_origin:{}},{via_bot:{}},{from:{id:12,is_bot:true}}])
+ assert.equal(commandFor({...msg('/tweet'),from:member,...extra},list,now),undefined)
 assert.equal(commandFor(msg('/tweet@wrong hello'),list,now),undefined)
 assert.equal(commandFor(msg('/image short'),list,now),undefined)
 const wasm=await WebAssembly.compile(readFileSync('node_modules/@resvg/resvg-wasm/index_bg.wasm'))

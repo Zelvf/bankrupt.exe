@@ -21,7 +21,7 @@ const desk={sql,env:{X_CLIENT_ID:'test',X_CLIENT_SECRET:'test',TELEGRAM_DRAFTS:J
 const [owner,room]=recipients(desk)
 const now=Date.now(),from={id:+c.chat,is_bot:false},bot={id:12345678,is_bot:true}
 let username='Wrong',count=20,updates=[],uploads=0,mode='ok'
-const previews=[],posts=[],notices=[]
+const previews=[],posts=[],notices=[],replies=[]
 const message=(text,opts={})=>({message_id:count++,from,chat,date:Math.floor(now/1000),text,...opts})
 const photo=[{file_id:'preview',file_size:1},{file_id:'selected',file_size:100}]
 globalThis.fetch=async(url,opts)=>{
@@ -53,6 +53,14 @@ globalThis.fetch=async(url,opts)=>{
   return json({ok:true,result:{file_path:'photos/file_1.jpg'}})
  }
  if(['sendPhoto','sendMessage'].includes(method)){
+  if(payload.chat_id===room.chat){
+   assert.equal(method,'sendMessage')
+   assert.ok(payload.reply_parameters.message_id>0)
+   assert.equal(payload.reply_markup,undefined)
+   replies.push(payload)
+   if(mode==='group-failed')throw Error('group acknowledgement unavailable')
+   return json({ok:true,result:{chat:group,from:bot,message_id:count++}})
+  }
   assert.equal(payload.chat_id,owner.chat)
   const m={chat,from:bot,message_id:count++}
   if(payload.reply_markup)previews.push({m,payload})
@@ -111,4 +119,41 @@ assert.equal(await confirmTweet(desk,owner,callback(),now),'ignored')
 assert.equal(posts.length,2)
 assert.equal(await ask(message('/tweet No duplicate')),'preview declined')
 assert.equal(await ask(message('/tweet '+ 'x'.repeat(281))),'preview declined')
+mode='ok'
+const member={id:1234567,username:'test_member',is_bot:false}
+const submit=(text,opts={})=>message(text,{chat:group,from:member,...opts})
+const memberPhoto=submit('',{photo,caption:'/tweet@BankruptExeDraftsBot 🚨 Group photo'})
+const memberText=submit('/tweet',{reply_to_message:submit('My own group text')})
+const memberDraft=submit('/tweet',{reply_to_message:message('Bot draft',{from:bot,chat:group,message_id:12})})
+rememberMedia(sql,'group:cmd:2',now,12,{art:{},expires:now+3600000,tweet:'Bot group draft'})
+const previous=previews.length
+updates=[memberText,memberDraft,memberPhoto].map((message,i)=>({message,update_id:5+i}))
+await pollCommands(desk,now+180000)
+assert.equal(previews.length,previous+3)
+assert.match(previews.at(-3).payload.text,/My own group text/)
+assert.match(previews.at(-2).payload.text,/Bot group draft/)
+assert.equal(previews.at(-1).payload.photo,'selected')
+assert.match(previews.at(-1).payload.caption,/Submitted by @test_member/)
+assert.deepEqual(replies.map(r=>r.reply_parameters.message_id),updates.map(u=>u.message.message_id))
+assert.ok(replies.every(r=>r.text.includes('private approval')))
+assert.equal(uploads,2)
+assert.equal(posts.length,2)
+const memberClick=callback()
+assert.equal(await confirmTweet(desk,owner,{...memberClick,from:member},now+181000),'ignored')
+assert.equal(await confirmTweet(desk,owner,{...memberClick,message:{...memberClick.message,chat:group}},now+181000),'ignored')
+assert.equal(posts.length,2)
+assert.equal(await confirmTweet(desk,owner,memberClick,now+181000),'sent')
+assert.deepEqual(posts.at(-1),{text:'🚨 Group photo',media:{media_ids:['987']}})
+assert.equal(await requestTweet(desk,room,owner,memberPhoto,now+182000),'preview declined')
+assert.match(replies.at(-1).text,/Duplicate/)
+assert.equal(await requestTweet(desk,room,owner,submit('/tweet',{reply_to_message:message('Someone else',{chat:group})}),now),'preview declined')
+assert.equal(await ask(message('/tweet private',{from:member})),'ignored')
+assert.equal(await requestTweet(desk,{...room,chat:'-123'},owner,submit('/tweet wrong',{chat:{...group,id:-123}}),now),'ignored')
+assert.equal(previews.length,previous+3)
+mode='group-failed'
+assert.equal(await requestTweet(desk,room,owner,submit('/tweet Another proposal',{from:{id:99,is_bot:false}}),now),'preview delivered')
+assert.match(previews.at(-1).payload.text,/Telegram user 99/)
+assert.equal(await confirmTweet(desk,owner,callback(1),now),'canceled')
+assert.equal(posts.length,3)
+console.log('Group submissions passed. Paired members, photos, draft replies, private approval, attribution, duplicate protection and acknowledgement failure.')
 console.log('Mock X and Telegram passed. Account lock, private preview, cancel, selected photo, duplicate click, expiry and unknown results.')

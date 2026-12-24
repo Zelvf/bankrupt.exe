@@ -8,13 +8,13 @@ const commands=[
  ['post','Get a short 🚨 tweet and two longer takes on fresh bank news'],
  ['article','Get an article based on verified reporting from the last 24 hours'],
  ['image','Get three 5:2 images. Reply to a draft to use that draft'],
- ['tweet','Owner only · Preview a tweet with optional photo in private'],
+ ['tweet','Submit text or a photo for the account owner’s private approval'],
  ['help','See how verification and images work']
 ].map(([command,description])=>({command,description}))
 const one=(sql,q,...args)=>sql.exec(q,...args).toArray()[0]
 const value=(sql,k)=>one(sql,'SELECT v FROM tg_cursor WHERE k=?',k)?.v||0
 const put=(sql,k,v)=>sql.exec('INSERT OR REPLACE INTO tg_cursor VALUES(?,?)',k,v)
-const help={text:'Bankrupt.exe · Telegram drafts\n\n/post   A short 🚨 tweet and two longer takes.\n/post short   Only the short tweet, with a copy button.\n/article   A fresh, verified article when available\n/image   Three 5:2 designs. Reply to a draft for its images.\n\nIf no current story qualifies, /post offers a discussion idea. The group receives a draft every two hours. News must be less than 24 hours old. Figures describe our coverage. Check the linked sources before sharing. Only the owner can publish. Reply /tweet to a draft or photo, or use /tweet followed by your own text. Check the preview in your private chat and tap Post to X to publish. Cancel to discard.'}
+const help={text:'Bankrupt.exe · Telegram drafts\n\n/post   A short 🚨 tweet and two longer takes.\n/post short   Only the short tweet, with a copy button.\n/article   A fresh, verified article when available\n/image   Three 5:2 designs. Reply to a draft for its images.\n\nIf no current story qualifies, /post offers a discussion idea. The group receives a draft every two hours. News must be less than 24 hours old. Figures describe our coverage. Check the linked sources before sharing. \n\n/tweet   Anyone in the Bankrupt group can submit a tweet. Reply to a bot draft or your own message with /tweet, type /tweet followed by your text, or use it as a photo caption. The owner gets a private preview showing who submitted it. Only the owner can tap Post to X. Previews expire within 10 minutes.'}
 export function commandFor(m,list,now){
  if(!m||!Number.isSafeInteger(m.message_id)||!Number.isSafeInteger(m.from?.id)||m.from.is_bot!==false||
     m.sender_chat||m.forward_origin||m.forward_date||m.via_bot||!Number.isSafeInteger(m.date)||Math.abs(now-m.date*1000)>300000)return
@@ -24,7 +24,7 @@ export function commandFor(m,list,now){
     (m.chat.type!=='private'||String(m.from.id)!==c.chat))return
  const tweet=/^\/tweet(?:@(\w+))?(?:\s|$)/i.exec(m.text||m.caption||'')
  if(tweet){
-  if(String(m.from.id)!==list[0].chat||tweet[1]&&tweet[1].toLowerCase()!==c.bot.toLowerCase())return
+  if(tweet[1]&&tweet[1].toLowerCase()!==c.bot.toLowerCase())return
   return {c,op:'tweet'}
  }
  const match=/^\/(post|article|images?|help|start)(?:@([\w]+))?(?:[ \t]+(short))?\s*$/i.exec(m.text||'')
@@ -63,7 +63,7 @@ export async function pollCommands(desk,now=Date.now()){
  put(sql,'nextPoll',now+25000)
  purgePublishing(sql,now)
  for(const c of list){
-  const key='menu6'+(c.group?'group':'private')
+  const key='menu7'+(c.group?'group':'private')
   if(value(sql,key))continue
   try{
    const res=await botCall(c,'setMyCommands',{commands,scope:{type:'chat',chat_id:c.chat}})
@@ -93,7 +93,7 @@ export async function pollCommands(desk,now=Date.now()){
  }
 }
 export function commandStatus(sql){
- return {checked:value(sql,'checked'),error:value(sql,'apiError'),privateMenu:!!value(sql,'menu6private'),groupMenu:!!value(sql,'menu6group'),
+ return {checked:value(sql,'checked'),error:value(sql,'apiError'),privateMenu:!!value(sql,'menu7private'),groupMenu:!!value(sql,'menu7group'),
   postStyles:sql.exec("SELECT style,count(*) n FROM post_picks GROUP BY style").toArray(),
   requests:sql.exec('SELECT state,count(*) n FROM tg_commands GROUP BY state').toArray(),
   albums:sql.exec('SELECT state,count(*) n FROM tg_media GROUP BY state').toArray()}
