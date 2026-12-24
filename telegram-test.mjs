@@ -1,3 +1,4 @@
+import {quoteComment} from './quote-comment.mjs'
 import {DatabaseSync} from 'node:sqlite'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -163,16 +164,28 @@ assert.equal(formatDraft({...story,text:'Visit https://example.org and follow th
 assert.equal(formatDraft({...story,text:'A'.repeat(270)+'.'}),null)
 assert.equal(formatDraft({...story,text:'銀'.repeat(140)+'.'}),null)
 assert.equal(formatDraft({...story,reason:'toString'}),null)
-for(const [index,label,reason,advice] of [[20,'breaking','evidence','Quote the original'],[21,'update','change','Post standalone'],[22,'alert','notice','Quote the original']]){
+for(const [index,label,reason,advice] of [[20,'breaking','evidence','Quote the original'],[21,'update','change','Post standalone'],[22,'alert','notice','Quote the original'],[23,'alert','attribution','Quote the original']]){
  const gid=String(1000+index)
  const copy={...story,label,reason}
- const item={...lead,gid,post:gid,copy,seen:from+index*60000}
+ const item={...lead,gid,post:gid,copy,seen:from+index*60000,...(index===23?{lane:'Bank lead',kind:'Disruption'}:{})}
  queueAlerts(sql,[item,item],item.seen)
  await send(index)
  for(const msg of [sent.at(-1),groupSent.at(-1)]){
   const [button,source]=msg.reply_markup.inline_keyboard[0]
-  assert.equal(button.text,'Copy draft')
-  assert.equal(button.copy_text.text,'🚨 '+label.toUpperCase()+'\n\n'+story.text)
+  const summary='🚨 '+label.toUpperCase()+'\n\n'+story.text
+  if(advice==='Quote the original'){
+   assert.equal(button.text,'Copy quote')
+   const comment=button.copy_text.text
+   assert.ok(msg.text.includes('Quote the original with this\n\n'+comment))
+   assert.match(comment,/^🚨 /)
+   assert.ok(comment.length<=256&&!comment.includes(story.text)&&!comment.includes('https://'))
+   assert.match(comment,index===23?/payment was already in progress/:/evidence would establish/)
+   assert.deepEqual(msg.reply_markup.inline_keyboard[1],[{text:'Copy summary',copy_text:{text:summary}}])
+  }else{
+   assert.equal(button.text,'Copy draft')
+   assert.equal(button.copy_text.text,summary)
+   assert.ok(!msg.text.includes('Quote the original'))
+  }
   assert.ok(msg.text.includes(advice))
   assert.ok(msg.text.includes('Unverified'))
   assert.ok(msg.text.includes(button.copy_text.text))
@@ -182,3 +195,17 @@ for(const [index,label,reason,advice] of [[20,'breaking','evidence','Quote the o
  }
 }
 console.log('Draft copy, both editorial recommendations, source previews, lengths and paired delivery passed.')
+
+for(const [input,expected] of [
+ [{kind:'Data exposure',text:'A report mentions 19,000 records.'},/customer count/],
+ [{kind:'Theft',text:'Some funds reportedly recovered.'},/returning/],
+ [{kind:'Disruption',text:'Services restored.'},/back online/],
+ [{kind:'Cyber incident',lane:'Check claim',text:'Rumor of ransomware.'},/independently verified/],
+ [{kind:'Disruption',bank:'HSBC',text:'Transfers paused.'},/HSBC/],
+ [{kind:'Service notice',text:'Security precaution.'},/notice alone/],
+ [{kind:'Ransomware'},/encrypted/]
+]){
+ const quote=quoteComment({...input,text:(input.text||'')+' Visit https://example.org @someone'})
+ assert.match(quote,expected)
+ assert.ok(quote.length<=256&&!/https|@someone|19,000/.test(quote))
+}

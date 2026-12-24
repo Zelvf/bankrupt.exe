@@ -1,3 +1,4 @@
+import {quoteButton,quoteComment,quoteSection} from './quote-comment.mjs'
 // The private service supplies categories, source IDs and a bounded original draft.
 // The receiver controls all links, labels, buttons and destinations.
 import {formatDraft} from './draft-format.mjs'
@@ -30,7 +31,7 @@ export function queueAlerts(sql,items,now=Date.now()){
   const added=sql.exec('INSERT OR IGNORE INTO research_alerts VALUES(?,?,?,?) RETURNING gid',item.gid,item.post,item.seen,note).toArray()[0]
   if(added&&formatDraft(item.copy)){
    const {label,reason,text}=item.copy
-   sql.exec('INSERT INTO alert_copy VALUES(?,?,?)',added.gid,JSON.stringify({label,reason,text}),item.seen)
+   sql.exec('INSERT INTO alert_copy VALUES(?,?,?)',added.gid,JSON.stringify({label,reason,text,kind:item.kind,lane:item.lane,bank:known.has(item.bank)?bank:undefined,ai:aiClaims.has(item.ai)?item.ai:undefined}),item.seen)
   }
   accepted.push(item.gid)
  }
@@ -41,11 +42,13 @@ export function nextAlert(sql,chat,prefix,since,now){
  if(!r)return
  const url='https://x.com/i/status/'+r.post
  const row=sql.exec('SELECT body FROM alert_copy WHERE gid=?',r.gid).toArray()[0]
- const draft=row&&formatDraft(JSON.parse(row.body))
+ const copy=row&&JSON.parse(row.body)
+ const draft=copy&&formatDraft(copy)
+ const comment=draft?.mode==='quote'?quoteComment(copy):null
  const original={text:'View original on X',url}
- const advice=draft?.mode==='quote'?'Quote the original':'Post standalone'
- const text=draft?['Unverified X lead · Check the source before posting.',draft.tweet,advice+' · '+draft.why,url].join('\n\n'):r.note+'\n\n'+url
- const buttons=draft?[{text:'Copy draft',copy_text:{text:draft.tweet}},original]:[original,{text:'Copy note',copy_text:{text:r.note}}]
+ const advice=comment?quoteSection(comment):draft&&'Post standalone · '+draft.why
+ const text=draft?['Unverified X lead · Check the source before posting.',draft.tweet,advice,url].join('\n\n'):r.note+'\n\n'+url
+ const buttons=comment?[quoteButton(comment),original]:draft?[{text:'Copy draft',copy_text:{text:draft.tweet}},original]:[original,{text:'Copy note',copy_text:{text:r.note}}]
  return {id:prefix+'research:'+r.gid,body:{chat_id:chat,text,allow_paid_broadcast:false,link_preview_options:{is_disabled:false,url,show_above_text:false},
-  reply_markup:{inline_keyboard:[buttons]}}}
+  reply_markup:{inline_keyboard:comment?[buttons,[{text:'Copy summary',copy_text:{text:draft.tweet}}]]:[buttons]}}}
 }

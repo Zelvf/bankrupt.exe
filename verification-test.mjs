@@ -101,7 +101,15 @@ xSignal(sql,second,now)
 const both=await run(5)
 assert.equal(both.length,2)
 assert.equal(sent.length,4)
-assert.ok(sent[2].text.includes('Quote the original'))
+for(const msg of sent.slice(2)){
+ const [copy,source]=msg.reply_markup.inline_keyboard[0]
+ assert.equal(copy.text,'Copy quote')
+ assert.match(copy.copy_text.text,/^🚨 .*Maybank/)
+ assert.equal(source.url,'https://x.com/i/status/124')
+ assert.ok(msg.text.includes('Quote the original with this\n\n'+copy.copy_text.text))
+ assert.equal(msg.text.match(/Quote the original/g).length,1)
+ assert.ok(msg.reply_markup.inline_keyboard.flat().some(b=>b.text==='View incident'))
+}
 const api=apiResponse(feedRows(intel),new URL('https://example.org/api/v1/incidents?country=MY'),intel.created)
 assert.ok(api.incidents.some(x=>x.source_urls.includes('https://x.com/i/status/124')))
 assert.ok(!JSON.stringify(intel).includes('We experienced a cyberattack'))

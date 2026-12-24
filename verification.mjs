@@ -1,3 +1,4 @@
+import {quoteComment} from './quote-comment.mjs'
 import {currentReports} from './fresh.mjs'
 import {banks} from './signals.mjs'
 import {issuer} from './x-evidence.mjs'
@@ -138,7 +139,7 @@ function notice(group,id,post){
  const s=group.find(x=>x.official)||group[0]
  const sources=[...new Set(group.map(x=>x.article.source))]
  return {text:s.tweet,source:s.article.link,incident:id,related:!s.official&&post?'https://x.com/i/status/'+post:undefined,context:[
-  s.official?'Bank disclosure · Quote the original on X':'Corroborated · Suggested standalone post',
+  s.official?'Bank disclosure':'Corroborated · Suggested standalone post',
   sources.slice(0,3).join(' + ')+(s.language?' · '+s.language:''),s.article.date.slice(0,16).replace('T',' ')+' UTC'
  ].join('\n')}
 }
@@ -230,7 +231,9 @@ export function nextVerified(sql,prefix,since,now){
  const row=rows.find(r=>currentReports(JSON.parse(r.body).map(s=>({...s.article,attackDate:s.attackDate})),now))
  if(!row)return
  const {context,...draft}=JSON.parse(row.notice)
- return {id:prefix+'verified:'+row.id,context,draft:{...draft,state:'preview'}}
+ const disclosure=JSON.parse(row.body).find(s=>s.official&&s.article.link===draft.source)
+ const comment=disclosure?quoteComment({bank:disclosure.org,kind:disclosure.cat,text:draft.text,official:true}):null
+ return {id:prefix+'verified:'+row.id,context:context.replace(' · Quote the original on X',''),comment,draft:{...draft,state:'preview'}}
 }
 export function verificationStatus(sql){
  return {...one(sql,'SELECT count(*) published,sum(notice IS NOT NULL) alerts FROM v_cases'),

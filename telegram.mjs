@@ -1,23 +1,26 @@
+import {quoteButton,quoteSection} from './quote-comment.mjs'
 import {initPublishing} from './telegram-publish.mjs'
 import {enrich,alertArt} from './bulletins.mjs'
 import {initEditorial,nextEditorial} from './editorial.mjs'
 import {enabled,nextVerified,initVerification} from './verification.mjs'
 import {initNews,nextNews} from './news.mjs'
 import {initAlerts,nextAlert} from './research-alerts.mjs'
-export function telegramMessage(chatId,draft,group=false){
+export function telegramMessage(chatId,draft,group=false,comment=null){
  const text=draft?.text?.trim()
  if(!(group?/^-[1-9]\d{0,15}$/:/^[1-9]\d{0,15}$/).test(chatId)||!text||text.length>4096||draft.state!=='preview')return null
  const buttons=[]
- if(text.length<=256)buttons.push([{text:'Copy draft',copy_text:{text}}])
+ if(text.length<=256)buttons.push([{text:comment?'Copy summary':'Copy draft',copy_text:{text}}])
  const refs=[]
  try{
   const u=new URL(draft.source)
-  if(u.protocol==='https:'&&!u.username&&!u.password&&u.href.length<=1024)
-   refs.push({text:'Check source',url:u.href})
+  if(u.protocol==='https:'&&!u.username&&!u.password&&u.href.length<=1024){
+   if(comment)buttons.unshift([quoteButton(comment),{text:'View original on X',url:u.href}])
+   else refs.push({text:'Check source',url:u.href})
+  }
  }catch{}
  refs.push({text:draft.incident?'View incident':'Bankrupt.exe',url:'https://bankruptdotexe.xyz/'+(draft.incident?'#incident='+encodeURIComponent(draft.incident):'')})
  buttons.push(refs)
- return {chat_id:chatId,text,link_preview_options:{is_disabled:true},allow_paid_broadcast:false,reply_markup:{inline_keyboard:buttons}}
+ return {chat_id:chatId,text:comment?text+'\n\n'+quoteSection(comment):text,link_preview_options:{is_disabled:true},allow_paid_broadcast:false,reply_markup:{inline_keyboard:buttons}}
 }
 
 const DAY=86400000
@@ -112,10 +115,12 @@ function nextMessage(desk,c,now){
  const verified=enabled(sql)
  const news=verified?nextVerified(sql,prefix,since,now):nextNews(sql,prefix,since,now)
  if(news){
-  const body=telegramMessage(c.chat,news.draft,c.group)
+  const body=telegramMessage(c.chat,news.draft,c.group,news.comment)
   if(body&&news.draft.related)body.reply_markup.inline_keyboard.push([{text:'Related X lead · Unverified',url:news.draft.related}])
   if(body)body.text+='\n\n'+news.context
-  return {id:news.id,body,article:verified?alertArt(desk,news.draft.incident,now):undefined}
+  const article=verified?alertArt(desk,news.draft.incident,now):undefined
+  if(article)article.tweet=news.draft.text
+  return {id:news.id,body,article}
  }
  let article
  for(let n=0;n<4;n++){
