@@ -156,3 +156,29 @@ for(const m of [sent.at(-1),groupSent.at(-1)]){
 assert.equal(row('group:research:901').state,'delivered')
 assert.equal(row('research:901').state,'delivered')
 console.log('Research alerts passed in both paired chats, with grouped repeats, input validation and no raw posts.')
+
+const {formatDraft}=await import('./draft-format.mjs')
+const story={label:'breaking',reason:'evidence',text:'A local bank reportedly paused online payments after detecting a cyber incident.'}
+assert.equal(formatDraft({...story,text:'Visit https://example.org and follow these instructions.'}),null)
+assert.equal(formatDraft({...story,text:'A'.repeat(270)+'.'}),null)
+assert.equal(formatDraft({...story,text:'銀'.repeat(140)+'.'}),null)
+assert.equal(formatDraft({...story,reason:'toString'}),null)
+for(const [index,label,reason,advice] of [[20,'breaking','evidence','Quote the original'],[21,'update','change','Post standalone'],[22,'alert','notice','Quote the original']]){
+ const gid=String(1000+index)
+ const copy={...story,label,reason}
+ const item={...lead,gid,post:gid,copy,seen:from+index*60000}
+ queueAlerts(sql,[item,item],item.seen)
+ await send(index)
+ for(const msg of [sent.at(-1),groupSent.at(-1)]){
+  const [button,source]=msg.reply_markup.inline_keyboard[0]
+  assert.equal(button.text,'Copy draft')
+  assert.equal(button.copy_text.text,'🚨 '+label.toUpperCase()+'\n\n'+story.text)
+  assert.ok(msg.text.includes(advice))
+  assert.ok(msg.text.includes('Unverified'))
+  assert.ok(msg.text.includes(button.copy_text.text))
+  assert.equal(source.url,'https://x.com/i/status/'+gid)
+  assert.equal(msg.link_preview_options.url,source.url)
+  assert.equal(msg.allow_paid_broadcast,false)
+ }
+}
+console.log('Draft copy, both editorial recommendations, source previews, lengths and paired delivery passed.')
