@@ -2,6 +2,8 @@ import capitals from './capitals.json'
 import * as T from 'three'
 import {feature} from 'topojson-client'
 import {geoPath,geoEquirectangular,geoBounds,geoCentroid} from 'd3-geo'
+export const HEATMAP=4
+const band=n=>n>=25?4:n>=10?3:n>=4?2:n>0?1:0
 export async function globe(el,C,choose,tip){
  const world=await fetch('/world.json').then(r=>r.json()),features=feature(world,world.objects.countries).features
  const preference=matchMedia('(prefers-reduced-motion: reduce)'),motion=preference.matches
@@ -17,13 +19,20 @@ export async function globe(el,C,choose,tip){
  })
  const tex=colors.cloneNode(),brush=tex.getContext('2d'),draw=geoPath(path.projection(),brush)
  const texture=new T.CanvasTexture(tex)
- function paint(sel){
+ // The red channel is land, green is the outline, and blue carries the
+ // country band in heatmap mode. Keep the pointer hit-test canvas separate.
+ let showHeat=true,painted=''
+ function paint(sel,values={}){
+ const stamp=[showHeat,sel,showHeat?codes.map(k=>band(values[k])).join(''):''].join(':')
+ if(stamp===painted)return
+ painted=stamp
  brush.fillStyle='#000';brush.fillRect(0,0,W,W/2)
  for(const [k,f] of Object.entries(shapes)){
- brush.beginPath();draw(f);brush.fillStyle=k===sel?'#ff0080':'#ff0000';brush.fill()
- brush.strokeStyle='#ff9900';brush.lineWidth=W/5700;brush.stroke()
+ const blue=showHeat?Math.round(255*band(values[k])/4):k===sel?128:0
+ brush.beginPath();draw(f);brush.fillStyle='rgb(255,0,'+blue+')';brush.fill()
+ brush.strokeStyle='rgb(255,153,'+(showHeat?blue:0)+')';brush.lineWidth=W/5700;brush.stroke()
  }
- if(shapes[sel]){brush.beginPath();draw(shapes[sel]);brush.lineWidth=3;brush.strokeStyle='#ffffff';brush.stroke()}
+ if(shapes[sel]){brush.beginPath();draw(shapes[sel]);brush.lineWidth=3;brush.strokeStyle=showHeat?'rgb(255,255,'+Math.round(255*band(values[sel])/4)+')':'#ffffff';brush.stroke()}
  texture.needsUpdate=true
  }
  paint('')
@@ -34,8 +43,8 @@ export async function globe(el,C,choose,tip){
  const scene=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,.01,30)
  cam.position.z=10
  const loader=new T.TextureLoader()
- let burst=new Set(),sunTime=0,links=[],city='',showHeat=false
- const uniforms={reveal:{value:1},sunDir:{value:new T.Vector3(1,0,0)},night:{value:loader.load('/night.jpg',()=>dirty=true)},land:{value:texture},heightMap:{value:loader.load('/height.jpg',()=>dirty=true)},photo:{value:loader.load('/earth.jpg',()=>dirty=true)},mode:{value:0}}
+ let burst=new Set(),sunTime=0,links=[],city=''
+ const uniforms={reveal:{value:1},sunDir:{value:new T.Vector3(1,0,0)},night:{value:loader.load('/night.jpg',()=>dirty=true)},land:{value:texture},heightMap:{value:loader.load('/height.jpg',()=>dirty=true)},photo:{value:loader.load('/earth.jpg',()=>dirty=true)},mode:{value:HEATMAP}}
  const mat=new T.ShaderMaterial({uniforms,vertexShader:`
  varying vec2 v;varying vec3 n;
  void main(){v=uv;n=normalMatrix*normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
@@ -69,14 +78,24 @@ export async function globe(el,C,choose,tip){
  if(mode==1.) col=mix(water,vec3(.09,.27,.19)+vec3(.64,.63,.41)*(h+relief*1.8)+lum*.27,m.r)*(.88+.23*light);
  if(mode==2.) col=mix(afterDark,earth*(.92+.25*light)+relief*.3,dusk);
  if(mode==5.) col=afterDark+lamps*.36;
- if(mode==4.) col=mix(vec3(.006,.043,.045),vec3(.028,.14,.10)+lum*.07,m.r);
+ if(mode==4.){
+  float level=clamp(4.*m.b/max(m.r,.001),0.,4.);
+  vec3 tint=mix(vec3(.035,.145,.118),vec3(.045,.56,.35),min(level,1.));
+  tint=mix(tint,vec3(.58,.85,.23),clamp(level-1.,0.,1.));
+  tint=mix(tint,vec3(1.,.69,.15),clamp(level-2.,0.,1.));
+  tint=mix(tint,vec3(1.,.23,.095),clamp(level-3.,0.,1.));
+  float shade=clamp(.74+.29*lum+.16*h+.56*relief+.10*N.z,.58,1.08);
+  col=mix(vec3(.006,.041,.044),tint*shade,m.r);
+  col=mix(col,vec3(.49,.99,.77),m.g*.5);
+  col=mix(col,vec3(.93,1.,.85),smoothstep(.62,.96,m.g));
+ }
  vec2 lines=v*vec2(24.,12.);
  vec2 q=abs(fract(lines+.5)-.5)/max(fwidth(lines),vec2(.00001));
  float wire=1.-smoothstep(.15,1.,min(q.x,q.y));
  if(mode==0.)col+=vec3(.01,.048,.045)*wire;
  if(mode==3.)col=vec3(.001,.024,.018)+vec3(.08,.74,.38)*(dots*fade*m.r*.7+wire*.36+m.r*.10);
  if(mode<3.)col+=vec3(.19,.43,.46)*sheen*(1.-m.r);
- col+=m.g*vec3(.15,.56,.37)*(mode==2.?.22:1.)+m.b*vec3(.33,.6,.18);
+ if(mode!=4.)col+=m.g*vec3(.15,.56,.37)*(mode==2.?.22:1.)+m.b*vec3(.33,.6,.18);
  col+=vec3(.012,.27,.19)*pow(edge,2.3)+vec3(.43,.98,.69)*pow(edge,11.);
  // Raking light over the North Atlantic, then blend back into live daylight.
  if(reveal<1.){
@@ -276,10 +295,11 @@ export async function globe(el,C,choose,tip){
  marks.push([x,y,k])
  const size=(num>=25?5:num>=10?3.7:num>=4?2.7:1.8)*(w<450?.8:1)
  if(showHeat){
- const radius=Math.min(110,23+Math.sqrt(num)*13)
- const haze=g.createRadialGradient(x,y,0,x,y,radius)
- haze.addColorStop(0,num>3?'#ff512acc':'#ffd968bd');haze.addColorStop(.36,num>3?'#ff88288c':'#98fe6261');haze.addColorStop(1,'#2ced7900')
- g.fillStyle=haze;g.fillRect(x-radius,y-radius,radius*2,radius*2)
+ // A bank icon remains a navigation control, not a point estimate of heat.
+ if(recent.has(k)||sel===k){
+ g.beginPath();g.arc(x,y,10,0,Math.PI*2);g.strokeStyle='#bcffdf';g.stroke()
+ }
+ continue
  }
  const color=num>=25?'#ff7543':num>=10?'#ffdc63':num>=4?'#adff70':'#5de5b4'
  function disc(r,c,stroke){g.beginPath();g.arc(x,y,r,0,Math.PI*2);if(stroke){g.strokeStyle=c;g.stroke()}else{g.fillStyle=c;g.fill()}}
@@ -326,8 +346,8 @@ export async function globe(el,C,choose,tip){
  }
  if(action==='capital'&&capitals[val]){city=val;goal=[capitals[val][1],capitals[val][2],13]}
  if(action==='focus'||action==='spin'&&val)city=''
- if(action==='mode')showHeat=val===4
- if(action==='data')counts=val
+ if(action==='mode'){showHeat=val===HEATMAP;paint(sel,counts)}
+ if(action==='data'){counts=val;if(showHeat)paint(sel,counts)}
  if(action==='burst'){burst=val;for(const [k,node] of pins)node.classList.toggle('burst',burst.has(k))}
  if(action==='recent')recent=val
  if(action==='banks')updatePins(val)
@@ -335,7 +355,7 @@ export async function globe(el,C,choose,tip){
  if(action==='zoom')goal[2]=clamp(goal[2]*val,.7,20)
  if(action==='spin')spin=val
  if(action==='focus'){
- sel=val;paint(sel);goal=[23,24,1]
+ sel=val;paint(sel,counts);goal=[23,24,1]
  if(C[sel]){
  let size=3
  if(shapes[sel]){const [[x,y],[X,Y]]=geoBounds(shapes[sel]);size=Math.max(Y-y,((X-x+360)%360)*Math.cos(C[sel][3]*rad))}

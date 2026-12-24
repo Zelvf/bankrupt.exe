@@ -575,3 +575,9 @@ dialog::backdrop{background:#00090870;backdrop-filter:blur(2px)}
 .dxSequence>div:nth-last-child(-n+6)::before{transform:none;left:auto;right:0}
 
 #bankFind{display:block;width:100%;padding:12px 14px;margin:12px 0;background:#04130b;border:1px solid #317747;border-radius:6px;color:#dbfbe6;font:inherit}#bankFind:focus{outline:1px solid #54ff87}#bankMatches button[hidden]{display:none}
+
+#heatScale:not([hidden]){display:grid;grid-template-columns:repeat(4,1fr);gap:4px;font:11px ui-monospace,monospace;color:#c4e7d7;text-align:center;letter-spacing:0;line-height:1.5}
+#heatScale span{border-top:4px solid #0c8e59;padding-top:2px}
+#heatScale span:nth-child(2){border-color:#94d93b}
+#heatScale span:nth-child(3){border-color:#ffb026}
+#heatScale span:nth-child(4){border-color:#ff3b18}
