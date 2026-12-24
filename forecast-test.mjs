@@ -70,3 +70,31 @@ assert.equal(stale.history[0].observed,null)
 assert.equal(db.prepare('SELECT count(*) n FROM daily_outlook').get().n,2)
 db.close()
 console.log('Daily SQLite persistence, midnight rollover, late reports and missing coverage passed')
+
+// Synthetic patterns verify selection logic. They are not accuracy estimates for the live feed.
+function synthetic(level,days=84){
+ const sample={created:date(0),articles:[],events:[]}
+ for(let n=1;n<=days;n++){
+  for(let i=0;i<level(n);i++){
+   const id='B_series_'+n+'_'+i
+   sample.events.push({id,org:'Belize Bank',coverage:'Feed'})
+   sample.articles.push({id,date:date(-n)})
+  }
+ }
+ return project(sample,midnight)
+}
+assert.equal(synthetic(()=>1).dayModel.method,'average')
+assert.equal(synthetic(()=>1).weekModel.method,'average')
+const weeklyPattern=synthetic(n=>n%7===0?8:1)
+assert.equal(weeklyPattern.dayModel.method,'weekday')
+assert.equal(weeklyPattern.daily,5)
+assert.equal(weeklyPattern.weekModel.method,'average')
+const alternating=synthetic(n=>Math.floor((84-n)/7)%2?2:6)
+assert.equal(alternating.weekModel.method,'fortnight')
+assert.equal(alternating.dayModel.method,'recent')
+for(const model of [weeklyPattern.dayModel,alternating.dayModel,alternating.weekModel]){
+ assert.ok(model.error<=model.baselineError*.9)
+}
+assert.equal(synthetic(n=>n%7===0?8:1,18).dayModel.method,'average')
+assert.equal(synthetic(n=>n%2?2:6,34).weekModel.method,'average')
+console.log('Forecast model selection passed for sparse, level, weekday and alternating conditions')

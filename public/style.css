@@ -393,3 +393,60 @@ footer{padding-right:calc(var(--chat-x) + 76px)}
 .fcHistory th{color:#9ec4b5}
 .fcHistory :is(td,th):first-child{text-align:left}
 @media(max-width:520px){.fcHead .eyebrow{font-size:10px}.fcHead>span{font-size:10px;padding:5px 7px}.fcTotals{gap:8px}.fcTotals>div+div{padding-left:12px}.fcAction{align-items:flex-start;flex-direction:column}}
+
+/* The same WebGL canvas stays in view behind the reading pages. */
+body{isolation:isolate}
+#hero.behind{position:fixed;inset:0 0 0 64px;z-index:-1;height:100dvh;min-height:0;display:block;pointer-events:none}
+#hero.behind #middle{position:absolute;inset:6% 0 0 auto;width:83%;height:auto;max-height:none;margin:0}
+#hero.behind :is(#tools,#modes,#summary,#latest,#replaySlot,#tip,.bankPin),#globe.rolling .bankPin{display:none}
+#hero.behind #globe{opacity:.77}
+#middle:not(:has(#globe.painted)) #aura{visibility:hidden}
+#hero.behind #aura{max-height:none;filter:brightness(.8)}
+#hero.behind #stars{opacity:.1}
+#page{position:relative;min-height:80svh;text-shadow:0 1px 4px #00110e}
+#page .card{background:linear-gradient(115deg,#061d18c9,#03120ea1);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
+#page :is(.fcChart,.signal,.metrics>div){background:#0316109c}
+#page .card :is(small,.dim,.note),#page .story p{color:#bcdbcf}
+#page p{line-height:1.6}
+#page>p{color:#d6f1e7;text-shadow:0 1px 3px #000,0 0 8px #000}
+#hub,dialog{background:linear-gradient(120deg,#08241eeb,#03120edb);backdrop-filter:blur(8px)}
+dialog::backdrop{background:#00090870;backdrop-filter:blur(2px)}
+#globe.rolling{will-change:translate}
+#summary .legend{display:grid;gap:10px;margin-top:18px}
+.homeForecast{display:block;width:100%;text-align:left;border:1px solid #59e89e59;border-radius:14px;background:linear-gradient(120deg,#103529e6,#061b16f2);padding:13px 14px;color:#d0ffe9}
+.homeForecast:hover,.homeForecast:focus-visible{background:#10382ce6;border-color:#78eeb1}
+.homeForecastTitle,.homeNumbers{display:flex;align-items:center;gap:7px}
+.homeForecastTitle{font:600 15px Space}
+.homeForecastTitle svg{color:#79ffb9}
+.homeForecastTitle svg:last-child{margin-left:auto}
+.homeNumbers{margin:12px 0 9px;gap:0}
+.homeNumbers>span{flex:1;font:11px var(--mono);color:#add8c5}
+.homeNumbers>span+span{border-left:1px solid #7bffb735;padding-left:14px}
+.homeNumbers b{display:block;font:600 27px/1.1 Space;color:#78ffb4;margin-top:3px;letter-spacing:-.7px}
+.homeForecast small,.fcWait{display:block;color:#add0c1;font:10px/1.4 var(--mono)}
+.fcWait{margin:8px 0}
+@media(min-width:941px) and (max-height:830px){
+ #summary h1{margin:0 0 5px}
+ #summary .stats{margin:14px 0}
+ #summary .legend{margin-top:12px}
+ .homeForecast{padding:10px 12px}
+ .homeNumbers{margin:8px 0}
+ #summary .big{font-size:clamp(54px,5.5vw,76px)}
+}
+@media(max-width:940px){
+ #hero.behind{left:0}
+ #hero.behind #middle{width:100%;inset:6% 0 0}
+}
+@media(max-width:690px){
+ #hero.behind #middle{width:140%;inset:4% auto 0 -16%}
+ #summary .legend{margin:9px 0 1px;gap:6px}
+ .homeForecast{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 6px;padding:9px 12px}
+ .homeForecastTitle{font-size:14px}
+ .homeForecastTitle svg:last-child{display:none}
+ .homeNumbers{grid-column:2;grid-row:1/3;margin:0;gap:9px}
+ .homeNumbers>span{white-space:nowrap;font-size:10px}
+ .homeNumbers>span+span{padding-left:9px}
+ .homeNumbers b{font-size:21px}
+ .homeForecast small{font-size:9px}
+ .fcWait{grid-column:1/-1}
+}

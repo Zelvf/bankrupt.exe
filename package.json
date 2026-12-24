@@ -1,6 +1,6 @@
 {
   "name": "bankocalypse",
-  "version": "2.1.1",
+  "version": "2.2.0",
   "description": "Bankrupt.exe public bank incident observatory",
   "main": "index.js",
   "scripts": {

@@ -4,11 +4,17 @@
 
 An interactive globe of publicly reported attacks targeting banks. The Three.js frontend, Cloudflare Worker, SQLite-backed Durable Object and source adapters live in this repository.
 
-## Daily forecasts · Version 2.1
+## Globe and forecast models · Version 2.2
+
+The main globe shows the provisional worldwide daily and seven-day forecasts. Click the forecast to see the data behind it. Other tabs keep the globe visible but inactive. The rolling entrance plays once on a normal page load and respects the device’s reduced-motion setting. Run `node intro-test.cjs` and `npm run test:terminal` for motion and interface checks.
+
+## Daily forecasts
 
 Open [Outlook](https://bankruptdotexe.xyz/?view=Outlook) or choose **Daily forecast** in the chat bubble. The worldwide estimate covers distinct banking incidents first reported in the feed. It cannot identify future victims or predict the time of an attack.
 
-- The Worker uses the previous seven complete UTC days. It groups by bank incident ID and assigns each group to its earliest available publication. The daily estimate equals the count divided by seven, rounded to one decimal. The seven-day projection repeats the prior weekly total, starting today.
+- The Worker uses the previous seven complete UTC days. It groups by bank incident ID and assigns each group to its earliest available publication. The baseline daily estimate divides the count by seven. The baseline seven-day projection repeats the prior weekly total, starting today.
+- The Worker compares daily and weekly methods independently, using earlier publication dates to simulate forecasts on the current snapshot. Both horizons test a recent-weighted average over 14 days (three-day half-life). Daily forecasts can blend the baseline equally with four matching weekdays. Weekly forecasts can use a two-week average.
+- Each comparison uses the same eligible targets and mean absolute error. Changing methods requires at least a 10% improvement over the baseline across at least 14 daily targets or four non-overlapping weekly targets. We test up to 35 days or eight weeks. The estimates are rounded separately and may differ from seven times the displayed daily value. Retrospective scores guide selection and are subject to late reports and selection bias. See the saved daily history for actual performance.
 - A current snapshot, at least three distinct incidents and feed articles on at least five days are required. Publication dates are a proxy for coverage. They do not prove that every source was continuously monitored. Empty days contribute zero. Selective or delayed reporting can bias these estimates.
 - Sensitivity checks separately remove the busiest and quietest days, then scale the remaining six days to seven. These scenarios carry no probability. Weekly historical comparisons use the current snapshot, so later additions and corrections may affect them. Typical error appears only with four or more eligible comparisons.
 - The first eligible calculation each UTC day is saved in SQLite by the scheduled Worker or a read. A new date starts at midnight UTC. History compares the last seven saved calendar days with updated first-report counts when feed coverage exists. Historical forecasts are never backfilled.

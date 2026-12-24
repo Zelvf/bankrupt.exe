@@ -4,7 +4,7 @@ import {feature} from 'topojson-client'
 import {geoPath,geoEquirectangular,geoBounds,geoCentroid} from 'd3-geo'
 export async function globe(el,C,choose,tip){
  const world=await fetch('/world.json').then(r=>r.json()),features=feature(world,world.objects.countries).features
- const motion=matchMedia('(prefers-reduced-motion: reduce)').matches
+ const preference=matchMedia('(prefers-reduced-motion: reduce)'),motion=preference.matches
  const W=innerWidth<650?2048:4096,colors=document.createElement('canvas')
  colors.width=W;colors.height=W/2
  const ctx=colors.getContext('2d',{willReadFrequently:true}),path=geoPath(geoEquirectangular().scale(W/(2*Math.PI)).translate([W/2,W/4]),ctx)
@@ -35,13 +35,13 @@ export async function globe(el,C,choose,tip){
  cam.position.z=10
  const loader=new T.TextureLoader()
  let sunTime=0,links=[],city='',showHeat=false
- const uniforms={sunDir:{value:new T.Vector3(1,0,0)},night:{value:loader.load('/night.jpg',()=>dirty=true)},land:{value:texture},heightMap:{value:loader.load('/height.jpg',()=>dirty=true)},photo:{value:loader.load('/earth.jpg',()=>dirty=true)},mode:{value:0}}
+ const uniforms={reveal:{value:1},sunDir:{value:new T.Vector3(1,0,0)},night:{value:loader.load('/night.jpg',()=>dirty=true)},land:{value:texture},heightMap:{value:loader.load('/height.jpg',()=>dirty=true)},photo:{value:loader.load('/earth.jpg',()=>dirty=true)},mode:{value:0}}
  const mat=new T.ShaderMaterial({uniforms,vertexShader:`
  varying vec2 v;varying vec3 n;
  void main(){v=uv;n=normalMatrix*normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
  `,fragmentShader:`
  varying vec2 v;varying vec3 n;
- uniform sampler2D land,heightMap,photo,night;uniform vec3 sunDir;uniform float mode;
+ uniform sampler2D land,heightMap,photo,night;uniform vec3 sunDir;uniform float mode,reveal;
  void main(){
  vec3 m=texture2D(land,v).rgb;
  float h=texture2D(heightMap,v).r;
@@ -78,13 +78,29 @@ export async function globe(el,C,choose,tip){
  if(mode<3.)col+=vec3(.19,.43,.46)*sheen*(1.-m.r);
  col+=m.g*vec3(.15,.56,.37)*(mode==2.?.22:1.)+m.b*vec3(.33,.6,.18);
  col+=vec3(.012,.27,.19)*pow(edge,2.3)+vec3(.43,.98,.69)*pow(edge,11.);
- gl_FragColor=vec4(col,1.);
+ // A moving shadow leaves the leading rim visible before the continents emerge.
+ float opening=smoothstep(-.46,.46,N.x+.12*N.y+3.2*reveal-1.5);
+ vec3 shadow=vec3(.001,.009,.009)+pow(edge,7.)*vec3(.04,.47,.28)*(.65+.35*N.x);
+ gl_FragColor=vec4(mix(shadow,col,opening),1.);
  }`})
  const sphere=new T.Mesh(new T.SphereGeometry(1,192,128).rotateY(-Math.PI/2),mat)
  scene.add(sphere)
  const overlay=document.createElement('canvas'),g=overlay.getContext('2d')
  el.append(renderer.domElement,overlay)
- let w,H,R,lat=23,lon=24,z=motion?1:.82,goal=[23,24,1],dirty=true,counts={},recent=new Set(),banks=false,sel='',spin=false,marks=[],last=0
+ let w,H,R,lat=23,lon=24,z=1,goal=[23,24,1],dirty=true,counts={},recent=new Set(),banks=false,sel='',spin=false,marks=[],last=0
+ const hero=el.closest('#hero'),aura=el.previousElementSibling
+ let entering=!motion&&!hero.inert,started=0,firstPaint=0
+ function finishEntry(){
+  if(!entering)return
+  entering=false;dirty=true;uniforms.reveal.value=1
+  el.style.removeProperty('translate');aura.style.removeProperty('translate')
+  el.classList.remove('rolling')
+ }
+ if(entering){
+  el.classList.add('rolling')
+  el.addEventListener('pointerdown',finishEntry,{once:true,capture:true})
+  el.addEventListener('keydown',finishEntry,{once:true,capture:true})
+ }
  const pins=new Map()
  function updatePins({only,pins:labels}){
  banks=only
@@ -150,23 +166,44 @@ export async function globe(el,C,choose,tip){
  const point=k=>new T.Vector3().setFromSphericalCoords(1,(90-C[k][3])*rad,C[k][4]*rad)
  function frame(t){
  requestAnimationFrame(frame)
- if(!w||document.hidden)return
+ if(!w||!H||document.hidden)return
  if(t-sunTime>30000||!sunTime){sunTime=t;dirty=true}
- if(spin&&!pointers.size){goal[1]+=Math.min(60,t-last)*.002;dirty=true}
+ if(entering&&(hero.inert||hero.classList.contains('war')||preference.matches))finishEntry()
+ if(spin&&!hero.inert&&!pointers.size){goal[1]+=Math.min(60,t-last)*.002;dirty=true}
  last=t
  if(!dirty)return
  const a=motion?1:.097,delta=((goal[1]-lon)%360+540)%360-180
  lat+=(goal[0]-lat)*a;lon+=delta*a;z+=(goal[2]-z)*a
  dirty=Math.abs(goal[0]-lat)+Math.abs(delta)+Math.abs(goal[2]-z)>.001
- sphere.rotation.set(lat*rad,-lon*rad,0,'XYZ')
+ let roll=0
+ if(entering){
+  const progress=started?clamp((t-started)/1850,0,1):0
+  if(progress>=1)finishEntry()
+  else{
+   // Rolling without slip: clockwise angular displacement = travel / radius.
+   const remaining=(1-progress)**2*(1+.65*progress)
+   const distance=remaining*R*2.12
+   roll=distance/R
+   el.style.translate=aura.style.translate=(-distance).toFixed(2)+'px 0'
+   uniforms.reveal.value=clamp((progress-.02)/.85,0,1)
+   dirty=true
+  }
+ }
+ sphere.rotation.set(lat*rad,-lon*rad,roll,'ZXY')
  const stamp=Date.now(),days=stamp/864e5
  const tilt=23.44*Math.sin(((stamp-Date.UTC(new Date(stamp).getUTCFullYear(),2,20))/864e5)/365.2422*2*Math.PI)
  uniforms.sunDir.value.setFromSphericalCoords(1,(90-tilt)*rad,(.5-days%1)*Math.PI*2).applyQuaternion(sphere.quaternion)
- el.previousElementSibling.style.width=el.previousElementSibling.style.height=(2*R)+'px'
- el.previousElementSibling.style.opacity=Math.max(0,1-Math.abs(z-1)*12);const r=R*z
+ aura.style.width=aura.style.height=(2*R)+'px'
+ const zoom=hero.inert?1:z
+ aura.style.opacity=uniforms.reveal.value**2*Math.max(0,1-Math.abs(zoom-1)*12);const r=R*zoom
  Object.assign(cam,{left:-w/(2*r),right:w/(2*r),top:H/(2*r),bottom:-H/(2*r)})
  cam.updateProjectionMatrix();renderer.render(scene,cam)
+ el.classList.add('painted')
  g.clearRect(0,0,w,H);marks=[]
+ if(entering&&!started&&uniforms.photo.value.image)started=performance.now()
+ if(entering&&!started&&!firstPaint)firstPaint=performance.now()
+ if(entering&&!started&&t-firstPaint>400)started=t
+ if(hero.inert||entering)return
  g.save()
  for(const [from,to] of links){
  const A=point(from),B=point(to)

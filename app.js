@@ -443,6 +443,7 @@ async function refresh(){
  const rollover=d?.forecast?.from!==data.forecast?.from||d?.forecast?.reason!==data.forecast?.reason
  if(d?.unchanged){data.runs=d.runs;data.chatEnabled=d.chatEnabled;data.forecast=d.forecast}
  if(d?.unchanged&&rollover&&page==='Outlook')showPage()
+ if(d?.unchanged&&rollover&&page==='Overview')html('#homeProjection',globeForecast())
  if(d?.runs&&hub.open&&activePanel==='console'){data.runs=d.runs;html('#hub .inside',consoleBody())}
  if(!d||d.unchanged){if(page==='Overview'&&!playing&&!roomItems.length&&!inReplay)mapData();return}
  const changed=rollover||d.intel?.created!==data.intel?.created||['rows','posts','withdrawn'].some(k=>JSON.stringify(d[k])!==JSON.stringify(data[k]))
@@ -463,13 +464,15 @@ function render(sync=true){
  const active=Object.keys(fields).filter(k=>f[k])
  if(document.activeElement!==$('#search')||!$('#search'))html('#toolbar',`<label class="field">${icon('Search',19)}<input type="search" aria-label="Search incidents" id="search" placeholder="${overview?'Search banks or countries…':'Search incidents or countries…'}" value="${esc(f.q)}"></label>`+pick('dates','CalendarDays',preset)+tool('alltime','AllTime',preset==='All time'?'AI era':'All time',preset==='All time'?'on':'')+pick('country','Earth',f.country?geo(f.country):'All locations')+pick('cat','Layers',f.cat||'Attack types')+(overview?tool('banklist','Landmark','Browse 3D banks'):tool('banks','Landmark',f.banks?'Show all sectors':'Banks only',f.banks?'on':''))+tool('filters','SlidersHorizontal','Filters','solid','<b class="badge">'+(active.length+(f.start||f.end?1:0)+(f.banks&&!overview?1:0))+'</b>'))
  html('#chips',(!overview&&f.banks?btn('banks','Banks ×')+btn('banklist',icon('Landmark')+' Browse 3D banks'):'')+[...active,...(f.q?['q']:[]),...(preset==='Custom dates'?['dates']:[])].map(k=>btn('remove:'+k,esc(k==='country'?geo(f.country):k==='dates'?(f.start||'Any')+' – '+(f.end||now()):f[k])+' ×')).join('')+(active.length||f.q||preset==='Custom dates'?btn('reset','Reset view'):''))
- $('#hero').hidden=$('#below').hidden=!overview;$('#page').hidden=overview
+ $('#hero').classList.toggle('behind',!overview)
+ $('#hero').inert=!overview
+ $('#below').hidden=!overview;$('#page').hidden=overview
  if(overview){
  mapData()
  if(focus!==f.country){focus=f.country;send('focus',focus)}
  const label=f.country?geo(f.country):f.region||'Bank incidents'
  html('#summary',`<div class="eyebrow">${icon('Activity',16)} Bank observatory</div><h1>${esc(label)}</h1><div class="big">${fmt(total(filtered))}</div><div class="dim">${metric==='Reports'?'Linked reports':'Reported incidents'}</div><div class="stats">${btn('country','<b>'+Object.keys(counts).length+'</b>'+icon('Earth',15)+'Countries')}${btn('banklist','<b>'+Object.keys(tally('org')).length+'</b>'+icon('Landmark',15)+'Targets')}</div>`+btn('method',icon('Info',14)+' '+(preset==='AI era'?'Since 30 Nov 2022 · AI era':'Selected coverage')+'<br>Public reports · Coverage varies','note')+`<div class="legend"><div class="eyebrow">${metric} per country</div><div class="scale"></div><div class="line"><span>1–3</span><span>4–9</span><span>10–24</span><span>25+</span></div></div>`)
- animateCount();html('.legend',indexBadge())
+ animateCount();html('.legend','<div id="homeProjection">'+globeForecast()+'</div>'+indexBadge())
  const seen=new Set()
  const recent=filtered.filter(r=>r.coverage==='Feed'&&r.reports.length)
  .map(r=>({...r.reports[0],update:r.reports[0].date!==all.find(x=>x.id===r.id)?.reports.at(-1)?.date,item:r,id:r.id})).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,4)
@@ -520,9 +523,21 @@ const external=(url,label)=>{try{const u=new URL(url);if(u.protocol==='https:'&&
 const shortDay=iso=>new Date(iso+'T00:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'})
 const projectionPeriod=p=>shortDay(p.from)+' – '+shortDay(p.through)+' '+p.through.slice(0,4)+' UTC'
 const projected=()=>data.forecast?.from===now()?data.forecast:{reason:'Waiting for the latest worldwide data.'}
+function globeForecast(){
+ const p=projected()
+ const values=p.reason?'<span class="fcWait">'+esc(p.reason)+'</span>':
+ '<span class="homeNumbers"><span>Today <b>'+p.daily.toFixed(1)+'</b></span><span>7 days <b>≈ '+p.estimate+'</b></span></span>'
+ return btn('go:Outlook','<span class="homeForecastTitle">'+icon('Telescope',16)+' Daily forecast '+icon('ChevronRight',15)+'</span>'+values+'<small>Worldwide · Provisional</small>','homeForecast')
+}
+const methods={average:'seven-day average',recent:'exponentially weighted average of the last 14 days',fortnight:'14-day average',weekday:'blend of the last week and four matching weekdays'}
+function forecastMethod(p){
+ const day=p.dayModel?.method||'average',week=p.weekModel?.method||'average'
+ if(day===week)return 'Both estimates use the '+methods[day]+'.'
+ return 'Daily method · '+methods[day]+'. Weekly method · '+methods[week]+'.'
+}
 function projectionText(p){
  if(p.reason)return p.reason
- return 'Worldwide · '+shortDay(p.from)+' UTC · Today’s projected pace is '+p.daily.toFixed(1)+' newly reported banking incidents per day. At that pace, about '+p.estimate+' would be reported over seven days ('+projectionPeriod(p)+'). Reporting volume only · provisional.'
+ return 'Worldwide · '+shortDay(p.from)+' UTC · Today’s projected pace is '+p.daily.toFixed(1)+' newly reported banking incidents per day. About '+p.estimate+' would be reported over seven days ('+projectionPeriod(p)+'). Reporting volume only · provisional.'
 }
 function dailyHistory(p){
  const history=p.history||[]
@@ -545,13 +560,14 @@ function forecastView(){
  <div class="fcTotals"><div><small>Today · ${shortDay(p.from)}</small><div class="fcNumber">${p.daily.toFixed(1)}</div></div>
  <div><small>Next 7 days</small><div class="fcNumber">≈ ${p.estimate}</div></div></div>
  <small>${projectionPeriod(p)} · Includes today</small>
- <p>Today’s estimate is the average daily count from the last seven complete days. Reports can arrive late or in batches.</p>
+ <p>${forecastMethod(p)} Reports can arrive late or in batches.</p>
  <div class="fcAction">${btn('explainForecast',icon('MessagesSquare')+' Explain forecast','fcAsk')}<small>Updates daily at 00:00 UTC</small></div></div>
  <div class="fcChart"><strong>First reports by day</strong><div class="fcBars">${bars}</div>
  <small>${p.coverage} of 7 days with feed articles · UTC${p.coverage<7?' · * No new feed articles':''}</small></div></div>
- <div class="fcFoot"><div><strong>How much does one day change the estimate?</strong>
+ <div class="fcFoot"><div><strong>How sensitive is the seven-day average?</strong>
  <p>Using the six remaining days to estimate a full week gives <b>${p.omitBusiest}</b> without the busiest day and <b>${p.omitQuietest}</b> without the quietest. The actual count can fall outside these scenarios.</p></div>
  <div><strong>Coverage and limits</strong><p>${audit} Counts use one first publication per incident across all banks, regardless of page filters. The forecast cannot identify future victims.</p></div></div>
+ <details><summary>How the forecast model is chosen</summary><p>We test earlier dates using the data now available for preceding days. We compare a seven-day average with estimates that give more weight to recent days, combine matching weekdays or use a longer window. A switch requires at least 10% lower average absolute error over 14 daily or four weekly comparisons. Late publications can change these comparisons.</p><p>${p.dayModel?.error!=null?'Daily test · '+p.dayModel.comparisons+' days · '+p.dayModel.error+' reports average absolute error.':'Too few comparable days to assess daily accuracy.'}</p></details>
  ${dailyHistory(p)}
  <details><summary>Review supporting incidents (${evidence.length})</summary>${listRows(evidence)}</details>
  </section>`
