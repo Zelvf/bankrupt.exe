@@ -337,7 +337,7 @@ footer{padding-right:calc(var(--chat-x) + 76px)}
 #hub.chatPanel #ask{background:#03120f;border:1px solid #65dda875;padding:5px;gap:2px;border-radius:14px;margin:14px 0 10px}
 #hub.chatPanel #ask:focus-within{border-color:#63edac}
 #hub.chatPanel #question{margin:0;border:none;outline:none;box-shadow:none;background:none;font-size:16px;min-width:0;padding:8px}
-#hub.chatPanel #chatPrivacy{font:12px/1.5 system-ui,sans-serif;color:#95bbae}
+#hub.chatPanel #chatOffline{font:12px/1.5 system-ui,sans-serif;color:#95bbae}
 #hub.chatPanel [data-a="clearChat"]{margin-top:10px;font-size:12px}
 #hub.chatPanel [hidden]{display:none}
 @media(max-width:940px){

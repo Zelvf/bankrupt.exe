@@ -291,11 +291,10 @@ function toggleWatch(key,b){
 let useModel=false
 function chatView(){
  useModel=!!data.chatEnabled
- const privacy=useModel?'OpenAI receives your question, the previous question and selected reports. Avoid private details and check the sources.':'Searching saved reports while AI is offline.'
  return `<div id="discussion" aria-live="polite"></div>
  <div id="starters"><p>What would you like to know?</p><div class="tags">${['Banks attacked this week','Reported losses','Which threat groups?','Last 24 hours'].map(s=>btn('prompt',s,'chip')).join('')}</div></div>
- <form id="ask"><input id="question" autocomplete="off" maxlength="500" required placeholder="Ask about a bank or incident…" aria-label="Incident question" aria-describedby="chatPrivacy">${tool('submitQuestion','ArrowRight','Send question')}</form>
- <small id="chatPrivacy">${privacy}</small>
+ <form id="ask"><input id="question" autocomplete="off" maxlength="500" required placeholder="Ask about a bank or incident…" aria-label="Incident question" ${useModel?'':'aria-describedby="chatOffline"'}>${tool('submitQuestion','ArrowRight','Send question')}</form>
+ ${useModel?'':'<small id="chatOffline">Searching saved reports while AI is offline.</small>'}
  ${btn('clearChat','Clear conversation','link')}`
 
 }

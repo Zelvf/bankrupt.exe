@@ -43,7 +43,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  assert.deepEqual(await bubble.boundingBox(),initial)
  await bubble.click()
  await p.waitForSelector('#question')
- assert.doesNotMatch(await p.innerText('#hub'),/gpt[- ]?5/i)
+ assert.doesNotMatch(await p.innerText('#hub'),/gpt[- ]?5|OpenAI receives your question/i)
  const chatPanel=await p.locator('#hub').boundingBox()
  assert.ok(chatPanel.x>=0 && chatPanel.x+chatPanel.width<=width && chatPanel.y>=0)
  await shot('bubble')
