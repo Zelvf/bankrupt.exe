@@ -34,27 +34,39 @@ export async function begin(desk){
 }
 async function exchange(desk,params){
  const {X_CLIENT_ID:id,X_CLIENT_SECRET:secret}=desk.env
+ const fail=async stage=>{await desk.ctx.storage.put('x:diagnostic',stage);throw Error('OAuth exchange failed')}
  const response=await fetch('https://api.x.com/2/oauth2/token',{method:'POST',redirect:'error',
   headers:{Authorization:'Basic '+btoa(id+':'+secret),'Content-Type':'application/x-www-form-urlencoded'},
-  body:new URLSearchParams(params),signal:AbortSignal.timeout(18000)})
- if(!response.ok)throw Error('OAuth rejected')
- const value=await response.json()
+  body:new URLSearchParams({...params,client_id:id}).toString(),signal:AbortSignal.timeout(18000)}).catch(()=>null)
+ if(!response)return fail('network')
+ const value=await response.json().catch(()=>null)
+ if(!response.ok){
+  const reason=['invalid_request','unauthorized_client','invalid_grant','invalid_client','invalid_scope','access_denied','unsupported_grant_type'].includes(value?.error)?value.error:'other'
+  const hint=['redirect','verifier','expired','not valid','client_id','blocked','mismatch','missing'].find(x=>String(value?.error_description||'').toLowerCase().includes(x))
+  return fail('provider '+response.status+' '+reason+' '+(hint||''))
+ }
+ if(!value?.access_token)return fail('no access token')
+ if(!value.refresh_token)return fail('no refresh token')
+ if(!(Number(value.expires_in)>0))return fail('no expiry')
  const granted=new Set((value.scope||'').split(/ +/))
- if(!value.access_token||!value.refresh_token||!(Number(value.expires_in)>0)||!scope.split(' ').every(s=>granted.has(s)))throw Error('Incomplete grant')
+ // A refresh token itself proves offline access. Some grants only echo API scopes.
+ const missing=scope.split(' ').filter(s=>s!=='offline.access'&&!granted.has(s))
+ if(value.scope&&missing.length)return fail('missing scopes '+missing.join(' '))
  const expires=Date.now()+1000*Number(value.expires_in)
- const encrypted=await seal(desk.env,{access:value.access_token,refresh:value.refresh_token})
+ const encrypted=await seal(desk.env,{access:value.access_token,refresh:value.refresh_token}).catch(()=>fail('token protection'))
  await desk.ctx.storage.put('x:grant',{encrypted,expires,connectedAt:Date.now()})
+ await desk.ctx.storage.delete('x:diagnostic')
  return value.access_token
 }
 export async function complete(desk,state,code){
  const pending=await desk.ctx.storage.get('x:pending')
  if(!pending||pending.until<Date.now()||!state||pending.state!==state)return false
  if(!await desk.ctx.storage.delete('x:pending'))return false
- if(!code||code.length>1800)return false
+ if(!code||code.length>1800){await desk.ctx.storage.put('x:diagnostic','missing or invalid code');return false}
  try{
   await exchange(desk,{code,grant_type:'authorization_code',redirect_uri:redirect,code_verifier:pending.verifier})
   return true
- }catch{return false}
+ }catch{if(!await desk.ctx.storage.get('x:diagnostic'))await desk.ctx.storage.put('x:diagnostic','grant persistence');return false}
 }
 export async function accessForPosting(desk){
  const grant=await desk.ctx.storage.get('x:grant')

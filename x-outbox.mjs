@@ -101,7 +101,7 @@ const stamp=d=>fingerprint(d.id+'\n'+d.created+'\n'+d.body)
 export async function inspect(desk){
  const grant=await desk.ctx.storage.get('x:grant')
  const rows=desk.sql.exec('SELECT * FROM x_drafts ORDER BY created DESC,id LIMIT 60').toArray()
- return {mode:releaseAllowsPosts&&desk.env.X_MODE==='approved'?'approved only':'preview only',configured:configured(desk.env),connected:!!grant,connectedAt:grant?.connectedAt,
+ return {diagnostic:await desk.ctx.storage.get('x:diagnostic'),mode:releaseAllowsPosts&&desk.env.X_MODE==='approved'?'approved only':'preview only',configured:configured(desk.env),connected:!!grant,connectedAt:grant?.connectedAt,
   drafts:await Promise.all(rows.map(async d=>({...JSON.parse(d.body),created:d.created,state:d.state,remote:d.remote,approval:await stamp(d)})))}
 }
 // Only the cron handler can reach this path. An approved digest binds the exact
