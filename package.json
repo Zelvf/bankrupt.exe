@@ -9,7 +9,7 @@
     "dev": "wrangler dev",
     "deploy": "npm run build && wrangler deploy",
     "preview": "node preview.cjs",
-    "check": "node auto-test.mjs && node intelligence-test.mjs && npm run build && node services-test.mjs && node forecast-test.mjs && node desk-test.mjs && node x-test.mjs && node x-monitor-test.mjs && node telegram-test.mjs && node news-test.mjs && node verification-test.mjs && node reviewed-test.mjs && node library-test.mjs && node gnews-test.mjs && node editorial-test.mjs && node bulletins-test.mjs && node post-drafts-test.mjs && node telegram-publish-test.mjs && node finance-coverage-test.mjs",
+    "check": "node auto-test.mjs && node intelligence-test.mjs && npm run build && node services-test.mjs && node forecast-test.mjs && node desk-test.mjs && node x-test.mjs && node x-monitor-test.mjs && node telegram-test.mjs && node news-test.mjs && node verification-test.mjs && node reviewed-test.mjs && node library-test.mjs && node gnews-test.mjs && node editorial-test.mjs && node bulletins-test.mjs && node post-drafts-test.mjs && node telegram-publish-test.mjs && node finance-coverage-test.mjs && node bank-coverage-test.mjs",
     "test:terminal": "node terminal-test.cjs",
     "test:workspace": "node workspace-test.cjs"
   },

@@ -4,8 +4,9 @@ import {quoteButton,quoteComment,quoteSection} from './quote-comment.mjs'
 // The receiver controls all links, labels, buttons and destinations.
 import {formatDraft} from './draft-format.mjs'
 import {banks} from './signals.mjs'
+import {researchBanks} from './bank-coverage.mjs'
 import {bankAccounts} from './x-rules.mjs'
-const known=new Set([...banks.map(b=>b[0]),...bankAccounts.values(),'Crédit Mutuel Arkéa'])
+const known=new Set([...banks.map(b=>b[0]),...researchBanks.map(b=>b[0]),...bankAccounts.values(),'Crédit Mutuel Arkéa'])
 const types=new Set(['Ransomware','Theft','Data exposure','Disruption','Cyber incident','Service notice','Investigation','Sector context'])
 const lanes=new Set(['Bank lead','Context','Financial services','Service notice','Check claim','Possible update','Unverified lead'])
 const aiClaims=new Set(['AI disputed','Possible defensive AI','AI mentioned · unverified'])
