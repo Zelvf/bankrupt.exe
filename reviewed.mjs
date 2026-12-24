@@ -1,4 +1,4 @@
-// Editorial review of bank disclosures and reporting from 24 Nov through
+// Editorial review of bank disclosures and reporting from 23 Nov through
 // 24 Dec 2026. Store the publication time, never the time of this import.
 // Midnight UTC denotes a date-only document. Keep translated titles concise.
 const source=(date,lang,source,link,title)=>({
@@ -14,7 +14,7 @@ function entry(id,org,c,cat,confidence,impact,reports,fields={}){
   evidence:confidence==='Disclosed'?'Reviewed bank or regulator disclosure. Dates follow the linked publications.':'Reviewed coverage from multiple publishers. Dates follow the linked publications.',
   ...fields}
 }
-export const reviewVersion='2026-12-24.3'
+export const reviewVersion='2026-12-24.4'
 export const reviewed=[
  entry('indian_bank','Indian Bank','IN','Disruption','Corroborated',
   'Indian Bank took internet banking offline after a surge of malicious bot traffic. It restored access on December 23. Mobile banking remained available.',[
@@ -112,6 +112,10 @@ export const reviewed=[
   source('2026-11-24T17:36:02+09:00','en','Seoul Economic Daily','https://en.sedaily.com/finance/2026/11/24/hana-savings-bank-says-hackers-leaked-data-of-552-customers','Hana Savings Bank says a breach affected 552 customers'),
   source('2026-11-24T19:53:00+09:00','ko','MoneyToday','https://www.mt.co.kr/amp/finance/2026/11/24/2026112419460277457','Hana Savings Bank discloses a mobile verification breach')
  ],{aliases:['하나저축은행'],customers:552}),
+ entry('delubac_fr','Banque Delubac & Cie','FR','Data breach','Disclosed',
+  'The bank detected an intrusion on November 20 and confirmed that some customer data leaked. The attackers failed to complete fraudulent transactions. The bank temporarily suspended online access and transfers.',[
+  source('2026-11-23','fr','Banque Delubac & Cie','https://www.delubac.com/actualites/presse/intrusion-informatique-la-banque-delubac-cie-a-rapidement-maitrise-lincident/','Banque Delubac confirms customer data exposure after intrusion')
+ ],{aliases:['Banque Delubac','Delubac & Cie'],attackDate:'2026-11-20'}),
  entry('boi_20261224','Bank of India','IN','Disruption','Disclosed',
   'Bank of India detected an attempted cyberattack in its Universal Application. It temporarily paused fund transfers and the addition of new payees across retail internet, mobile and corporate internet banking. The bank was investigating whether a few customers’ login credentials were compromised.',[
   source('2026-12-24T19:48:13+05:30','en','Bank of India via NSE','https://nsearchives.nseindia.in/corporate/BANKINDIA2_24122026194751_SKM_36726122414200.pdf','Bank of India pauses digital transfers after attempted cyberattack'),

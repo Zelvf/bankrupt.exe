@@ -75,7 +75,7 @@ for(const org of ['BOI','Bank of India','बैंक ऑफ इंडिया'
 console.log('India disclosures passed. One attempted attack, CSB excluded from counts, aliases and follow-up suppression checked.')
 
 // Regional-language reports about the same event must not generate fresh pins.
-for(const id of ['B_interbank_pe','B_easybank_at','B_cajamar_es','B_resona_jp','B_hana_savings','B_korea_investment']){
+for(const id of ['B_interbank_pe','B_easybank_at','B_cajamar_es','B_resona_jp','B_delubac_fr','B_hana_savings','B_korea_investment']){
  const record=reviewed.find(r=>r.id===id)
  assert.ok(record)
  const other={...record,id:'Valready',org:record.aliases[0],aliases:[],verified:true,
