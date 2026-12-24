@@ -67,7 +67,8 @@ const built=await build({stdin:{contents:"export * from './x-monitor.mjs';export
  b.onLoad({filter:/x-rules\.mjs$/},args=>({contents:readFileSync(args.path,'utf8').replace('releaseAllowsMonitoring=false','releaseAllowsMonitoring=true')}))
 }}],format:'esm',bundle:true,write:false})
 const mock=await import('data:text/javascript;base64,'+Buffer.from(built.outputFiles[0].contents).toString('base64'))
-for(const diff of [{X_WATCH_UNTIL:iso(now-1)},{X_WATCH_UNTIL:iso(now+86400000)},{X_WATCH_FROM:iso(now+30000)},{X_WATCH_APPROVAL:''},{X_STREAM_BEARER:''},{X_WATCH_PROFILE:'bad'},{X_WATCH_MAX_POSTS:'0'}])assert.equal(mock.settings({...env,...diff},now),null)
+for(const diff of [{X_WATCH_UNTIL:iso(now-1)},{X_WATCH_UNTIL:iso(now+86400000)},{X_WATCH_FROM:iso(now+30000)},{X_WATCH_APPROVAL:''},{X_STREAM_BEARER:''},{X_WATCH_PROFILE:'bad'},{X_WATCH_MAX_POSTS:'0'},{X_WATCH_MAX_POSTS:'201'}])assert.equal(mock.settings({...env,...diff},now),null)
+assert.equal(mock.settings({...env,X_WATCH_MAX_POSTS:'200',X_WATCH_UNTIL:iso(now-60000+86400000)},now).cap,200)
 let active=[],streams=0,writes=0,rate=false
 globalThis.fetch=async(url,opts)=>{
  requests++

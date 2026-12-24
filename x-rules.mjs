@@ -31,6 +31,6 @@ export function settings(env,now=Date.now()){
  if(!releaseAllowsMonitoring||env.X_WATCH_APPROVAL!=='approved'||
     !env.X_STREAM_BEARER||!env.X_OWNER_KEY||!['pilot','extended'].includes(env.X_WATCH_PROFILE))return null
  const from=Date.parse(env.X_WATCH_FROM),until=Date.parse(env.X_WATCH_UNTIL),cap=Number(env.X_WATCH_MAX_POSTS)
- if(!(from<=now&&now<until&&until-from<=86400000&&Number.isSafeInteger(cap)&&cap>0&&cap<=5000))return null
+ if(!(from<=now&&now<until&&until-from<=86400000&&Number.isSafeInteger(cap)&&cap>0&&cap<=200))return null
  return {from,until,cap,profile:env.X_WATCH_PROFILE}
 }
