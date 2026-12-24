@@ -4,6 +4,7 @@
 // matching to headline/description, never pass article bodies or media through.
 import {cleanText,relevant,markets} from './news-sources.mjs'
 import {canonical} from './incident.mjs'
+import {routes} from './direct.mjs'
 import {initService,stageService,pruneService,serviceSearches,serviceWatch} from './service-sources.mjs'
 export {serviceWatch}
 const minute=60000,day=1440*minute,quota=1000
@@ -52,12 +53,14 @@ const one=(sql,q,...args)=>sql.exec(q,...args).toArray()[0]
 function init(sql){
  initService(sql)
  sql.exec(`CREATE TABLE IF NOT EXISTS gnews_log(slot INTEGER PRIMARY KEY,at INTEGER,topic TEXT,status INTEGER,seen INTEGER,added INTEGER,overlap INTEGER,resume INTEGER);
+ CREATE TABLE IF NOT EXISTS investigation(identity TEXT PRIMARY KEY,checked INTEGER);
+ CREATE TABLE IF NOT EXISTS search_pages(topic TEXT PRIMARY KEY,query TEXT,start INTEGER,until INTEGER,page INTEGER,checked INTEGER);
  CREATE INDEX IF NOT EXISTS gnews_time ON gnews_log(at);
  CREATE TABLE IF NOT EXISTS gnews_sources(link TEXT PRIMARY KEY,at INTEGER);
  CREATE INDEX IF NOT EXISTS gnews_on ON gnews_sources(at)`)
 }
 const titleKey=t=>t.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')
-function stage(sql,world,articles,now){
+function stage(sql,world,articles,now,from,until){
  const known=new Set(),titles=new Set()
  for(const i of world.items){
   // Prefer a direct, full publisher link over an index redirect.
@@ -66,21 +69,71 @@ function stage(sql,world,articles,now){
  }
  let added=0,overlap=0
  for(const a of articles){
-  const item=article(a,world.since,now)
+  const item=article(a,from,until)
   if(!item)continue
   const k=titleKey(item.title)
   if(known.has(item.link)||titles.has(k)||one(sql,'SELECT 1 FROM news_queue WHERE link=? OR titlekey=? LIMIT 1',item.link,k)){
    overlap++;continue
   }
   known.add(item.link);titles.add(k)
-  world.items.push(item)
+  world.items.push({...item,recovered:Date.parse(item.date)<world.since})
   sql.exec('INSERT OR IGNORE INTO gnews_sources VALUES(?,?)',item.link,now)
   added++
  }
  return {added,overlap}
 }
-// Preserve 960 total slots/day. 240 global English, 240 market searches,
-// 432 other multilingual searches and 48 service checks. No new subscription.
+// 960 slots per UTC day, including recovery and evidence searches.
+const globalSearches=[
+ ['se-asia','(bank OR banks OR ธนาคาร OR ធនាគារ OR "ngân hàng") AND (hackers OR cyberattack OR breached OR แฮก OR โจมตี OR លួច OR "tấn công")'],
+ ['africa','(bank OR banks OR benki OR banque) AND (Kenya OR Ghana OR Nigeria OR Uganda OR Africa OR Tanzania) AND (cyberattack OR hacked OR cyberattaque OR udukuzi OR breach)'],
+ ['latam','(banco OR bancoop OR Interbank OR bancaria) AND (Perú OR Argentina OR Chile OR Colombia OR México OR Ecuador) AND (hackeo OR ciberataque OR intrusión OR "amenaza digital")'],
+ ['regulators','(banks OR banking) AND (governor OR regulator OR "central bank") AND (hacked OR hackers OR infiltrated OR unauthorized OR cyberattack OR breach)'],
+ ['korea','(은행 OR 저축은행 OR "savings bank") AND (해킹 OR 개인정보 OR 침해 OR 유출 OR breach OR hacked)'],
+ ['europe','(bank OR banque OR banca OR banco OR BAWAG OR Cajamar) AND (intrusion OR "unbefugter Zugriff" OR "acceso no legítimo" OR Cyberangriff OR ciberataque OR cyberattaque)']
+]
+const recoveryTopics=[...topics,...globalSearches]
+// Rotate disjoint groups every 15 min. Every six hours run all search groups
+// over the last week. Four older slices together cover days 7–30 daily.
+export function recoveryPlan(j,now){
+ const offset=j%240,block=Math.floor(j/240)%4
+ const make=(name,idx,days,to=0)=>{
+  const [key,q]=recoveryTopics[idx%recoveryTopics.length]
+  return {topic:name+'-'+key,q,from:now-days*day,until:now-to*day,route:name}
+ }
+ if(j%10===1)return make('24h',Math.floor(j/10),1)
+ const i=Math.floor(offset/10)
+ if(j%10===3&&i<recoveryTopics.length)return make('7d',i,7)
+ if(j%10===5&&i<recoveryTopics.length){
+  const midnight=Math.floor(now/day)*day
+  const high=midnight+day-[7,13,19,25][block]*day
+  return {...make('30d',i,30),from:Math.max(now-30*day,high-7*day),until:high}
+ }
+}
+function investigate(sql,now){
+ // Search the same market on a different transport after repeated failures.
+ const failure=one(sql,`SELECT f.source,f.lang FROM news_feeds f JOIN coverage_routes c USING(source)
+ LEFT JOIN investigation i ON i.identity='feed:'||f.source
+ WHERE c.fails>=2 AND f.source NOT LIKE 'GNews · %' AND (i.checked IS NULL OR i.checked<?)
+ ORDER BY c.started LIMIT 1`,now-3600000)
+ if(failure){
+  const name=routes.find(r=>r[0]===failure.source)?.[4]||failure.source.split(' · ')[1]
+  const m=marketSearches.find(r=>r[0]===failure.source)
+  const q=name?'"'+name+'" AND (breach OR hack OR cyberattack OR intrusion OR ransomware OR "unauthorized access")':
+   m?.[2]||recoveryTopics.find(([region])=>region.split('-').includes(failure.lang))?.[1]||topics[0][1]
+  return {identity:'feed:'+failure.source,route:'backup',topic:'backup',q,from:now-day,until:now}
+ }
+ const pending=one(sql,`SELECT v.identity,json_extract(v.body,'$.org') org FROM v_signals v
+  LEFT JOIN investigation i ON v.identity=i.identity
+  WHERE v.matched IS NULL AND v.stamp>? AND (i.checked IS NULL OR i.checked<?)
+  ORDER BY (i.checked IS NULL) DESC,v.stamp DESC LIMIT 1`,now-30*day,now-12*3600000)
+ if(pending){
+  const name=String(pending.org).replace(/[^\p{L}\p{M}\p{N} .&'-]/gu,' ').trim().slice(0,65)
+  if(name.length>=3)return {identity:pending.identity,topic:'follow-up',route:'follow-up',
+   q:'"'+name+'" AND (cyberattack OR breach OR hacked OR intrusion OR attack OR cyberattaque OR ciberataque OR hack OR ransomware)',from:now-30*day,until:now}
+ }
+ const backlog=one(sql,'SELECT * FROM search_pages WHERE checked>? ORDER BY checked LIMIT 1',now-day)
+ if(backlog)return {...backlog,route:'more',q:backlog.query,from:backlog.start}
+}
 // For countries outside the index's country filters search by names globally.
 const outside={
  NG:'(Nigeria OR Nigerian OR Lagos OR Zenith OR GTBank)',
@@ -113,6 +166,8 @@ export async function ingestGNews(sql,env,world,now=Date.now()){
  const slot=Math.floor(now/minute)
  if(slot%3===2)return
  const j=Math.floor(slot/3)*2+slot%3
+ const plan=recoveryPlan(j,now)||(j%20===7&&investigate(sql,now))
+ if(plan)return search(sql,env,world,now,slot,plan.topic,plan.q,null,false,plan)
  const [topic,q,market]=schedule(j)
  await search(sql,env,world,now,slot,topic,q,market,j%20===19)
 }
@@ -130,7 +185,7 @@ export async function recoverMarkets(sql,env,world){
   await search(sql,env,world,Date.now(),-1-i,market[0],market[2],market,false)
  }
 }
-async function search(sql,env,world,now,slot,topic,q,market,service){
+async function search(sql,env,world,now,slot,topic,q,market,service,plan){
  const last=one(sql,'SELECT status,resume FROM gnews_log ORDER BY at DESC LIMIT 1')
  if(last?.resume>now)return
  const start=Math.floor(now/day)*day
@@ -138,12 +193,16 @@ async function search(sql,env,world,now,slot,topic,q,market,service){
  if(!one(sql,'INSERT OR IGNORE INTO gnews_log VALUES(?,?,?,0,0,0,0,?) RETURNING slot',slot,now,topic,now+20000))return
  if(slot>=0&&slot%60===0){
   pruneService(sql,now)
+  sql.exec('DELETE FROM investigation WHERE checked<?',now-31*day)
+  sql.exec('DELETE FROM search_pages WHERE checked<?',now-day)
   sql.exec('DELETE FROM gnews_log WHERE at<?',now-14*day)
   sql.exec('DELETE FROM gnews_sources WHERE at<? AND link NOT IN (SELECT link FROM v_signals WHERE matched IS NOT NULL)',now-14*day)
  }
+ const from=plan?.from??world.since,until=plan?.until??now
  const url=new URL('https://gnews.io/api/v4/search')
- url.search=new URLSearchParams({q:queryText(q),from:new Date(world.since).toISOString(),sortby:'publishedAt',max:'25',
+ url.search=new URLSearchParams({q:queryText(q),from:new Date(from).toISOString(),sortby:'publishedAt',max:'25',
   in:'title,description',nullable:'description,content,image',truncate:'content'})
+ if(plan){url.searchParams.set('to',new Date(until).toISOString());url.searchParams.set('page',String(plan.page||1))}
  if(market?.[3]){
   url.searchParams.set('country',market[3])
   url.searchParams.set('lang',market[1])
@@ -168,7 +227,14 @@ async function search(sql,env,world,now,slot,topic,q,market,service){
      if(item)stageService(sql,item)
     }
    }else{
-    const stats=stage(sql,world,data.articles,now)
+    const stats=stage(sql,world,data.articles,now,from,until)
+    if(plan?.identity)sql.exec('INSERT OR REPLACE INTO investigation VALUES(?,?)',plan.identity,now)
+    if(plan){
+     const page=plan.page||1
+     if(plan.page)sql.exec('DELETE FROM search_pages WHERE topic=?',topic)
+     if(seen===25&&page<40&&data.totalArticles>25*page)
+      sql.exec('INSERT OR IGNORE INTO search_pages VALUES(?,?,?,?,?,?)',topic,q,from,until,page+1,now)
+    }
     added=stats.added;overlap=stats.overlap
    }
   }
@@ -176,7 +242,7 @@ async function search(sql,env,world,now,slot,topic,q,market,service){
   status=0;resume=now+(last?.status===0?15:3)*minute
  }
  sql.exec('UPDATE gnews_log SET status=?,seen=?,added=?,overlap=?,resume=? WHERE slot=?',status,seen,added,overlap,resume,slot)
- world.checks.push({source:market?topic:'GNews · '+topic,lang:market?.[1]||'mul',ok:status===200,seen,via:'GNews',detail:status===200?'':'Search '+(status||'unavailable')})
+ world.checks.push({source:market?topic:'GNews · '+(plan?.route||topic),lang:market?.[1]||'mul',ok:status===200,seen,via:'GNews',detail:status===200?'':'Search '+(status||'unavailable')})
 }
 export function gnewsStatus(sql,env,now=Date.now()){
  if(!env.GNEWS_API_KEY)return {configured:false}

@@ -81,8 +81,9 @@ export function enrich(desk,item,now){
 }
 export function alertArt(desk,id,now){
  if(!desk.snapshotData)return
- const r=rowsFor(desk,now).find(x=>x.id===id)
- if(r)return {art:caseArt([r],null,now),expires:deadline([r])}
+ const r=supportedCases(feedRows(desk.snapshotData()),now).find(x=>x.id===id)
+ if(r&&r.reports.every(p=>safeSource(p.link))&&currentReports(r.reports,now))
+  return {art:caseArt([r],null,now),expires:deadline([{reports:r.reports}])}
 }
 export function onDemand(desk,op,now){
  const {sql}=desk

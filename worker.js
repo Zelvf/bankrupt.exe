@@ -22,6 +22,8 @@ import {queueAlerts} from './research-alerts.mjs'
 // Never infer withdrawal from an item rolling out of RSS.
 const withdrawn=new Set([])
 import {collect} from './collect.mjs'
+import {collectDirect} from './direct.mjs'
+import {coverageReview,coverageStatus,indexCases} from './coverage.mjs'
 import {snapshot,reviewVersion} from './pipeline.js'
 export class Desk extends DurableObject{
  sql=this.ctx.storage.sql
@@ -41,10 +43,14 @@ export class Desk extends DurableObject{
  // available to installations without a GNews subscription.
  const indexed=!!(world&&this.env.GNEWS_API_KEY)
  if(world)world.filingHistory=new Set(this.sql.exec("SELECT source FROM news_feeds WHERE source LIKE 'SEC EDGAR · %'").toArray().map(r=>r.source))
- const {rows,errors,posts}=await collect(slot,indexed||(await this.ctx.storage.get('nextSearch')||0)>Date.now(),world,this.env.SEC_CONTACT)
+ if(world)world.checkedRoutes=new Set(this.sql.exec("SELECT source FROM news_routes WHERE via='Direct'").toArray().map(r=>r.source))
+ const skip=indexed||(await this.ctx.storage.get('nextSearch')||0)>Date.now()
+ const [{rows,errors,posts}]=await Promise.all([collect(slot,skip,world,this.env.SEC_CONTACT),world&&collectDirect(slot,world)])
  if(world?.pause)await this.ctx.storage.put('nextSearch',world.pause)
  if(world){
   try{await ingestGNews(this.sql,this.env,world);await recoverMarkets(this.sql,this.env,world)}catch{console.warn("GNews unavailable")}
+  const known=indexCases(this.snapshotData()).links
+  world.items=world.items.filter(i=>!known.has(i.link)).map(i=>({...i,investigate:true}))
   try{this.ctx.storage.transactionSync(()=>stageNews(this.sql,world))}
   catch{console.warn('World news staging unavailable.')}
   try{await editNews(this.sql,this.env.AI)}catch{console.warn('World news editing unavailable.')}
@@ -85,6 +91,7 @@ export class Desk extends DurableObject{
  }
  this.cache=null
  }
+ coverageReview(this.sql,this.snapshotData())
  this.sql.exec('insert or replace into runs values(?,?)',at,JSON.stringify({slot,at,errors,count,added,revised,events,total:this.sql.exec('select count(*) n from reports').one().n}))
  })
  this.forecast()
@@ -109,7 +116,7 @@ export class Desk extends DurableObject{
   FROM research_alerts a LEFT JOIN tg_delivery t ON t.id IN ('research:'||a.gid,'group:research:'||a.gid)
   WHERE a.seen>? ORDER BY a.seen DESC LIMIT 200`,Date.now()-86400000).toArray()
  const confirmedDelivery=this.sql.exec("SELECT id,state FROM tg_delivery WHERE id LIKE '%verified:%' ORDER BY attempt DESC LIMIT 30").toArray()
- return {contextDelivery,confirmedDelivery,commands:commandStatus(this.sql),editorial:editorialStatus(this.sql),gnews:gnewsStatus(this.sql,this.env),...await inspect(this),monitor:monitorStatus(this),telegram:telegramStatus(this),news:newsStatus(this.sql),verification:verificationStatus(this.sql)}}
+ return {contextDelivery,confirmedDelivery,coverage:coverageStatus(this.sql),commands:commandStatus(this.sql),editorial:editorialStatus(this.sql),gnews:gnewsStatus(this.sql,this.env),...await inspect(this),monitor:monitorStatus(this),telegram:telegramStatus(this),news:newsStatus(this.sql),verification:verificationStatus(this.sql)}}
  async excludedAuthor(){return (await this.ctx.storage.get('x:grant'))?.owner||null}
  async researchBatch(items){
   const ack=this.ctx.storage.transactionSync(()=>{

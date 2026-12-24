@@ -2,6 +2,7 @@ import {quoteButton,quoteSection} from './quote-comment.mjs'
 import {initPublishing} from './telegram-publish.mjs'
 import {enrich,alertArt} from './bulletins.mjs'
 import {initEditorial,nextEditorial} from './editorial.mjs'
+import {nextCoverage} from './coverage.mjs'
 import {enabled,nextVerified,initVerification} from './verification.mjs'
 import {initNews,nextNews} from './news.mjs'
 import {initAlerts,nextAlert} from './research-alerts.mjs'
@@ -131,10 +132,16 @@ function nextMessage(desk,c,now){
  if(news){
   const body=telegramMessage(c.chat,news.draft,c.group,news.comment)
   if(body&&news.draft.related)body.reply_markup.inline_keyboard.push([{text:'Related X lead · Unverified',url:news.draft.related}])
-  if(body)body.text+='\n\n'+news.context
+  if(body)body.text=(verified?'🚨 VERIFIED · Bankrupt.exe\n\n':'')+body.text+'\n\n'+news.context
   const article=verified?alertArt(desk,news.draft.incident,now):undefined
   if(article)article.tweet=news.draft.text
   return {id:news.id,body,article}
+ }
+ const signal=verified&&nextCoverage(sql,prefix,since,now)
+ if(signal){
+  const body={chat_id:c.chat,text:signal.text,link_preview_options:{is_disabled:true},allow_paid_broadcast:false}
+  if(signal.link)body.reply_markup={inline_keyboard:[[{text:'Check source',url:signal.link}]]}
+  return {id:signal.id,body}
  }
  let article
  for(let n=0;n<4;n++){

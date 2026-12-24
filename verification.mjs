@@ -5,11 +5,12 @@ import {issuer} from './x-evidence.mjs'
 import {formatDraft} from './draft-format.mjs'
 import {eventKey} from './news-editor.mjs'
 import {isBank} from './bank-targets.mjs'
+import {indexCases,priorCase} from './coverage.mjs'
 import countries from './public/countries.json' with {type:'json'}
 
 const day=86400000
 const categories=new Set(['Intrusion','Data breach','Ransomware','Disruption','Data theft'])
-const directory=[...banks,['Maybank','MY','Malayan Banking'],['Westpac','AU'],['Commonwealth Bank','AU','CommBank'],
+const directory=[...banks,['Banque Delubac & Cie','FR','Banque Delubac','Delubac & Cie'],['Bank of Montreal','CA','BMO'],['Standard Chartered','GB','Standard Chartered Bank'],['Maybank','MY','Malayan Banking'],['Westpac','AU'],['Commonwealth Bank','AU','CommBank'],
  ['Nationwide','GB','Nationwide Building Society'],['Crédit Mutuel Arkéa','FR','Arkéa']]
 const fold=s=>s.normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')
 const aliases=new Map(directory.flatMap(([org,c,...names])=>[org,...names].map(n=>[fold(n),{org,c}])))
@@ -53,7 +54,7 @@ function save(sql,s){
 const supported=(v,text)=>typeof v==='string'&&v.trim().length>1&&v.length<=380&&text.includes(v.trim())
 function countryMention(code,text,lang,place){
  if(!Object.hasOwn(countries,code)||!/^([A-Z]{2})$/.test(code))return false
- const words=[countries[code][0],...({ES:['español','española'],FR:['français','française'],DE:['deutsche','deutscher'],PT:['português','portuguesa'],BR:['brasileiro','brasileira'],IN:['Indian'],GB:['British'],US:['American'],TW:['Taiwanese','臺灣'],JP:['Japanese']}[code]||[])]
+ const words=[countries[code][0],...({KH:['Cambodian','Cambodge','កម្ពុជា'],ES:['español','española'],FR:['français','française'],DE:['deutsche','deutscher'],PT:['português','portuguesa'],BR:['brasileiro','brasileira'],IN:['Indian'],GB:['British'],US:['American'],TW:['Taiwanese','臺灣'],JP:['Japanese']}[code]||[])]
  try{words.push(new Intl.DisplayNames([lang],{type:'region',fallback:'none'}).of(code))}catch{}
  if(supported(place,text)&&words.some(x=>x&&fold(x)===fold(place)))return true
  const clean=' '+text.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{M}]+/gu,' ')+' '
@@ -72,6 +73,7 @@ function amounts(f,text){
  }
  return values
 }
+const isNamedBank=(org,title)=>isBank({id:'new',org,title})&&!/^(several |multiple |many )?banks (in|of) | banks$/i.test(org)
 export function newsSignal(sql,item,answer,language){
  const f=answer.facts
  const raw=item.title+' '+item.summary
@@ -80,17 +82,27 @@ export function newsSignal(sql,item,answer,language){
     !supported(f.name,raw)||!['incident','disclosure','recovery'].includes(f.stage))return false
  if(/\b(?:alleged|rumou?r|suspected|reportedly attempted|attempted|denies|denied|no evidence|unconfirmed|simulation|unverified|claimed|claims|third.party|vendor|supplier|phishing|drill|hoax|avoided|blocked|exercise)\b/i.test(item.title+' '+f.evidence))return false
  const known=aliases.get(fold(f.name))
- if(!known&&/^[a-z .&'-]+$/i.test(f.name)&&key(f.name)!==key(f.bank))return false
- if(known&&fold(known.org)!==fold(f.bank)&&aliases.get(fold(f.bank))?.org!==known.org)return false
- const org=known?.org||f.bank
- if(!/^[\p{L}\p{M}\d &'’().-]{3,90}$/u.test(org)||/^(the )?(banks?|banco|banque|credit union|unknown bank|unnamed bank)$/i.test(org))return false
- if(!known&&(!isBank({id:'new',org,title:item.title})||!countryMention(f.country,raw,item.lang,f.place)))return false
  const country=known?.c||f.country
  if(!Object.hasOwn(countries,country)||!/^([A-Z]{2})$/.test(country)||known&&f.country&&f.country!==country)return false
+ const aggregate=f.aggregate===true
+ if(aggregate){
+  // A sector event requires a country, an identified authority and two reports.
+  if(!item.screened||!supported(f.regulator,raw)||!/(governor|central bank|national bank|regulator|banco central|banque centrale|央行|中央銀行|មុខងារ|ធនាគារជាតិ)/iu.test(f.regulator)||
+   !/banks|bancos|banques|banken|ngân hàng|銀行|은행|ធនាគារ/iu.test(f.name)||
+   !countryMention(country,raw,item.lang,f.place)||fold(f.bank)!==fold('Banks in '+countries[country][0]))return false
+ }else{
+  if(!known&&/^[a-z .&'-]+$/i.test(f.name)&&key(f.name)!==key(f.bank))return false
+  if(known&&fold(known.org)!==fold(f.bank)&&aliases.get(fold(f.bank))?.org!==known.org)return false
+  if(!known&&(!isNamedBank(f.bank,item.title)||!countryMention(country,raw,item.lang,f.place)))return false
+ }
+ const org=aggregate?'Banks in '+countries[country][0]:known?.org||f.bank
+ if(!/^[\p{L}\p{M}\d &'’().-]{3,90}$/u.test(org)||/^(the )?(banks?|banco|banque|credit union|unknown bank|unnamed bank)$/i.test(org))return false
+ const direct=!!(item.direct&&item.screened&&item.firsthand&&item.bank===org&&!aggregate&&
+   new Map([['Resona Bank','www.resona-gr.co.jp'],['Banque Delubac & Cie','www.delubac.com'],['Bank of Montreal','newsroom.bmo.com'],['Standard Chartered','www.sc.com']]).get(org)===new URL(item.link).hostname)
  const attackDate=/^\d{4}-\d\d-\d\d$/.test(f.attackDate)&&raw.includes(f.attackDate)?f.attackDate:''
- if(attackDate&&!(Date.parse(attackDate)<=Date.parse(item.date)&&Date.parse(attackDate)>Date.parse(item.date)-30*day))return false
- const article={title:item.title,source:item.source,link:item.link,date:item.date,lang:item.lang}
- save(sql,{org,country,cat:f.category,attackDate,publisher:publisherId,stage:f.stage,article,language,
+ if(attackDate&&!(Date.parse(attackDate)<=Date.parse(item.date)))return false
+ const article={title:item.title,source:item.source,link:item.link,date:item.date,lang:item.lang,...(item.dateOnly?{dateOnly:true}:{})}
+ save(sql,{org,country,aggregate,official:direct,document:direct,screened:item.screened,newDisclosure:item.newDisclosure,cat:f.category,attackDate,publisher:publisherId,stage:f.stage,article,language,
   ...amounts(f,raw),tweet:answer.text})
  return true
 }
@@ -124,7 +136,7 @@ const corroborates=(a,b)=>a.publisher!==b.publisher&&a.cat===b.cat&&compatible(a
 function summary(group){
  const best=group.find(s=>s.official)||group[0]
  const reports=group.map(s=>s.article).sort((a,b)=>b.date.localeCompare(a.date))
- const evidence=best.official?'The monitored bank account explicitly disclosed an attack on its own systems.':
+ const evidence=best.document?'The bank published a disclosure on its own website.':best.official?'The monitored bank account explicitly disclosed an attack on its own systems.':
   'Two distinct publishers reported the same bank, country and attack category within 72 hours. Automated corroboration cannot rule out shared sourcing.'
  const facts={}
  for(const field of ['money','customers']){
@@ -133,7 +145,7 @@ function summary(group){
  }
  if(facts.money)facts.loss=facts.money[0]+' '+facts.money[1].toLocaleString('en-US')
  return {org:best.org,c:[best.country],cat:best.cat,sector:'Finance',coverage:'Feed',actor:'Unknown',motive:'Unknown',
-  attackDate:group.find(s=>s.attackDate)?.attackDate,verified:true,confidence:best.official?'Bank disclosure':'Corroborated',evidence,publishers:new Set(group.map(s=>s.publisher)).size,
+  aggregate:!!best.aggregate,attackDate:group.find(s=>s.attackDate)?.attackDate,verified:true,confidence:best.official?'Bank disclosure':'Corroborated',evidence,publishers:new Set(group.map(s=>s.publisher)).size,
   title:best.org+' · '+best.cat,date:reports.at(-1).date.slice(0,10),reports,
   impact:best.org+' · '+best.cat+'. '+evidence,...facts}
 }
@@ -149,29 +161,36 @@ function notice(group,id,post){
 // Evidence remains private until it reaches a publication threshold.
 export function reconcile(sql,previous,now=Date.now()){
  sql.exec('DELETE FROM v_context WHERE stamp<?',now-day)
- sql.exec('DELETE FROM v_signals WHERE matched IS NULL AND stamp<?',now-7*day)
+ sql.exec('DELETE FROM v_signals WHERE matched IS NULL AND stamp<?',now-31*day)
  const waiting=sql.exec('SELECT * FROM v_signals WHERE matched IS NULL ORDER BY stamp DESC').toArray()
  let changed=false
  const used=new Set()
+ const index=indexCases(previous)
  for(const row of waiting){
   if(used.has(row.link))continue
   const first=JSON.parse(row.body)
   const pool=waiting.filter(x=>x.identity===row.identity&&!used.has(x.link)).map(x=>JSON.parse(x.body))
-  const recent=sql.exec('SELECT * FROM v_cases WHERE identity=? AND created>? ORDER BY created DESC',row.identity,now-14*day).toArray()
+  const recent=sql.exec('SELECT * FROM v_cases WHERE identity=? AND created>? ORDER BY created DESC',row.identity,now-31*day).toArray()
   const existing=recent.find(c=>{
    const entries=JSON.parse(c.body)
    const prior=entries.find(s=>s.attackDate)||entries[0]
-   return compatible(first,prior)&&(first.cat===prior.cat||first.stage!=='incident'||[first.cat,prior.cat].includes('Intrusion'))
+   return compatible(first,prior)&&(first.attackDate&&first.attackDate===prior.attackDate||Math.abs(row.stamp-Date.parse(prior.article.date))<14*day)&&(first.cat===prior.cat||first.stage!=='incident'||[first.cat,prior.cat].includes('Intrusion'))
   })
   if(!existing&&!first.official&&!pool.some(s=>corroborates(first,s)))continue
   const group=existing?JSON.parse(existing.body):[]
   const anchor=group.find(s=>s.attackDate)||group[0]||first
   const dated=anchor.attackDate||pool.find(s=>s.attackDate&&corroborates(first,s))?.attackDate
   const matches=pool.filter(s=>(!dated||!s.attackDate||s.attackDate===dated)&&compatible(anchor,s)&&s.cat===first.cat&&Math.abs(Date.parse(s.article.date)-row.stamp)<=3*day)
-  const legacy=!existing&&previous?.events?.find(r=>!r.verified&&isBank(r)&&key(r.org)===row.identity&&
-   r.c.includes(first.country)&&Math.abs(Date.parse(r.date)-row.stamp)<14*day&&
-   (r.cat===first.cat||[r.cat,first.cat].includes('Intrusion')))
-  const id=existing?.id||legacy?.id||'V'+crypto.randomUUID().replaceAll('-','')
+  const legacy=!existing&&matches.map(s=>priorCase(index,s)).find(Boolean)
+  if(legacy){
+   // Retain the curated description and the original alert, even across aliases.
+   for(const s of matches){
+    sql.exec('UPDATE v_signals SET matched=? WHERE link=?',legacy,s.article.link)
+    used.add(s.article.link)
+   }
+   continue
+  }
+  const id=existing?.id||'V'+crypto.randomUUID().replaceAll('-','')
   const before=group.length
   for(const s of matches){
    sql.exec('UPDATE v_signals SET matched=? WHERE link=?',id,s.article.link)
@@ -185,7 +204,7 @@ export function reconcile(sql,previous,now=Date.now()){
    // A story already sent by the previous Telegram editor must not be replayed.
    const sent=one(sql,"SELECT 1 FROM news_queue q JOIN tg_delivery t ON t.id IN ('news:'||q.id,'group:news:'||q.id) WHERE q.event=? AND q.ready>=? AND t.state='delivered'",row.identity,now-3*day)
    const related=one(sql,'SELECT post FROM v_context WHERE identity=? AND cat=? AND stamp BETWEEN ? AND ? ORDER BY stamp DESC LIMIT 1',row.identity,first.cat,row.stamp-6*3600000,row.stamp+6*3600000)
-   sql.exec('INSERT INTO v_cases VALUES(?,?,?,?,?)',id,row.identity,now,JSON.stringify(group),sent||legacy?null:JSON.stringify(notice(group,id,related?.post)))
+   sql.exec('INSERT INTO v_cases VALUES(?,?,?,?,?)',id,row.identity,now,JSON.stringify(group),sent?null:JSON.stringify(notice(group,id,related?.post)))
   }
   changed=true
  }
@@ -230,10 +249,15 @@ export function nextVerified(sql,prefix,since,now){
  const rows=sql.exec(`SELECT c.id,c.notice,c.body FROM v_cases c LEFT JOIN tg_delivery t ON t.id=?||'verified:'||c.id
  WHERE c.created BETWEEN ? AND ? AND c.notice IS NOT NULL AND (t.id IS NULL OR t.state='retry')
  ORDER BY c.created,c.id`,prefix,since,now).toArray()
- const row=rows.find(r=>currentReports(JSON.parse(r.body).map(s=>({...s.article,attackDate:s.attackDate})),now))
+ const row=rows.find(r=>{
+  const signals=JSON.parse(r.body)
+  // Use original publication time. No replay for an old recap, a late
+  // import or a retry. A disclosure can follow the intrusion by months.
+  return currentReports(signals.map(s=>s.article),now)&&signals.some(s=>!s.screened||s.newDisclosure)
+ })
  if(!row)return
  const {context,...draft}=JSON.parse(row.notice)
- const disclosure=JSON.parse(row.body).find(s=>s.official&&s.article.link===draft.source)
+ const disclosure=JSON.parse(row.body).find(s=>s.official&&!s.document&&s.article.link===draft.source)
  const comment=disclosure?quoteComment({bank:disclosure.org,kind:disclosure.cat,text:draft.text,official:true}):null
  return {id:prefix+'verified:'+row.id,context:context.replace(' · Quote the original on X',''),comment,draft:{...draft,state:'preview'}}
 }
