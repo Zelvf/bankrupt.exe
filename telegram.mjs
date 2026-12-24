@@ -1,3 +1,4 @@
+import {initEditorial,nextEditorial} from './editorial.mjs'
 import {enabled,nextVerified,initVerification} from './verification.mjs'
 import {initNews,nextNews} from './news.mjs'
 import {initAlerts,nextAlert} from './research-alerts.mjs'
@@ -33,6 +34,7 @@ export function initTelegram(sql){
  initAlerts(sql)
  initNews(sql)
  initVerification(sql)
+ initEditorial(sql)
  sql.exec('CREATE TABLE IF NOT EXISTS tg_group(singleton INTEGER PRIMARY KEY CHECK(singleton=1),chat TEXT,owner TEXT,botId TEXT,paired INTEGER)')
  sql.exec('CREATE TABLE IF NOT EXISTS tg_delivery(id TEXT PRIMARY KEY,attempt INTEGER,state TEXT,retry INTEGER,tries INTEGER);CREATE INDEX IF NOT EXISTS tg_attempt ON tg_delivery(attempt)')
 }
@@ -110,6 +112,12 @@ function nextMessage(sql,c,now){
   if(body)body.text+='\n\n'+news.context
   return {id:news.id,body}
  }
+ const article=nextEditorial(sql,prefix,since,now)
+ if(article){
+  const body={chat_id:c.chat,text:article.text,link_preview_options:{is_disabled:true},allow_paid_broadcast:false}
+  if(article.buttons.length)body.reply_markup={inline_keyboard:article.buttons}
+  return {id:article.id,body}
+ }
  const draft=sql.exec(`SELECT d.id,d.body,d.state FROM x_drafts d LEFT JOIN tg_delivery t ON t.id=(? || d.id)
  WHERE d.created>=? AND d.created<=? AND d.state='preview' AND (t.id IS NULL OR t.state='retry')
  AND (d.id NOT LIKE 'case:%' OR (?=0 AND NOT EXISTS
@@ -139,7 +147,8 @@ async function send(c,body){
   // Explicit rejection only. Older clients may lack support for copy buttons.
   const {reply_markup,link_preview_options,...plain}=body
   const urls=reply_markup.inline_keyboard.flat().map(b=>b.url).filter(u=>u&&!body.text.includes(u))
-  return send(c,{...plain,link_preview_options:{is_disabled:link_preview_options?.is_disabled!==false},text:[body.text,...urls].join('\n')})
+  const text=urls.reduce((s,url)=>s.length+url.length<4096?s+'\n'+url:s,body.text)
+  return send(c,{...plain,link_preview_options:{is_disabled:link_preview_options?.is_disabled!==false},text})
  }
  return {state:value?.ok===false?'rejected':'check manually'}
 }

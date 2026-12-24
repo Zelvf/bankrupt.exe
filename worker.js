@@ -1,3 +1,6 @@
+import {researchResponse} from './library.mjs'
+import {runEditorial,editorialStatus} from './editorial.mjs'
+import {ingestGNews,gnewsStatus,serviceWatch} from './gnews.mjs'
 import {activate,reconcile,publicCases,xSignal,verificationStatus} from './verification.mjs'
 import {startNews,stageNews,editNews,newsStatus} from './news.mjs'
 import {initTelegram,deliverTelegram,telegramStatus,pairBankrupt} from './telegram.mjs'
@@ -33,6 +36,7 @@ export class Desk extends DurableObject{
  const {rows,errors,posts}=await collect(slot,(await this.ctx.storage.get('nextSearch')||0)>Date.now(),world)
  if(world?.pause)await this.ctx.storage.put('nextSearch',world.pause)
  if(world){
+  try{await ingestGNews(this.sql,this.env,world)}catch{console.warn("GNews unavailable")}
   try{this.ctx.storage.transactionSync(()=>stageNews(this.sql,world))}
   catch{console.warn('World news staging unavailable.')}
   try{await editNews(this.sql,this.env.AI)}catch{console.warn('World news editing unavailable.')}
@@ -84,11 +88,12 @@ export class Desk extends DurableObject{
    if(key!==this.lastXSync){enqueue(this,prior,intel);this.lastXSync=key}
   }catch{console.warn('Draft sync failed. Bank monitoring continues.')}
   try{await deliverTelegram(this)}catch{console.warn('Private draft queue unavailable.')}
+  try{await runEditorial(this)}catch{console.warn('Editorial unavailable')}
  }
  }
  async xBegin(){return begin(this)}
  async xComplete(state,code){return complete(this,state,code)}
- async xStatus(){return {...await inspect(this),monitor:monitorStatus(this),telegram:telegramStatus(this),news:newsStatus(this.sql),verification:verificationStatus(this.sql)}}
+ async xStatus(){return {editorial:editorialStatus(this.sql),gnews:gnewsStatus(this.sql,this.env),...await inspect(this),monitor:monitorStatus(this),telegram:telegramStatus(this),news:newsStatus(this.sql),verification:verificationStatus(this.sql)}}
  async researchBatch(items){
   const ack=this.ctx.storage.transactionSync(()=>{
    activate(this.sql)
@@ -106,6 +111,10 @@ export class Desk extends DurableObject{
  return this.cache??=JSON.parse(this.sql.exec('select body from intelligence order by id').toArray().map(x=>x.body).join('')||'null')
  }
  limit=limiter()
+ async library(ip,query){
+  if(!this.limit('read'+ip,60))return Response.json({error:'Rate limit reached'},{status:429,headers:{'Access-Control-Allow-Origin':'*'}})
+  return researchResponse(this.snapshotData(),new URL(query))
+ }
  async publicData(ip,query){
  if(!this.limit('read'+ip,60))return {error:'Rate limit reached',status:429}
  const d=this.snapshotData()
@@ -152,11 +161,12 @@ export class Desk extends DurableObject{
  }catch{return {status:502}}
  }
  async read(compact=false,previous=''){
+ const serviceSignals=this.env.GNEWS_API_KEY?serviceWatch(this.sql):[]
  const intel=this.snapshotData()
  const runs=this.sql.exec('select info from runs order by at desc limit 24').toArray().map(r=>JSON.parse(r.info))
  const edition=this.edition??=JSON.parse(this.sql.exec('SELECT body FROM morning ORDER BY day DESC LIMIT 1').toArray()[0]?.body||'null')
- if(compact&&intel?.created===previous)return {unchanged:true,runs,forecast:this.forecast(),edition}
- return {edition,forecast:this.forecast(),posts:(await this.ctx.storage.get('social')||[]).filter(p=>!withdrawn.has(p.link)),withdrawn:[...withdrawn],runs,rows:compact&&intel?[]:this.reports(),intel}
+ if(compact&&intel?.created===previous)return {unchanged:true,serviceSignals,runs,forecast:this.forecast(),edition}
+ return {serviceSignals,edition,forecast:this.forecast(),posts:(await this.ctx.storage.get('social')||[]).filter(p=>!withdrawn.has(p.link)),withdrawn:[...withdrawn],runs,rows:compact&&intel?[]:this.reports(),intel}
  }}
 const desk=e=>e.DB.getByName('news')
 // Only available to explicitly bound Cloudflare services. No public HTTP route.
@@ -171,6 +181,10 @@ export default {async scheduled(c,e){
  const url=new URL(r.url)
  if(url.pathname.startsWith('/api/x/'))return xRoute(r,e,desk(e))
  const ip=r.headers.get('CF-Connecting-IP')||'local'
+ if(['/api/v2/incidents','/api/v2/weekly'].includes(url.pathname)){
+  if(r.method!=='GET')return new Response(null,{status:405,headers:{Allow:'GET','Access-Control-Allow-Origin':'*'}})
+  return desk(e).library(ip,r.url)
+ }
  if(url.pathname==='/api/v1/incidents'){
  const headers={'Access-Control-Allow-Origin':'*','Cache-Control':'no-store'}
  if(r.method!=='GET')return Response.json({error:'GET only'},{status:405,headers})

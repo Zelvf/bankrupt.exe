@@ -18,18 +18,28 @@ export function indexFor(rows,now=Date.now()){
  return {week,places,factors,score,label:['Minimal','Guarded','Elevated','Severe','Critical'][Math.max(0,Math.ceil(score/20)-1)],single:week.filter(r=>r.reports?.length===1).length}
 }
 // Distinguish gross losses from frozen funds or returns. Preserve original denominations.
-export function ledger(rows){
- const reported={},stolen={},returned={}
- let records=0
- const add=(obj,[code,n])=>obj[code]=(obj[code]||0)+n
- for(const r of rows){
- if(r.money)add(reported,r.money)
- if(r.id==='B_maha')add(returned,['INR',39200000])
- if(r.id==='E842')add(stolen,['USD',81000000])
- if(r.id==='E1144')add(stolen,['USD',13500000])
- if(r.recordCount>0)records+=r.recordCount
+export function caseAmounts(r){
+ const reviewed={
+  B_maha:{returned:['INR',39200000],frozen:['INR',170000000]},
+  B_banpara:{transferred:['BRL',8494558]},
+  E842:{stolen:['USD',81000000]},E1144:{stolen:['USD',13500000]}
  }
- return {reported,stolen,returned,records}
+ return {...(r.money?{reported:r.money}:{}),...reviewed[r.id],...r.amount}
+}
+export function ledger(rows){
+ const totals={reported:{},stolen:{},returned:{},transferred:{},frozen:{},records:0}
+ const seen=new Set()
+ for(const r of rows){
+  if(r.id&&seen.has(r.id))continue
+  seen.add(r.id)
+  for(const [kind,pair] of Object.entries(caseAmounts(r))){
+   if(!Object.hasOwn(totals,kind)||kind==='records'||!Array.isArray(pair))continue
+   const [code,n]=pair
+   if(/^[A-Z]{3}$/.test(code)&&Number.isFinite(n)&&n>0)totals[kind][code]=(totals[kind][code]||0)+n
+  }
+  if(Number.isSafeInteger(r.recordCount)&&r.recordCount>0)totals.records+=r.recordCount
+ }
+ return totals
 }
 export const amounts=o=>Object.entries(o).map(([k,v])=>k+' '+v.toLocaleString('en-US')).join(' · ')||'Unknown'
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim()

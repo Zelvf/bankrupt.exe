@@ -10,7 +10,7 @@ const indirect=/\b(?:supplier|vendor|third[- ]party|service provider|contractor|
 export function isBank(r){
  if(!r)return false
  if(r.verified===true&&r.coverage==='Feed')return true
- if(r.coverage==='Archive')return reviewed.has(r.id)
+ if(r.coverage==='Archive')return reviewed.has(r.id)||r.id.startsWith('H_')
  if(r.id.startsWith('B_')||r.id==='L27')return true // DataBreaches explicitly identifies targeted banks.
  const org=(r.org||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
  if((!institution.test(org)&&!banks.some(([name])=>name===r.org))||unrelated.test(org)||indirect.test(r.title))return false

@@ -20,17 +20,20 @@ function publisher(item){
  const u=new URL(item.link)
  if(u.protocol!=='https:'||u.username||u.password)return
  const host=u.hostname.replace(/^www\./,'')
- const domain=host==='news.google.com'?item.domain:host
+ const fromGNews=item.via==='GNews'&&item.domain&&(host===item.domain||host.endsWith('.'+item.domain))
+ const domain=host==='news.google.com'||fromGNews?item.domain:host
  if(!domain||host==='news.google.com'&&!indexDomains.has(domain))return
  if(/(?:^|\.)x\.com$/.test(host))return
- const agency=(item.title+' '+item.summary).match(wire)?.[0]?.toLowerCase()
+ const agency=(item.title+' '+item.summary+' '+(item.source||'')).match(wire)?.[0]?.toLowerCase()
  if(agency)return ({'associated press':'apnews.com','press trust of india':'pti','agence france-presse':'afp'})[agency]||(['reuters','bloomberg'].includes(agency)?agency+'.com':agency)
- return hostGroups.get(domain)||domain
+ const outlet=domain.replace(/^(www|m|amp)\./,'')
+ return hostGroups.get(outlet)||outlet
 }
 export function initVerification(sql){
  sql.exec(`CREATE TABLE IF NOT EXISTS v_signals(link TEXT PRIMARY KEY,identity TEXT,stamp INTEGER,body TEXT,matched TEXT);
  CREATE INDEX IF NOT EXISTS v_open ON v_signals(matched,stamp);
  CREATE TABLE IF NOT EXISTS v_context(post TEXT PRIMARY KEY,identity TEXT,cat TEXT,stamp INTEGER);
+ CREATE TABLE IF NOT EXISTS v_case_social(post TEXT PRIMARY KEY,id TEXT);
  CREATE TABLE IF NOT EXISTS v_cases(id TEXT PRIMARY KEY,identity TEXT,created INTEGER,body TEXT,notice TEXT);
  CREATE INDEX IF NOT EXISTS v_identity ON v_cases(identity,created)`)
 }
@@ -92,8 +95,8 @@ export function newsSignal(sql,item,answer,language){
 // names, URLs, coordinates or public prose from a social post.
 export function xSignal(sql,item,now=Date.now()){
  const d=item.disclosure
- // Other X leads can add a private source button to a corroborated story.
- // They never cast a publisher vote, provide a location or appear on the map.
+ // Other X leads can add a context link to a corroborated story.
+ // They never cast a publisher vote, provide a location or create a case.
  if(!d&&item.lane==='Bank lead'&&typeof item.bank==='string'&&item.bank&&/^[1-9]\d{0,21}$/.test(item.post)){
   const cat=new Map([['Data exposure','Data breach'],['Ransomware','Ransomware'],['Disruption','Disruption'],['Cyber incident','Intrusion']]).get(item.kind)
   if(cat&&Number.isSafeInteger(item.seen))sql.exec('INSERT OR IGNORE INTO v_context VALUES(?,?,?,?)',item.post,key(item.bank),cat,item.seen)
@@ -181,10 +184,42 @@ export function reconcile(sql,previous,now=Date.now()){
   }
   changed=true
  }
+ // Match later posts as well as those that arrived before the second article.
+ // A post is context only. Require a unique, already verified named-bank match.
+ const context=sql.exec('SELECT * FROM v_context WHERE post NOT IN (SELECT post FROM v_case_social)').toArray()
+ for(const {identity,post,cat,stamp} of context){
+  if(!identity||identity===key('Bank unidentified')||!validPost(post,stamp))continue
+  const cases=sql.exec('SELECT id,body FROM v_cases WHERE identity=? AND created>=?',identity,now-14*day).toArray()
+   .filter(row=>JSON.parse(row.body).some(s=>!s.official&&s.cat===cat&&validPost(post,Date.parse(s.article.date))))
+  if(cases.length===1){
+   sql.exec('INSERT OR IGNORE INTO v_case_social VALUES(?,?)',post,cases[0].id)
+   changed=true
+  }
+ }
  return changed
 }
+// Use the public post ID's creation time, not just ingestion time, to reject
+// recycled or stale links. Only numeric X status links ever reach the site.
+function validPost(post,stamp){
+ if(!/^[1-9]\d{17,19}$/.test(post))return false
+ const time=Number(BigInt(post)>>22n)+1288834974657
+ return Math.abs(time-stamp)<=6*3600000
+}
 export function publicCases(sql){
- return sql.exec('SELECT id,body FROM v_cases').toArray().map(({id,body})=>({id,...summary(JSON.parse(body))}))
+ const linked=new Map()
+ for(const {id,post} of sql.exec('SELECT id,post FROM v_case_social ORDER BY post DESC').toArray()){
+  if(!linked.has(id))linked.set(id,new Set())
+  linked.get(id).add(post)
+ }
+ return sql.exec('SELECT id,body,notice FROM v_cases').toArray().map(({id,body,notice})=>{
+  const record=summary(JSON.parse(body))
+  const candidates=linked.get(id)||new Set()
+  const previous=notice&&JSON.parse(notice).related?.match(/^https:\/\/x\.com\/i\/status\/(\d+)$/)?.[1]
+  if(previous)candidates.add(previous)
+  const relatedX=[...candidates].filter(post=>record.reports.some(p=>validPost(post,Date.parse(p.date))))
+   .map(post=>'https://x.com/i/status/'+post).filter(link=>!record.reports.some(p=>p.link===link)).slice(0,3)
+  return {id,...record,relatedX}
+ })
 }
 export function nextVerified(sql,prefix,since,now){
  const row=one(sql,`SELECT c.id,c.notice FROM v_cases c LEFT JOIN tg_delivery t ON t.id=?||'verified:'||c.id

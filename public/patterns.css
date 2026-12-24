@@ -1,0 +1,61 @@
+.ptRoot{container:pt / inline-size;color:#e4fff3;font:400 15px/1.5 Space,system-ui,sans-serif;overflow-wrap:anywhere}
+.ptRoot *{min-width:0}
+.ptRoot :is(button,summary):focus-visible,.ptWindows input:focus-visible+label{outline:2px solid #92ffc6;outline-offset:3px}
+#hub .ptRoot p{margin:7px 0 10px;font-size:14px;line-height:1.5;color:#b5d4c5}
+.ptRoot h3,.ptRoot h4{margin:0;letter-spacing:-.025em;line-height:1.25}
+.ptRoot h4{font-size:18px}
+.ptRoot h3{font-size:22px;margin:10px 0 16px}
+.ptHead,.ptRank{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.ptKicker,.ptHead time,.ptTag,.ptMeta{font:500 11px/1.4 var(--mono,monospace);letter-spacing:.04em}
+.ptKicker{text-transform:uppercase;color:#80ffbd;letter-spacing:.085em}
+.ptHead time,.ptMeta{color:#a8c9bc}
+.ptTag{font-size:11px;color:#a1ffcf;display:inline-block;border:1px solid #4cb88558;background:#113426;border-radius:6px;padding:4px 7px}
+.ptMeta{margin-top:4px;font-size:12px;letter-spacing:0}
+.ptWindows{position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;border:0;padding:0;margin:16px 0 19px;min-inline-size:0}
+#hub .ptWindows input,.ptWindows legend{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap;margin:0;padding:0;border:0}
+.ptWindows label{cursor:pointer;display:grid;place-items:center;font-size:14px;min-height:38px;border:1px solid #4a84674f;border-radius:8px;background:#041511;color:#b9decf}
+.ptWindows label:hover,.ptWindows input:checked+label{color:#9effce;background:#12402c;border-color:#59eb997a}
+.ptRange{display:none;grid-column:1/-1}
+#ptWindow0:checked~.ptR0,#ptWindow1:checked~.ptR1,#ptWindow2:checked~.ptR2{display:block}
+.ptReadout{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:15px 0}
+.ptReadout>div{padding-left:12px;border-left:1px solid #4bc38855}
+.ptReadout b,.ptWeekGrid strong{font:600 34px/1 Space,system-ui,sans-serif;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
+.ptReadout>div:last-child b{color:#75ffb6}
+#hub .ptReadout small{font-size:13px;margin-top:5px;color:#b3cfbf}
+.ptSignal,.ptQuiet,.ptWeekly{padding:16px 18px;margin:0 0 10px;border-radius:12px;background:#091f19;border:1px solid #47796160}
+.ptSignal{box-shadow:inset 3px 0 #43ee9d;background:linear-gradient(120deg,#0c3022,#071813 78%)}
+.ptMore{border-top:1px solid #4a92694a;padding-top:10px}
+.ptMore summary{cursor:pointer;font-size:14px;color:#a0f4c8}
+.ptMore summary:hover,.ptOpen:hover{color:#fff}
+.ptMore summary span{font:500 12px var(--mono,monospace);color:#bce5cd;padding-left:5px}
+.ptCases{margin-top:10px}
+.ptCases>div{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid #62da9a22}
+.ptOpen{display:block;flex:1;text-align:left;font-weight:500;color:#d2f6e2;line-height:1.35}
+.ptOpen span::after{content:' ↗';color:#75dfa0}
+#hub .ptOpen small{font-size:12px;margin-top:3px;font-weight:400}
+.ptCases .chip{flex-shrink:0;font-size:12px;min-height:34px}
+.ptWeekly{background:radial-gradient(#51cf8a16 1px,transparent 1px) center/15px 15px,linear-gradient(145deg,#0a271d,#041410);margin-top:8px}
+.ptWeekGrid,.ptRanks{display:grid;grid-template-columns:minmax(150px,.8fr) 1.2fr;gap:20px;align-items:center}
+.ptWeekGrid strong{font-size:42px}
+.ptWeekGrid small{margin-top:5px}
+.ptChart{height:125px;display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.ptChart>div{display:grid;grid-template-rows:20px 1fr 20px;justify-items:center;align-items:end;font:500 12px var(--mono,monospace)}
+.ptChart i{width:min(70%,32px);height:max(2px,var(--ptHeight));background:linear-gradient(#75ffbc,#20915b);border-radius:4px 4px 0 0}
+.ptChart>div:hover i{background:#a7ffce}
+#hub .ptChart small{color:#adcfbc;font-size:11px}
+.ptRanks{margin:16px 0;align-items:start;grid-template-columns:1fr 1fr;border-top:1px solid #4a92694a;padding-top:14px}
+.ptRanks h4{font-size:15px;margin-bottom:8px}
+.ptRank{font-size:14px;color:#bee0d1;margin:4px 0}
+.ptRank b{font:500 13px var(--mono,monospace);color:#7dfab4}
+.ptMethod{border:0}
+@container pt (max-width:465px){
+ .ptSignal,.ptQuiet,.ptWeekly{padding:12px}
+ .ptReadout b{font-size:28px}
+ #hub .ptReadout small{font-size:11px}
+ .ptReadout>div{padding-left:6px}
+ .ptWeekGrid,.ptRanks{grid-template-columns:1fr;gap:8px}
+ .ptCases>div{align-items:flex-start;flex-direction:column;gap:6px}
+ .ptCases .chip{align-self:flex-start}
+ .ptRoot h3{font-size:18px}
+ .ptChart{height:100px}
+}
