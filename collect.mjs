@@ -102,7 +102,7 @@ async function load([source,url,lang,host],world,privateOnly=false){
  }catch{throw Error('Bluesky')}
  }
 
-export async function collect(slot,skipSearch=false,world=null){
+export async function collect(slot,skipSearch=false,world=null,secContact=''){
  const sources={...feeds,...extra}
  if(skipSearch)delete sources['Bank search']
  const minute=Math.floor(Date.parse(slot)/60000)
@@ -122,7 +122,24 @@ export async function collect(slot,skipSearch=false,world=null){
   }
  }
  if(minute%15===0)jobs.push(load(['Greater Belize Media','https://www.greaterbelize.com/feed/','en'],world))
- if(minute%5===0)jobs.push(readSEC(filings[Math.floor(minute/5)%filings.length]))
+ const due=minute%5===0?[filings[Math.floor(minute/5)%filings.length]]:[]
+ // Register each issuer once, then return to the staggered 30-minute cycle.
+ if(world?.filingHistory)for(const issuer of filings){
+  if(due.length>=2)break
+  if(!due.includes(issuer)&&!world.filingHistory.has('SEC EDGAR · '+issuer[1]))due.push(issuer)
+ }
+ let prior
+ for(const issuer of due){
+  const wait=prior
+  prior=(async()=>{
+   if(wait){
+    await wait.catch(()=>{})
+    await new Promise(resolve=>setTimeout(resolve,500))
+   }
+   return readSEC(issuer,world,secContact)
+  })()
+  jobs.push(prior)
+ }
  const results=await Promise.allSettled([...jobs,social()])
  const posts=results.at(-1).value?.posts
  const errors=results.filter(r=>r.status==='rejected').map(r=>r.reason.message)
@@ -141,12 +158,27 @@ export async function collect(slot,skipSearch=false,world=null){
  }
  return {rows,errors,posts}
 }
-async function readSEC(issuer){
- try{
+export async function readSEC(issuer,world,contact=''){
+ const source='SEC EDGAR · '+issuer[1]
  const url='https://data.sec.gov/submissions/CIK'+String(issuer[0]).padStart(10,'0')+'.json'
- const atom=n>0&&source==="ZATAZ"
- const res=await fetch(atom?"https://www.zataz.com/feed/atom/":url,{headers:{'User-Agent':'Bankrupt.exe public reporting (https://bankruptdotexe.xyz)'},signal:AbortSignal.timeout(12000)})
- if(!res.ok)throw Error()
- return notices(issuer,await res.json())
- }catch{throw Error('SEC EDGAR · '+issuer[1])}
+ const headers={'User-Agent':'Bankrupt.exe public reporting '+(contact||'https://bankruptdotexe.xyz')}
+ let detail='SEC submissions unavailable'
+ for(let n=0;n<2;n++){
+  try{
+   const res=await fetch(url,{headers,signal:AbortSignal.timeout(12000)})
+   if(!res.ok){
+    detail='SEC HTTP '+res.status
+    await res.body?.cancel()
+    if(res.status<500||res.headers.has('Retry-After'))break
+   }else{
+    const data=await res.json()
+    const rows=notices(issuer,data)
+    world?.checks.push({source,lang:'en',via:'SEC submissions',ok:true,seen:data.filings.recent.form.length})
+    return rows
+   }
+  }catch{detail='SEC response unavailable or invalid'}
+  if(!n)await new Promise(resolve=>setTimeout(resolve,800))
+ }
+ world?.checks.push({source,lang:'en',via:'SEC submissions',ok:false,seen:0,detail})
+ throw Error(source)
 }

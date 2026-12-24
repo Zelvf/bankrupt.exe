@@ -114,3 +114,23 @@ for(const fresh of [true,false]){
  assert.equal(result.checked===result.success,fresh)
  if(fresh)assert.equal(result.via,'Bluesky')
 }
+
+// XML fallbacks must not intercept the SEC submissions JSON requests.
+const {readSEC}=await import('./collect.mjs')
+const {filings}=await import('./signals.mjs')
+const sec={checks:[]}
+let retry=true
+for(const [cik,org] of filings){
+ globalThis.fetch=async url=>{
+  assert.equal(url,'https://data.sec.gov/submissions/CIK'+String(cik).padStart(10,'0')+'.json')
+  if(retry){retry=false;return new Response('',{status:502})}
+  return Response.json({cik,filings:{recent:{items:['1.05'],form:['8-K'],accessionNumber:['0000000001-26-000001'],acceptanceDateTime:[date]}}})
+ }
+ const filingsFound=await readSEC([cik,org],sec)
+ assert.equal(filingsFound[0].issuer,org)
+ assert.ok(sec.checks.at(-1).ok)
+}
+assert.equal(sec.checks.length,filings.length)
+globalThis.fetch=async()=>Response.json({cik:0})
+await assert.rejects(readSEC(filings[0],sec))
+assert.equal(sec.checks.at(-1).ok,false)

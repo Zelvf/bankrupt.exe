@@ -40,7 +40,8 @@ export class Desk extends DurableObject{
  // Prefer the contracted search API from Workers. Google RSS remains
  // available to installations without a GNews subscription.
  const indexed=!!(world&&this.env.GNEWS_API_KEY)
- const {rows,errors,posts}=await collect(slot,indexed||(await this.ctx.storage.get('nextSearch')||0)>Date.now(),world)
+ if(world)world.filingHistory=new Set(this.sql.exec("SELECT source FROM news_feeds WHERE source LIKE 'SEC EDGAR · %'").toArray().map(r=>r.source))
+ const {rows,errors,posts}=await collect(slot,indexed||(await this.ctx.storage.get('nextSearch')||0)>Date.now(),world,this.env.SEC_CONTACT)
  if(world?.pause)await this.ctx.storage.put('nextSearch',world.pause)
  if(world){
   try{await ingestGNews(this.sql,this.env,world);await recoverMarkets(this.sql,this.env,world)}catch{console.warn("GNews unavailable")}
