@@ -117,7 +117,11 @@ const fresh=database(),midnight=now-720*min
 count=0;payload=[];status=200
 for(let i=0;i<1440;i++)await ingestGNews(fresh,env,startNews(fresh,midnight+i*min),midnight+i*min)
 assert.equal(count,960)
-assert.equal(topics.size,13)
+assert.ok(topics.size>=29)
+const markets=fresh.exec("SELECT topic,count(*) n FROM gnews_log WHERE topic LIKE 'News search %' OR topic='Bank search' GROUP BY topic").toArray()
+assert.equal(markets.length,19)
+assert.ok(markets.every(m=>m.n>=12))
+assert.equal(fresh.exec("SELECT count(*) n FROM gnews_log WHERE topic='en'").toArray()[0].n,240)
 assert.equal(gnewsStatus(fresh,env,now).today.success,960)
 console.log('GNews mock checks passed: 960 slots, no-key lock, error backoff, regional scripts, publisher overlap, X links and evidence attribution.')
 // Service Watch has no route into world.items, news_queue or v_cases.

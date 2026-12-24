@@ -30,7 +30,7 @@ export const regional=[
  ['Sekurak','pl','https://sekurak.pl/feed/'],
  ['The Cyber Express','en','https://thecyberexpress.com/feed/']
 ]
-const markets=[
+export const markets=[
  ['BR','pt-BR','banco (invasão OR ciberataque OR "ataque hacker" OR vazamento)'],
  ['JP','ja','銀行 (サイバー攻撃 OR 不正アクセス OR 情報流出 OR ランサムウェア)'],
  ['NG','en','bank (cyberattack OR hacked OR breach OR ransomware)'],
@@ -40,7 +40,7 @@ const markets=[
  ['EG','ar','بنك (اختراق OR "هجوم سيبراني" OR تسريب)'],
  ['DE','de','Bank (Cyberangriff OR Datenleck OR Hackerangriff OR Ransomware)'],
  ['ID','id','bank (diretas OR "serangan siber" OR "kebocoran data")'],
- ['ES','es','banco (ciberataque OR hackeo OR filtración OR ransomware)'],
+ ['ES','es','(banco OR banca OR Cajamar OR Kutxabank) (ciberataque OR hackeo OR filtración OR ransomware OR "acceso no legítimo" OR "acceso no autorizado")'],
  ['KR','ko','은행 (해킹 OR 사이버공격 OR 유출 OR 랜섬웨어)'],
  ['TR','tr','banka ("siber saldırı" OR "veri sızıntısı" OR hacklendi)'],
  ['TW','zh-TW','銀行 (駭客 OR 外洩 OR 網路攻擊 OR 勒索軟體)'],
@@ -57,8 +57,8 @@ export const searches=markets.map(([country,locale,query])=>{
 })
 
 const names=banks.flatMap(([name,,...aliases])=>[name,...aliases]).map(s=>s.toLowerCase())
-const institution=/ব্যাংক|ব্যাঙ্ক|வங்கி|بینک|بانک|benki|bank|credit union|banc[ao]|banque|caisse d['’]épargne|sparkasse|kredi|bănci|banco|сбер|банк|बैंक|بنك|بنوك|مصرف|銀行|银行|은행|ngân hàng|ธนาคาร|itau|itaú|bradesco|nubank|caixa|icici|hdfc|mufg|smbc|sbi\b|dbs\b|ocbc|maybank|gtco|gtb\b|zenith|uba\b|firstbank|opay|chase\b|citi\b|capital one|lloyds|natwest|scotiabank|rabobank/iu
-const cyber=/হ্যাক|সাইবার|তথ্য ফাঁস|இணையத் தாக்குதல்|சைபர்|ஹேக்|தரவு கசிவு|سائبر|ہیک|ڈیٹا لیک|سایبری|هک|نشت اطلاعات|نفوذ|dukuzi|mtandao|hack|cyber|breach|ransom|leak|intrusion|ddos|data theft|unauthori[sz]ed access|stolen data|compromis|ciber|filtra[çc]|vazamento|invas[aã]o|ataque inform[aá]tico|fuite|pirat|rançongiciel|attaque informatique|angriff|datenleck|datenpanne|furto di dati|attacco informatico|violazione|wyciek|włamanie|siber|saldırı|sızıntı|datalek|diretas|kebocoran|кибер|взлом|утеч|атак|اختراق|اخترق|هجوم|هجمات|تسريب|فدية|साइबर|हैक|लीक|सेंध|サイバー|不正アクセス|流出|漏[え洩]|攻[撃击擊]|ランサム|駭客|黑客|外[洩泄]|勒索|入侵|泄露|해킹|사이버|유출|랜섬|tấn công|rò rỉ|xâm nhập|แฮก|โจมตี|รั่วไหล/iu
+const institution=/ব্যাংক|ব্যাঙ্ক|வங்கி|بینک|بانک|benki|interbank|cajamar|kutxabank|bawag|bancari[oa]|bank|credit union|banc[ao]|banque|caisse d['’]épargne|sparkasse|kredi|bănci|banco|сбер|банк|बैंक|بنك|بنوك|مصرف|銀行|银行|은행|ngân hàng|ธนาคาร|itau|itaú|bradesco|nubank|caixa|icici|hdfc|mufg|smbc|sbi\b|dbs\b|ocbc|maybank|gtco|gtb\b|zenith|uba\b|firstbank|opay|chase\b|citi\b|capital one|lloyds|natwest|scotiabank|rabobank/iu
+const cyber=/হ্যাক|সাইবার|তথ্য ফাঁস|இணையத் தாக்குதல்|சைபர்|ஹேக்|தரவு கசிவு|سائبر|ہیک|ڈیٹا لیک|سایبری|هک|نشت اطلاعات|نفوذ|dukuzi|mtandao|hack|cyber|breach|zugriff|acceso no (?:autorizado|legítimo)|amenaza digital|unauthori[sz]ed transactions|cyberatak|wyciek|ransom|leak|intrusion|ddos|data theft|unauthori[sz]ed access|stolen data|compromis|ciber|filtra[çc]|vazamento|invas[aã]o|ataque inform[aá]tico|fuite|pirat|rançongiciel|attaque informatique|angriff|datenleck|datenpanne|furto di dati|attacco informatico|violazione|wyciek|włamanie|siber|saldırı|sızıntı|datalek|diretas|kebocoran|кибер|взлом|утеч|атак|اختراق|اخترق|هجوم|هجمات|تسريب|فدية|साइबर|हैक|लीक|सेंध|サイバー|不正アクセス|流出|漏[え洩]|攻[撃击擊]|ランサム|駭客|黑客|外[洩泄]|勒索|入侵|泄露|해킹|사이버|유출|랜섬|tấn công|rò rỉ|xâm nhập|แฮก|โจมตี|รั่วไหล/iu
 export function relevant({title,summary='',search}){
  const raw=(title+' '+summary).normalize('NFKC').toLowerCase()
  // A local search already targets banks. Allow unfamiliar institution names.

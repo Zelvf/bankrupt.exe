@@ -15,6 +15,7 @@ export function initNews(sql){
  CREATE TABLE IF NOT EXISTS post_headlines(link TEXT PRIMARY KEY,stamp INTEGER,body TEXT);
  CREATE INDEX IF NOT EXISTS post_stamp ON post_headlines(stamp);
  CREATE TABLE IF NOT EXISTS post_picks(room TEXT,topic TEXT,seen INTEGER,turn INTEGER,style TEXT,PRIMARY KEY(room,topic));
+ CREATE TABLE IF NOT EXISTS news_routes(source TEXT PRIMARY KEY,via TEXT,detail TEXT);
  CREATE TABLE IF NOT EXISTS news_feeds(source TEXT PRIMARY KEY,lang TEXT,checked INTEGER,success INTEGER,seen INTEGER)`)
 }
 const one=(sql,q,...args)=>sql.exec(q,...args).toArray()[0]
@@ -32,6 +33,7 @@ export function stageNews(sql,world,now=Date.now()){
   sql.exec(`INSERT INTO news_feeds VALUES(?,?,?,?,?) ON CONFLICT(source) DO UPDATE SET
   lang=excluded.lang,checked=excluded.checked,success=coalesce(excluded.success,success),seen=excluded.seen`,
   c.source,c.lang,now,c.ok?now:null,c.seen)
+  sql.exec('INSERT OR REPLACE INTO news_routes VALUES(?,?,?)',c.source,c.via||'RSS',c.detail||(c.ok?'':'Feed unavailable'))
  }
  // Prefer the publisher's excerpt and URL over search headlines in this batch.
  for(const item of world.items.sort((a,b)=>Number(!!a.search)-Number(!!b.search))){
@@ -93,7 +95,7 @@ export function nextNews(sql,prefix,since,now){
  return {id:prefix+'news:'+row.id,draft:{...draft,state:'preview'},context}
 }
 export function newsStatus(sql){
- const feeds=sql.exec('SELECT * FROM news_feeds ORDER BY source').toArray()
+ const feeds=sql.exec('SELECT f.*,r.via,r.detail FROM news_feeds f LEFT JOIN news_routes r USING(source) ORDER BY f.source').toArray()
  const counts=sql.exec('SELECT state,count(*) n FROM news_queue GROUP BY state').toArray()
  return {feeds,counts,latest:one(sql,'SELECT max(added) at FROM news_queue').at}
 }

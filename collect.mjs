@@ -15,7 +15,8 @@ async function load([source,url,lang,host],world,privateOnly=false){
  const articles=[]
  let seen=0
  for(let n=0;n<attempts;n++)try{
- const res=await fetch(url,{signal:AbortSignal.timeout(privateOnly?5500:8500),headers:{'User-Agent':'Bankrupt.exe/2.0 RSS reader'}})
+ const atom=n>0&&source==="ZATAZ"
+ const res=await fetch(atom?"https://www.zataz.com/feed/atom/":url,{signal:AbortSignal.timeout(privateOnly?5500:8500),headers:{'User-Agent':'Bankrupt.exe/2.0 RSS reader'}})
  if(res.status===429&&search&&world){
   const retry=res.headers.get('retry-after')
   const until=Number.isFinite(Number(retry))?Date.now()+Number(retry)*1000:Date.parse(retry)
@@ -33,7 +34,8 @@ async function load([source,url,lang,host],world,privateOnly=false){
  }
  const rows=[items].flat().flatMap(i=>{
  try{
- const u=new URL(i.link?.['@_href']||i.link)
+ const link=Array.isArray(i.link)?i.link.find(l=>l['@_rel']==='alternate'):i.link
+ const u=new URL(link?.['@_href']||link)
  const hostname=u.hostname.replace(/^www\./,'')
  const expected=host||(source==='The Hacker News'?'thehackernews.com':new URL(url).hostname.replace(/^www\./,''))
  const bbc=source.startsWith('BBC ')&&['bbc.com','bbc.co.uk'].includes(hostname)
@@ -66,9 +68,9 @@ async function load([source,url,lang,host],world,privateOnly=false){
  if(search&&/\b(?:cash|warning|advises?|alert|fears?|how to|risks?|tips|scams?|audit|bank accounts?|bank details|insurance|trojan|phishing|banking malware|preparedness|refund|seeks|simulation|drill|food bank|blood bank)\b/i.test(title))return []
  return [{link:u.href,source:publisher,title:title.slice(0,240),date,...(search?{origin:'search'}:{})}]
  }catch{return []}})
- if(rows.length||(lang||extra[source])&&items){
+ if(seen&&(rows.length||lang||extra[source])){
   world?.items.push(...articles)
-  world?.checks.push({source,lang:lang||'en',seen,ok:seen>0})
+  world?.checks.push({source,lang:lang||'en',seen,ok:true,via:atom?"Atom":"RSS"})
   return rows
  }
  throw Error()
@@ -80,12 +82,23 @@ async function load([source,url,lang,host],world,privateOnly=false){
  async function social(){
  try{
  const response=await fetch('https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=bleepingcomputer.com&limit=50',{signal:AbortSignal.timeout(8000)})
+ if(!response.ok)throw Error()
  const feed=(await response.json()).feed
- const responseRows=feed.map(({post:p})=>({title:p.embed?.external?.title?.slice(0,240),source:'BleepingComputer · Bluesky',link:p.embed?.external?.uri,date:new Date(p.record.createdAt).toISOString()}))
- const posts=feed.flatMap(({post:p})=>p.author.handle==='bleepingcomputer.com'&&p.embed?.external?.uri?.startsWith('https://www.bleepingcomputer.com/')?[{link:p.embed.external.uri,date:new Date(p.record.createdAt).toISOString(),url:'https://bsky.app/profile/bleepingcomputer.com/post/'+encodeURIComponent(p.uri.split('/').pop())}]:[])
- if(!posts.length)throw Error()
- 
- return {posts,rows:[...new Map(responseRows.filter(r=>r.title&&posts.some(p=>p.link===r.link)).reverse().map(r=>[r.link,r])).values()]}
+ const links=new Map()
+ for(const {post:p} of feed)try{
+  if(p.author.handle!=='bleepingcomputer.com')continue
+  const u=new URL(p.embed.external.uri)
+  if(u.origin!=='https://www.bleepingcomputer.com'||u.username||u.password||!u.pathname.startsWith('/news/'))continue
+  u.search='';u.hash=''
+  const title=cleanText(p.embed.external.title,240)
+  const date=new Date(p.record.createdAt).toISOString()
+  if(!title||Date.parse(date)>Date.now()||links.has(u.href))continue
+  const url='https://bsky.app/profile/bleepingcomputer.com/post/'+encodeURIComponent(p.uri.split('/').pop())
+  links.set(u.href,{title,source:'BleepingComputer · Bluesky',link:u.href,date,url})
+ }catch{continue}
+ if(!links.size)throw Error()
+ const entries=[...links.values()]
+ return {posts:entries.map(({link,date,url})=>({link,date,url})),rows:entries.map(({url,...row})=>row)}
  }catch{throw Error('Bluesky')}
  }
 
@@ -114,15 +127,25 @@ export async function collect(slot,skipSearch=false,world=null){
  const posts=results.at(-1).value?.posts
  const errors=results.filter(r=>r.status==='rejected').map(r=>r.reason.message)
  const rows=results.flatMap(r=>r.status==='fulfilled'?r.value.rows||r.value:[])
- if(world)for(const row of results.at(-1).value?.rows||[]){
-  if(Date.parse(row.date)>=world.since&&relevant(row))world.items.push({...row,lang:'en',summary:''})
+ if(world){
+  const official=results.at(-1).value?.rows||[]
+  const direct=world.checks.find(c=>c.source==='BleepingComputer')
+  if(direct&&!direct.ok&&official.some(r=>Date.parse(r.date)>=Date.now()-48*3600000)){
+   Object.assign(direct,{ok:true,seen:official.length,via:'Bluesky',detail:'Direct RSS unavailable. Using official publisher links.'})
+  }
+  const known=new Set(world.items.map(i=>i.link))
+  for(const row of official){
+   if(!known.has(row.link)&&Date.parse(row.date)>=world.since&&relevant(row))
+    world.items.push({...row,lang:'en',summary:'',domain:'bleepingcomputer.com'})
+  }
  }
  return {rows,errors,posts}
 }
 async function readSEC(issuer){
  try{
  const url='https://data.sec.gov/submissions/CIK'+String(issuer[0]).padStart(10,'0')+'.json'
- const res=await fetch(url,{headers:{'User-Agent':'Bankrupt.exe public reporting (https://bankruptdotexe.xyz)'},signal:AbortSignal.timeout(12000)})
+ const atom=n>0&&source==="ZATAZ"
+ const res=await fetch(atom?"https://www.zataz.com/feed/atom/":url,{headers:{'User-Agent':'Bankrupt.exe public reporting (https://bankruptdotexe.xyz)'},signal:AbortSignal.timeout(12000)})
  if(!res.ok)throw Error()
  return notices(issuer,await res.json())
  }catch{throw Error('SEC EDGAR · '+issuer[1])}

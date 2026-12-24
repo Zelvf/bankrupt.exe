@@ -4,7 +4,7 @@ import {pollCommands,commandStatus} from './commands.mjs'
 import {queueScheduled} from './post-drafts.mjs'
 import {researchResponse} from './library.mjs'
 import {runEditorial,editorialStatus} from './editorial.mjs'
-import {ingestGNews,gnewsStatus,serviceWatch} from './gnews.mjs'
+import {ingestGNews,recoverMarkets,gnewsStatus,serviceWatch} from './gnews.mjs'
 import {activate,reconcile,publicCases,xSignal,verificationStatus} from './verification.mjs'
 import {startNews,stageNews,editNews,newsStatus} from './news.mjs'
 import {initTelegram,deliverTelegram,deliverImages,telegramStatus,pairBankrupt} from './telegram.mjs'
@@ -37,10 +37,13 @@ export class Desk extends DurableObject{
  }
  activate(this.sql)
  const world=this.env.AI?startNews(this.sql):null
- const {rows,errors,posts}=await collect(slot,(await this.ctx.storage.get('nextSearch')||0)>Date.now(),world)
+ // Prefer the contracted search API from Workers. Google RSS remains
+ // available to installations without a GNews subscription.
+ const indexed=!!(world&&this.env.GNEWS_API_KEY)
+ const {rows,errors,posts}=await collect(slot,indexed||(await this.ctx.storage.get('nextSearch')||0)>Date.now(),world)
  if(world?.pause)await this.ctx.storage.put('nextSearch',world.pause)
  if(world){
-  try{await ingestGNews(this.sql,this.env,world)}catch{console.warn("GNews unavailable")}
+  try{await ingestGNews(this.sql,this.env,world);await recoverMarkets(this.sql,this.env,world)}catch{console.warn("GNews unavailable")}
   try{this.ctx.storage.transactionSync(()=>stageNews(this.sql,world))}
   catch{console.warn('World news staging unavailable.')}
   try{await editNews(this.sql,this.env.AI)}catch{console.warn('World news editing unavailable.')}

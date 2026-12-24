@@ -86,3 +86,31 @@ await deliverTelegram(desk,now+61000)
 assert.equal(sent.length,4)
 assert.match(sent[2].text,/🚨 UPDATE/)
 console.log('World feeds, native scripts, backoff, AI checks, deduplication, recovery, paired Telegram delivery and copy controls passed with mock services.')
+
+const fallbackSlot=new Date((Math.floor(now/180000)*3+regional.findIndex(([name])=>name==='BleepingComputer')%3)*60000).toISOString()
+const publisher='https://www.bleepingcomputer.com/news/security/test/'
+const post={uri:'at://example/post/1',author:{handle:'bleepingcomputer.com'},record:{createdAt:date},
+ embed:{external:{title:'Example Bank confirms cyberattack',uri:publisher+'?utm_source=social'}}}
+let stamp=date
+globalThis.fetch=async url=>{
+ const u=new URL(url)
+ if(u.hostname==='public.api.bsky.app')return Response.json({feed:[
+  {post:{...post,author:{handle:'other.com'}}},{post:{...post,record:{createdAt:'invalid'}}},
+  {post:{...post,record:{createdAt:stamp}}},{post:{...post,record:{createdAt:stamp}}}]})
+ if(u.hostname==='www.bleepingcomputer.com')return new Response('',{status:403})
+ if(u.hostname==='www.zataz.com')return u.pathname.endsWith('/atom/')?
+  new Response('<feed><entry><title>Banque cyberattaque</title><updated>'+date+'</updated><link rel="self" href="https://other.com"/><link rel="alternate" href="https://www.zataz.com/actu"/></entry></feed>'):new Response('',{status:503})
+ return new Response('<rss><channel><item><title>Other</title><link>'+u.origin+'/test</link><pubDate>'+date+'</pubDate></item></channel></rss>')
+}
+for(const fresh of [true,false]){
+ if(!fresh)stamp=new Date(now-72*3600000).toISOString()
+ const channel=startNews(sql,now)
+ const data=await collect(fallbackSlot,true,channel)
+ assert.equal(data.posts.length,1)
+ assert.equal(channel.items.filter(r=>r.link===publisher).length,Number(fresh))
+ assert.ok(channel.checks.some(r=>r.source==='ZATAZ'&&r.ok&&r.via==='Atom'))
+ stageNews(sql,channel,now+Number(!fresh))
+ const result=newsStatus(sql).feeds.find(r=>r.source==='BleepingComputer')
+ assert.equal(result.checked===result.success,fresh)
+ if(fresh)assert.equal(result.via,'Bluesky')
+}

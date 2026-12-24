@@ -2,19 +2,19 @@
 // Essential only. Configure GNEWS_API_KEY as a Worker secret after activation.
 // Each query pairs local bank terms with evidence of a cyber incident. Restrict
 // matching to headline/description, never pass article bodies or media through.
-import {cleanText,relevant} from './news-sources.mjs'
+import {cleanText,relevant,markets} from './news-sources.mjs'
 import {canonical} from './incident.mjs'
 import {initService,stageService,pruneService,serviceSearches,serviceWatch} from './service-sources.mjs'
 export {serviceWatch}
 const minute=60000,day=1440*minute,quota=1000
 const topics=[
- ['en','(bank OR banks OR banking OR HSBC OR Barclays OR Citi) AND (cyberattack OR "cyber attack" OR ransomware OR DDoS OR "data breach" OR "unauthorized access" OR "data theft" OR hacked)'],
- ['es-pt','(banco OR bancos OR bancaria OR bancário) AND (ciberataque OR "ataque hacker" OR hackeo OR "filtración de datos" OR ransomware OR "vazamento de dados" OR invasão)'],
+ ['en','(bank OR banks OR banking OR HSBC OR Barclays OR Citi) AND (cyberattack OR "cyber attack" OR ransomware OR DDoS OR "data breach" OR "unauthorized access" OR "data theft" OR hacked OR "cyber incident")'],
+ ['es-pt','(banco OR bancos OR bancaria OR bancário OR Interbank) AND (ciberataque OR "ataque hacker" OR hackeo OR "filtración de datos" OR ransomware OR "vazamento de dados" OR invasão OR "amenaza digital")'],
  ['ja-zh','(銀行 OR 银行) AND (サイバー攻撃 OR 不正アクセス OR 情報漏洩 OR 情報流出 OR ランサムウェア OR 駭客 OR 外洩 OR 網路攻擊 OR 黑客 OR 数据泄露 OR 网络攻击 OR 勒索软件)'],
  ['hi-mr-bn','(बैंक OR बँक OR बँकेवर OR ব্যাংক OR ব্যাঙ্ক) AND (हैक OR "साइबर हमला" OR "डेटा लीक" OR "सायबर हल्ला" OR হ্যাক OR সাইবার OR "তথ্য ফাঁস")'],
  ['fr-it','(banque OR banques OR banca OR banche) AND (cyberattaque OR piratage OR "fuite de données" OR rançongiciel OR ransomware OR "attacco informatico" OR "furto di dati")'],
  ['ar-he','(بنك OR بنوك OR البنك OR المصرف OR בנק OR הבנק) AND (اختراق OR "هجوم سيبراني" OR تسريب OR "هجوم إلكتروني" OR "מתקפת סייבר" OR "דליפת מידע" OR כופרה)'],
- ['de-nl-no-sv','(Bank OR Banken OR banker) AND (Cyberangriff OR Hackerangriff OR Datenleck OR datalek OR cyberaanval OR dataangrep OR hackerangrepp OR cyberattack OR dataintrång OR ransomware)'],
+ ['de-nl-no-sv','(Bank OR Banken OR banker OR easybank) AND (Cyberangriff OR Hackerangriff OR Datenleck OR datalek OR cyberaanval OR dataangrep OR hackerangrepp OR dataintrång OR "unbefugter Zugriff")'],
  ['id-tr','(bank OR banka OR bankası) AND (diretas OR "serangan siber" OR "kebocoran data" OR "siber saldırı" OR "veri sızıntısı" OR hacklendi)'],
  ['ru-uk','(банк OR банка OR банки OR банку) AND (кибератака OR взлом OR "утечка данных" OR кібератака OR злам OR "витік даних" OR DDoS)'],
  ['ta-te-ml-pa','(வங்கி OR బ్యాంక్ OR ബാങ്ക് OR ਬੈਂਕ) AND (ஹேக் OR சைபர் OR "தரவு கசிவு" OR హ్యాక్ OR "సైబర్ దాడి" OR ഹാക്ക് OR "സൈബർ ആക്രമണം" OR ਹੈਕ OR "ਸਾਈਬਰ ਹਮਲਾ")'],
@@ -52,6 +52,7 @@ const one=(sql,q,...args)=>sql.exec(q,...args).toArray()[0]
 function init(sql){
  initService(sql)
  sql.exec(`CREATE TABLE IF NOT EXISTS gnews_log(slot INTEGER PRIMARY KEY,at INTEGER,topic TEXT,status INTEGER,seen INTEGER,added INTEGER,overlap INTEGER,resume INTEGER);
+ CREATE INDEX IF NOT EXISTS gnews_time ON gnews_log(at);
  CREATE TABLE IF NOT EXISTS gnews_sources(link TEXT PRIMARY KEY,at INTEGER);
  CREATE INDEX IF NOT EXISTS gnews_on ON gnews_sources(at)`)
 }
@@ -78,32 +79,75 @@ function stage(sql,world,articles,now){
  }
  return {added,overlap}
 }
-// 960 scheduled searches per UTC day. Global English every six minutes,
-// ten regional queries about every 21 minutes and 48 service-only searches.
-// Service Watch replaces a regional slot twice an hour. No catch-up bursts.
-// Reserve the slot *before* fetching even on timeout, restart or duplicate cron.
+// Preserve 960 total slots/day. 240 global English, 240 market searches,
+// 432 other multilingual searches and 48 service checks. No new subscription.
+// For countries outside the index's country filters search by names globally.
+const outside={
+ NG:'(Nigeria OR Nigerian OR Lagos OR Zenith OR GTBank)',
+ ZA:'("South Africa" OR "South African" OR Capitec OR Nedbank OR Absa)',
+ KR:'(은행 OR "Korean bank" OR "savings bank" OR Kookmin OR Shinhan) AND (해킹 OR 유출 OR cyberattack OR breach)',
+ PL:'(bank OR banku OR "Polish bank") AND (cyberatak OR "wyciek danych" OR ransomware OR włamanie OR "data breach")'
+}
+export const marketSearches=[['Bank search','en','(bank OR banks OR banking) AND (cyberattack OR hacked OR "data breach" OR "cyber incident" OR "unauthorized transactions" OR "unauthorised transactions")','us'],
+ ...markets.map(([country,locale,pattern])=>{
+  const lang=locale.split('-')[0]
+  let query=pattern.replace(' (',' AND (')
+  if(country==='ES')query=pattern.replace(') (',') AND (')
+  if(country==='NG'||country==='ZA')query=outside[country]+' AND '+query
+  if(country==='KR'||country==='PL')query=outside[country]
+  return ['News search '+country+'-'+lang,lang,query,outside[country]?null:country.toLowerCase()]
+ })]
+const regions=[1,3,5,7,9,11,13,15,17]
+export function schedule(j){
+ if(j%20===19)return serviceSearches[Math.floor(j/20)%serviceSearches.length]
+ if(j%4===0)return topics[0]
+ if(j%4===2){
+  const m=marketSearches[Math.floor(j/4)%marketSearches.length]
+  return [m[0],m[2],m]
+ }
+ return topics[1+(Math.floor(j/20)*regions.length+regions.indexOf(j%20))%(topics.length-1)]
+}
 export async function ingestGNews(sql,env,world,now=Date.now()){
  if(!env.GNEWS_API_KEY||!world)return
  init(sql)
  const slot=Math.floor(now/minute)
  if(slot%3===2)return
- const last=one(sql,'SELECT status,resume FROM gnews_log ORDER BY slot DESC LIMIT 1')
+ const j=Math.floor(slot/3)*2+slot%3
+ const [topic,q,market]=schedule(j)
+ await search(sql,env,world,now,slot,topic,q,market,j%20===19)
+}
+// Bootstrap failed legacy routes once, within the same hard daily quota.
+// Negative IDs are reserved for these probes, separate from cron minute IDs.
+export async function recoverMarkets(sql,env,world){
+ if(!env.GNEWS_API_KEY||!world)return
+ const missing=new Set(sql.exec(`SELECT source FROM news_feeds WHERE success IS NULL
+  AND NOT EXISTS (SELECT 1 FROM gnews_log WHERE topic=news_feeds.source)`).toArray().map(r=>r.source))
+ let attempts=0
+ for(const [i,market] of marketSearches.entries()){
+  if(!missing.has(market[0]))continue
+  if(attempts++>=5||one(sql,'SELECT resume FROM gnews_log ORDER BY at DESC LIMIT 1')?.resume>Date.now())break
+  await new Promise(resolve=>setTimeout(resolve,1250))
+  await search(sql,env,world,Date.now(),-1-i,market[0],market[2],market,false)
+ }
+}
+async function search(sql,env,world,now,slot,topic,q,market,service){
+ const last=one(sql,'SELECT status,resume FROM gnews_log ORDER BY at DESC LIMIT 1')
  if(last?.resume>now)return
  const start=Math.floor(now/day)*day
- if(one(sql,'SELECT count(*) n FROM gnews_log WHERE slot>=?',start/minute).n>=quota)return
- const j=Math.floor(slot/3)*2+slot%3
- const service=j%20===19
- const [topic,q]=service?serviceSearches[Math.floor(j/20)%serviceSearches.length]:
-  topics[j%4===0?0:1+(j-Math.floor(j/4)-Math.floor(j/20)-1)%(topics.length-1)]
+ if(one(sql,'SELECT count(*) n FROM gnews_log WHERE at>=?',start).n>=quota)return
  if(!one(sql,'INSERT OR IGNORE INTO gnews_log VALUES(?,?,?,0,0,0,0,?) RETURNING slot',slot,now,topic,now+20000))return
- if(slot%60===0){
+ if(slot>=0&&slot%60===0){
   pruneService(sql,now)
-  sql.exec('DELETE FROM gnews_log WHERE slot<?',slot-14*1440)
+  sql.exec('DELETE FROM gnews_log WHERE at<?',now-14*day)
   sql.exec('DELETE FROM gnews_sources WHERE at<? AND link NOT IN (SELECT link FROM v_signals WHERE matched IS NOT NULL)',now-14*day)
  }
  const url=new URL('https://gnews.io/api/v4/search')
  url.search=new URLSearchParams({q:queryText(q),from:new Date(world.since).toISOString(),sortby:'publishedAt',max:'25',
   in:'title,description',nullable:'description,content,image',truncate:'content'})
+ if(market?.[3]){
+  url.searchParams.set('country',market[3])
+  url.searchParams.set('lang',market[1])
+ }
  let status=0,seen=0,added=0,overlap=0,resume=0
  try{
   const res=await fetch(url.href,{redirect:'manual',headers:{'X-Api-Key':env.GNEWS_API_KEY},signal:AbortSignal.timeout(6500)})
@@ -132,14 +176,14 @@ export async function ingestGNews(sql,env,world,now=Date.now()){
   status=0;resume=now+(last?.status===0?15:3)*minute
  }
  sql.exec('UPDATE gnews_log SET status=?,seen=?,added=?,overlap=?,resume=? WHERE slot=?',status,seen,added,overlap,resume,slot)
- world.checks.push({source:'GNews · '+topic,lang:'mul',ok:status===200,seen})
+ world.checks.push({source:market?topic:'GNews · '+topic,lang:market?.[1]||'mul',ok:status===200,seen,via:'GNews',detail:status===200?'':'Search '+(status||'unavailable')})
 }
 export function gnewsStatus(sql,env,now=Date.now()){
  if(!env.GNEWS_API_KEY)return {configured:false}
  init(sql)
  const today=one(sql,`SELECT count(*) requests,coalesce(sum(status=200),0) success,coalesce(sum(seen),0) results,
- coalesce(sum(added),0) candidates,coalesce(sum(overlap),0) overlapping FROM gnews_log WHERE slot>=?`,Math.floor(now/day)*1440)
+ coalesce(sum(added),0) candidates,coalesce(sum(overlap),0) overlapping FROM gnews_log WHERE at>=?`,Math.floor(now/day)*day)
  const recent=one(sql,`SELECT count(v.link) evidence,count(DISTINCT v.matched) casesWithEvidence
  FROM gnews_sources g JOIN v_signals v ON v.link=g.link WHERE g.at>=?`,now-10*day)
- return {configured:true,quota,today,serviceGroups:serviceWatch(sql,now).length,last:one(sql,'SELECT * FROM gnews_log ORDER BY slot DESC LIMIT 1'),last10Days:recent}
+ return {configured:true,quota,today,serviceGroups:serviceWatch(sql,now).length,last:one(sql,'SELECT * FROM gnews_log ORDER BY at DESC LIMIT 1'),last10Days:recent}
 }
