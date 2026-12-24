@@ -617,7 +617,7 @@ function mapData(){
  if(!pins.has(k))pins.set(k,[])
  pins.get(k).push(r)
  }}
- send('banks',{only:true,pins:new Map([...pins].map(([k,rows])=>[k,bankName(rows[0])+' · '+geo(k)+' · Open 3D bank']))})
+ send('banks',{only:true,pins:new Map([...pins].map(([k,rows])=>[k,bankName(rows[0])+' · '+geo(k)]))})
 }
 function bankList(k){
  const list=filtered.filter(r=>isBank(r)&&(!k||r.c.includes(k))).sort((a,b)=>b.date.localeCompare(a.date))
