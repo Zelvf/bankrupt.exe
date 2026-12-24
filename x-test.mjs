@@ -30,7 +30,7 @@ globalThis.fetch=async(url,options)=>{
  assert.equal(url,'https://api.x.com/2/oauth2/token')
  assert.equal(options.headers.Authorization,'Basic '+btoa('example-client:example-secret'))
  authCalls++
- return Response.json({access_token:'example-access',refresh_token:'example-refresh',expires_in:7200,scope:'offline.access tweet.read tweet.write media.write users.read'})
+ return Response.json({access_token:'example-access',refresh_token:'example-refresh',expires_in:7200,scope:'offline.access tweet.read tweet.write media users.read'})
 }
 assert.equal((await request('status','b'.repeat(64))).status,404)
 assert.equal((await request('connect','bad')).status,404)
@@ -39,7 +39,7 @@ assert.equal((await request('pair-bankrupt','b'.repeat(64))).status,404)
 assert.equal((await request('pair-bankrupt',env.X_OWNER_KEY,'GET')).status,404)
 assert.equal((await request('callback?code=abc&state=bad','','GET')).status,404)
 const u=new URL((await (await request('connect')).json()).url)
-assert.match(u.searchParams.get('scope'),/media\.write/)
+assert.ok(u.searchParams.get('scope').split(' ').includes('media'))
 assert.equal(u.origin,'https://x.com')
 const state=u.searchParams.get('state'),pending=store.get('x:pending')
 assert.equal(u.searchParams.get('code_challenge'),await fingerprint(pending.verifier))

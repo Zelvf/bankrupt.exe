@@ -2,7 +2,7 @@ import {preview} from './x-preview.mjs'
 // Single-owner connection. Provider credentials and rotating tokens never enter a page.
 const origin='https://bankruptdotexe.xyz'
 const redirect=origin+'/api/x/callback'
-const scope='tweet.read users.read tweet.write media.write offline.access'
+const scope='tweet.read users.read tweet.write media offline.access'
 const encoder=new TextEncoder()
 const bytes=s=>encoder.encode(s)
 const b64=v=>btoa(String.fromCharCode(...new Uint8Array(v)))
@@ -49,12 +49,14 @@ async function exchange(desk,params,prior){
  if(!value.refresh_token)return fail('no refresh token')
  if(!(Number(value.expires_in)>0))return fail('no expiry')
  const granted=new Set((value.scope||'').split(/ +/))
+ // X renamed media.write to media. Existing token responses can use either name.
+ if(granted.has('media.write'))granted.add('media')
  // A refresh token itself proves offline access. Some grants only echo API scopes.
  const missing=scope.split(' ').filter(s=>s!=='offline.access'&&!granted.has(s))
  if(value.scope&&missing.length)return fail('missing scopes '+missing.join(' '))
  let owner=prior?.owner
  if(params.grant_type==='authorization_code'){
-  if(!granted.has('media.write')||!granted.has('tweet.write'))return fail('missing publishing scopes')
+  if(!granted.has('media')||!granted.has('tweet.write'))return fail('missing publishing scopes')
   const me=await fetch('https://api.x.com/2/users/me',{redirect:'manual',headers:{Authorization:'Bearer '+value.access_token},signal:AbortSignal.timeout(12000)})
   if(!me.ok)return fail('owner check '+me.status)
   const user=(await me.json()).data
