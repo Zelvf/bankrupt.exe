@@ -35,9 +35,9 @@ export async function begin(desk){
 async function exchange(desk,params){
  const {X_CLIENT_ID:id,X_CLIENT_SECRET:secret}=desk.env
  const fail=async stage=>{await desk.ctx.storage.put('x:diagnostic',stage);throw Error('OAuth exchange failed')}
- const response=await fetch('https://api.x.com/2/oauth2/token',{method:'POST',redirect:'error',
+ const response=await fetch('https://api.x.com/2/oauth2/token',{method:'POST',redirect:'manual',
   headers:{Authorization:'Basic '+btoa(id+':'+secret),'Content-Type':'application/x-www-form-urlencoded'},
-  body:new URLSearchParams({...params,client_id:id}).toString(),signal:AbortSignal.timeout(18000)}).catch(()=>null)
+  body:new URLSearchParams({...params,client_id:id}).toString(),signal:AbortSignal.timeout(18000)}).catch(e=>fail(e.name==='TimeoutError'?'provider timeout':e.name==='TypeError'?'request rejected by runtime':'network'))
  if(!response)return fail('network')
  const value=await response.json().catch(()=>null)
  if(!response.ok){

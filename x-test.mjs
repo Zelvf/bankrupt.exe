@@ -19,6 +19,7 @@ const request=(path,key=env.X_OWNER_KEY,method='POST')=>xRoute(new Request(base+
 let authCalls=0,posts=0,uncertain=false
 globalThis.fetch=async(url,options)=>{
  assert.equal(options.method,'POST')
+ assert.equal(options.redirect,'manual')
  if(url==='https://api.x.com/2/tweets'){
   posts++
   assert.equal(options.headers.Authorization,'Bearer example-access')

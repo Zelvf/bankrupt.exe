@@ -132,7 +132,7 @@ export async function dispatch(desk){
  }
 }
 export async function sendApproved(token,text){
- const res=await fetch('https://api.x.com/2/tweets',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({text}),signal:AbortSignal.timeout(15000),redirect:'error'})
+ const res=await fetch('https://api.x.com/2/tweets',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({text}),signal:AbortSignal.timeout(15000),redirect:'manual'})
  if(!res.ok)return null
  const id=(await res.json())?.data?.id
  return /^\d+$/.test(id||'')?id:null
