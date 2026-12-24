@@ -75,19 +75,19 @@ export async function recover(desk,opts,filters){
    url.search=new URLSearchParams({query,start_time:time(job.start),end_time:time(job.stop+1000),max_results:String(page),'tweet.fields':fields,...(job.token?{next_token:job.token}:{})})
    db.exec('INSERT INTO x_meter VALUES(?,?) ON CONFLICT(start) DO UPDATE SET n=n+excluded.n',opts.from,page)
    db.exec("UPDATE recovery SET used=used+?,requests=requests+1,state='searching'",page)
-   let data,res
+   let data,res,fault
    try{
-    res=await fetch(url.toString(),{redirect:'error',headers:{Authorization:'Bearer '+desk.env.X_STREAM_BEARER},signal:AbortSignal.timeout(10000)})
+    res=await fetch(url.toString(),{redirect:'manual',headers:{Authorization:'Bearer '+desk.env.X_STREAM_BEARER},signal:AbortSignal.timeout(45000)})
     if(res.ok)data=await res.json()
-   }catch{}
+   }catch(e){fault=['TimeoutError','AbortError','TypeError','SyntaxError'].includes(e?.name)?e.name:'network'}
    const knownError=res&&res.status>=400&&res.status<500
    const ok=data&&Number.isInteger(data.meta?.result_count)&&data.meta.result_count===(data.data||[]).length&&!data.errors?.length
    const refund=knownError?page:ok?Math.max(0,page-data.meta.result_count):0
    db.exec('UPDATE x_meter SET n=n-? WHERE start=?',refund,opts.from)
    db.exec('UPDATE recovery SET used=used-? WHERE id=1',refund)
    if(!ok){
-    const delay=res?.status===429?900000:knownError?hour:300000
-    db.exec('UPDATE recovery SET retry=?,state=?',now+delay,'search unavailable '+(res?.status||'network'))
+    const delay=res?.status===429?Math.max(900000,(Number(res.headers.get('retry-after'))||0)*1000):knownError?hour:300000
+    db.exec('UPDATE recovery SET retry=?,state=?',Date.now()+delay,'search unavailable '+(res?.status||fault||'network'))
     return
    }
    const seen=new Set(),items=[]

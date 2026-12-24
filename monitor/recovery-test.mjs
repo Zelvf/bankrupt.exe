@@ -75,3 +75,11 @@ globalThis.fetch=async()=>{requests++;throw Error('no reads permitted')}
 await recover(d,opts,filters);assert.equal(requests,2)
 assert.equal(summary(sql).state,'live allowance protected')
 console.log('26 live replacements, recovery, paging, duplicate suppression, own account, updates, rate limits and shared budget passed')
+
+db.exec('UPDATE recovery SET retry=0; UPDATE x_meter SET n=7')
+globalThis.fetch=async()=>{throw new DOMException('timeout','TimeoutError')}
+await recover(d,opts,filters)
+assert.equal(summary(sql).state,'search unavailable TimeoutError')
+assert.equal(summary(sql).used,17)
+assert.equal(summary(sql).windows,2)
+console.log('Timeout leaves recovery cursor in place and holds the maximum possible delivery charge.')
