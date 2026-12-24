@@ -1,3 +1,4 @@
+import {enabled,newsSignal} from './verification.mjs'
 import {model,request,review} from './news-editor.mjs'
 
 const hour=3600000
@@ -44,6 +45,11 @@ async function edit(sql,ai,row,now){
   const item=JSON.parse(row.body)
   const out=await ai.run(model,request(item))
   answer=review(out,item,now)
+  if(enabled(sql)){
+   const stored=answer&&newsSignal(sql,item,answer,languages[item.lang])
+   sql.exec('UPDATE news_queue SET state=?,body=NULL WHERE id=?',stored?'evidence':'held',row.id)
+   return
+  }
   if(answer){
    const recent=one(sql,`SELECT 1 FROM news_queue WHERE event=? AND ready>=? AND (stage=? OR ?='incident')`,
     answer.event,now-72*hour,answer.stage,answer.stage)

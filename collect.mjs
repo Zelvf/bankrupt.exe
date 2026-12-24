@@ -25,7 +25,7 @@ async function load([source,url,lang,host],world,privateOnly=false){
  if(!res.ok)throw Error('HTTP '+res.status)
  const xml=await res.text()
  if(xml.length>1500000||/<!ENTITY/i.test(xml))throw Error()
- const doc=new XMLParser({parseTagValue:false,ignoreAttributes:!lang,processEntities:true}).parse(xml)
+ const doc=new XMLParser({parseTagValue:false,ignoreAttributes:!lang&&!search,processEntities:true}).parse(xml)
  const items=doc.rss?.channel?.item||doc.feed?.entry
  if(!items){
   if(search&&doc.rss?.channel?.title){world?.checks.push({source,lang:lang||'en',seen:0,ok:true});return []}
@@ -48,7 +48,11 @@ async function load([source,url,lang,host],world,privateOnly=false){
  seen++
  if(world&&Date.parse(date)>=world.since&&u.href.length<=1024){
   const summary=search?'':cleanText(i.description||i.summary||i['content:encoded'],780)
-  const item={title,summary,link:u.href,date,lang:lang||'en',source:publisher,search}
+  let domain=hostname
+  if(search){
+   try{domain=new URL(i.source?.['@_url']).hostname.replace(/^www\./,'')}catch{domain=''}
+  }
+  const item={title,summary,link:u.href,date,lang:lang||'en',source:publisher,search,domain}
   if(relevant(item))articles.push(item)
  }
  if(privateOnly)return []

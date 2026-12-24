@@ -3,7 +3,7 @@ import {forecastQuestion} from './forecast.mjs'
 import {within,actor,aliases,ref,byDate,first,indexFor,ledger,amounts,research} from './research.mjs'
 import capitals from './capitals.json'
 import marks from './marks.json'
-import {trends,warnings} from './signals.mjs'
+import {trends,warnings,banks as bankNames} from './signals.mjs'
 import {bank} from './bank'
 import {isBank,bankTarget,bankAlerts} from './bank-targets.mjs'
 import {globe} from './globe'
@@ -94,7 +94,7 @@ function ingest(){
  ;({all,news}=data.intel?.version===2?restore(data.intel):assemble(archive,seed,data.rows||[],data.withdrawn,C))
  for(const r of all)if(isBank(r))Object.assign(r,bankTarget(r))
  updateCenter()
- for(const r of all)r.search=[r.title,r.org,r.impact,r.cat,r.sector,r.actor,locations(r),r.id,...r.reports.map(p=>p.title+' '+p.source)].join(' ').toLowerCase()
+ for(const r of all)r.search=[r.title,r.org,...(r.aliases||[]),...(bankNames.find(b=>b[0]===r.org)?.slice(2)||[]),r.impact,r.cat,r.sector,r.actor,locations(r),r.id,...r.reports.map(p=>p.title+' '+p.source)].join(' ').toLowerCase()
 }
 let inReplay=false
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -391,6 +391,12 @@ function replayStep(n){
 document.addEventListener('keydown',e=>{
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();if(roomItems.length)endRoom();if($('#drawer').open)$('#drawer').close();return openHub('palette')}
  if(e.key==='Escape'&&roomItems.length)return endRoom()
+ if(e.target.id==='search'&&e.key==='Enter'&&!e.isComposing&&page==='Overview'&&f.q?.trim()){
+  const matches=filtered.filter(isBank).sort(byDate)
+  const exact=matches.filter(r=>r.org.toLowerCase()===f.q.trim().toLowerCase())
+  const rows=exact.length?exact:matches
+  if(rows.length&&new Set(rows.map(r=>r.org)).size===1){e.preventDefault();return visit(rows[0],rows)}
+ }
  if(e.target.matches('input,select,textarea,[contenteditable]')||document.querySelector('dialog[open]')||e.metaKey||e.ctrlKey||e.altKey)return
  if(roomItems.length){if(e.key===' '){e.preventDefault();pauseRoom()}return}
  if(e.key==='/'){e.preventDefault();$('#search').focus()}
@@ -478,7 +484,9 @@ function render(sync=true){
  $('#below').hidden=!overview;$('#page').hidden=overview
  if(overview){
  mapData()
- if(focus!==f.country){focus=f.country;send('focus',focus)}
+ const located=f.q?.trim()&&Object.keys(counts).length===1?Object.keys(counts)[0]:''
+ const target=located||f.country
+ if(focus!==target){focus=target;send('focus',focus)}
  const label=f.country?geo(f.country):f.region||'Bank incidents'
  html('#summary',`<div class="eyebrow">${icon('Activity',16)} Bank observatory</div><h1>${esc(label)}</h1><div class="big">${fmt(total(filtered))}</div><div class="dim">${metric==='Reports'?'Linked reports':'Reported incidents'}</div><div class="stats">${btn('country','<b>'+Object.keys(counts).length+'</b>'+icon('Earth',15)+'Countries')}${btn('banklist','<b>'+Object.keys(tally('org')).length+'</b>'+icon('Landmark',15)+'Targets')}</div>`+btn('method',icon('Info',14)+' '+(preset==='AI era'?'Since 30 Nov 2022 · AI era':'Selected coverage')+'<br>Public reports · Coverage varies','note')+`<div class="legend"><div class="eyebrow">${metric} per country</div><div class="scale"></div><div class="line"><span>1–3</span><span>4–9</span><span>10–24</span><span>25+</span></div></div>`)
  animateCount();html('.legend','<div id="homeProjection">'+globeForecast()+'</div>'+indexBadge())
@@ -487,7 +495,7 @@ function render(sync=true){
  .map(r=>({...r.reports[0],update:r.reports[0].date!==all.find(x=>x.id===r.id)?.reports.at(-1)?.date,item:r,id:r.id})).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,4)
  for(const p of recent)seen.add(p.id)
  const latest=recent.map(p=>report(p)).concat([...filtered].filter(r=>!seen.has(r.id)).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,4-recent.length).map(r=>report({title:r.title,id:r.id,item:r},r.date)))
- html('#latest','<div class="line"><h2>Latest bank reports</h2>'+tool('desk:brief','Newspaper','Daily briefing')+'</div>'+(latest.length?latest.join(''):empty())+btn('allbanks',icon('ArrowRight',19),'more','View all bank incidents'))
+ html('#latest','<div class="line"><h2>Latest bank reports</h2><div class="row">'+tool('banklist','Search','Find a bank')+tool('desk:brief','Newspaper','Daily briefing')+'</div></div>'+(latest.length?latest.join(''):empty())+btn('allbanks',icon('ArrowRight',19),'more','View all bank incidents'))
  html('#below',(filtered.length?intelligence()+impact()+charts():empty()))
  controls()
  $('#replaySlot').innerHTML=timeline()
@@ -649,7 +657,24 @@ function mapData(){
 function bankList(k){
  const list=filtered.filter(r=>isBank(r)&&(!k||r.c.includes(k))).sort((a,b)=>b.date.localeCompare(a.date))
  if(list.length===1)return detail(list[0])
- modal(k?'Banks · '+geo(k):'Bank incidents',list.length?'<div class="options">'+list.map(r=>btn('detail:'+r.id,icon('Landmark')+' '+esc(bankName(r))+'<br><small>'+esc(r.date)+' · '+esc(locations(r))+'</small>')).join('')+'</div>':empty())
+ modal(k?'Banks · '+geo(k):'Bank incidents',list.length?'<input id="bankFind" type="search" aria-label="Find a bank or country" placeholder="Find a bank or country…" enterkeyhint="search"><div class="options" id="bankMatches">'+list.map(r=>btn('detail:'+r.id,icon('Landmark')+' '+esc(bankName(r))+'<br><small>'+esc(r.date)+' · '+esc(locations(r))+'</small>')).join('')+'</div>':empty())
+ const find=$('#bankFind')
+ if(!find)return
+ const buttons=[...document.querySelectorAll('#bankMatches button')]
+ find.oninput=()=>{
+  const q=find.value.trim().toLowerCase()
+  buttons.forEach((b,i)=>{b.hidden=!list[i].search.includes(q)})
+  const count=buttons.filter(b=>!b.hidden).length
+  find.setCustomValidity(count?'':'No bank in these filters matches your search.')
+ }
+ find.onkeydown=e=>{
+  if(e.key==='Enter'&&!e.isComposing){
+   const match=buttons.find(b=>!b.hidden)
+   if(match)match.click()
+   else find.reportValidity()
+  }
+ }
+ find.focus({preventScroll:true})
 }
 function bankName(r){return r.org&&r.org!=='Not available'?r.org.replace(/ and other institutions$/i,''):r.title.match(/(?:[A-Z][a-z]+ ){0,3}Bank(?: of [A-Z][a-z]+)?/)?.[0]||'Bank'}
 let disposeBank
@@ -663,7 +688,7 @@ function detail(r,related=[]){
 
  const picker=related.length>1?'<label class="bankPicker">Bank reports<select id="chooseBank">'+related.map(row=>'<option value="'+esc(row.id)+'" '+(row.id===r.id?'selected':'')+'>'+esc(bankName(row))+' · '+esc(row.date)+'</option>').join('')+'</select></label>':''
  const hud=building?'<aside class="hud"><div class="eyebrow">'+icon('Landmark')+' '+esc(r.c[0]||'—')+'</div><h3>'+esc(r.org==='Not available'?'Unnamed banking institution':r.org)+'</h3>'+[r.cat,r.date,r.confidence,r.loss,r.records].filter(Boolean).map(v=>'<div>'+esc(v)+'</div>').join('')+'</aside>':''
- modal(r.title,(building?'<div class="scene">'+building+hud+'</div>':'')+picker+(building?dossier(r):'')+'<div class="bodycopy">'+tag(r)+' <small>'+r.id+'</small>'+(building?'':'<p>'+esc(r.impact)+'</p>')+'<dl>'+Object.entries({'Organization':r.org,'Country':locations(r),'Precision':r.c.length?'Country only':'Unknown','Sector':r.sector,'Category':r.cat,'Actor':r.actor,'Motive':r.motive,'Start date':archive&&!r.published?r.date:'','Reported':r.reports[0]?.date||r.published||'','Named group':actor(r),'Publishers':r.publishers,'Assessment':r.evidence,'AI evidence':r.ai||'No explicit evidence coded','Loss / recovery':r.loss,'Affected records':r.records,'Retrieved':r.reports[0]?.seen}).map(([k,v])=>'<dt>'+k+'</dt><dd>'+esc(v||'Not established')+'</dd>').join('')+'</dl><h3>Sources</h3>'+r.reports.map(p=>'<p>'+external(p.link,p.source)+' · '+time(p.date)+'<br><small>'+esc(p.normalized?p.normalized+' · '+p.title:p.title)+'</small>'+'</p>').join('')+r.links.map(l=>'<p>'+external(l)+'</p>').join('')+(r.id.startsWith('E')?external('https://zenodo.org/records/14965395','EuRepoC · '+r.id):'')+'</div>')
+ modal(r.title,(building?'<div class="scene">'+building+hud+'</div>':'')+picker+(building?dossier(r):'')+'<div class="bodycopy">'+tag(r)+' <small>'+r.id+'</small>'+(building?'':'<p>'+esc(r.impact)+'</p>')+'<dl>'+Object.entries({'Organization':r.org,'Country':locations(r),'Precision':r.c.length?'Country only':'Unknown','Sector':r.sector,'Category':r.cat,'Actor':r.actor,'Motive':r.motive,'Start date':archive&&!r.published?r.date:'','Reported':r.reports[0]?.date||r.published||'','Named group':actor(r),'Publishers':r.publishers,'Assessment':r.evidence,'AI evidence':r.ai||'No explicit evidence coded','Loss / recovery':r.loss,'Affected customers':r.customers?.toLocaleString('en-US'),'Affected records':r.records,'Retrieved':r.reports[0]?.seen}).map(([k,v])=>'<dt>'+k+'</dt><dd>'+esc(v||'Not established')+'</dd>').join('')+'</dl><h3>Sources</h3>'+r.reports.map(p=>'<p>'+external(p.link,p.source)+' · '+time(p.date)+'<br><small>'+esc(p.normalized?p.normalized+' · '+p.title:p.title)+'</small>'+'</p>').join('')+r.links.map(l=>'<p>'+external(l)+'</p>').join('')+(r.id.startsWith('E')?external('https://zenodo.org/records/14965395','EuRepoC · '+r.id):'')+'</div>')
  if(picker)$('#chooseBank').onchange=e=>detail(related.find(row=>row.id===e.target.value),related)
  if(building){$('#detail').classList.add('bankDialog');disposeBank=bank($('#bank'),bankName(r))}
 }
@@ -671,7 +696,7 @@ const method=`<div class="bodycopy"><h3>Globe layers</h3><p>Night lights use NAS
 <h3>Reporting trends</h3><p>Worldwide counts use distinct first reports and historical start dates across all filters. A worldwide or regional signal appears at four or more cases in 48 hours, at least twice the prior 28-day rate, with a baseline of at least one event per 48 hours. Sparse archives, new sources and delayed reports can distort comparisons. Signals describe reporting activity and do not predict attacks.</p><p>Amounts include selected reported thefts and initial estimates grouped by currency. Recoveries, demands and approximate economic impact bands are excluded. Records exclude estimates and counts of people. Group names reflect mentions in headlines or linked reporting. Multiple publishers can repeat a single source.</p><p>Selected international headlines are matched against bank names and local incident terms. The English summary is a classification. SEC Item 1.05 filings for selected US issuers appear in News. Filing alone does not establish a direct bank attack.</p><h3>What is counted?</h3><p>The globe and notifications include attacks targeting banks, including central banks. The bell uses the first linked report per incident and fills remaining slots with dated archive records. Archive dates refer to incident starts. Other views retain wider coverage.</p><p>One incident per archive ID or grouped event. The archive uses recorded start dates, which may be approximate. All time includes undated entries. Feed incidents use publication dates. Boundaries include both UTC calendar dates. News also includes unclassified coverage and follow-ups.</p>
 <p>The ${external('https://zenodo.org/records/14965395','EuRepoC Global Dataset v1.3.2')} by Zettl-Schabath et al. covers politically relevant incidents in 2000–2024. Adapted, shortened and regrouped under ${external('https://creativecommons.org/licenses/by-nc/4.0/','CC BY-NC 4.0')}. Selected FBI histories extend the timeline to 1988. A Marks & Spencer update uses the company’s publication date. Selected 2025 and 2026 reports supplement the archive. Additional sources include Banking Dive, Finextra, FinTech Futures, Cyber Security News, Infosecurity Magazine and The Hacker News. Google News search is supplementary and subject to availability. The report panel uses the latest publication per incident. Playback visits dated targets in sequence, skipping gaps. No continuous historical monitoring is implied.</p>
 <p>Country centers indicate named targets or organizational bases, never attack origins or street addresses. One event may affect several countries. Heat uses absolute counts and four fixed bands. Sector, actor and type summarize primary classifications. Missing data is not a measured zero.</p>
-<p>Reviewed means archive research. Disclosed indicates reported acknowledgment, Reported indicates press coverage, Claim indicates an allegation. Automated incidents appear on import without manual review. They use named targets and headline cues and can contain errors. Repeat links and matching titles are combined. Matching organizations are compared by event date, named group and type. Similar reports can merge within 14 to 90 days. Matches can be wrong. Unresolved locations remain unplaced. Mint rings highlight feed incidents first reported within 24 hours.</p>
+<p>Reviewed means archive research. Disclosed indicates reported acknowledgment, Reported indicates press coverage, Claim indicates an allegation. New bank incidents require an explicit attack disclosure from a monitored bank account or matching reports from two distinct publishers within 72 hours. Corroborated reports can still share sources. The assessment and source links appear in each incident. Older automated entries used headline matching. Repeat links and matching titles are combined. Matching organizations are compared by event date, named group and type. Similar reports can merge within 14 to 90 days. Matches can be wrong. Unresolved locations remain unplaced. Mint rings highlight feed incidents first reported within 24 hours.</p>
 <p>Bank symbols open illustrative models labeled with the institution name. They do not identify a particular branch. Where several reports share a symbol, the latest opens first. Drag to rotate, Shift + scroll or pinch to zoom. Press Enter on the globe to pick a country. World resets location.</p>
 <p>Geography · Natural Earth via world-atlas, ${external('https://github.com/mledoze/countries','world-countries (ODbL)')}. Earth imagery via Three.js examples and WebGL Earth.</p></div>`
 function options(k){
@@ -852,7 +877,7 @@ async function start(){
  t.textContent=geo(k)+' · '+(counts[k]||0)+' '+(counts[k]===1?metric.slice(0,-1):metric).toLowerCase()+(counts[k]?' · 3D':'')
  t.style.left=Math.min(innerWidth-t.offsetWidth-6,e.clientX+12)+'px';t.style.top=(e.clientY+16)+'px'
  })
- mapData();send('mode',mode);if(f.country)send('focus',f.country)
+ mapData();send('mode',mode);if(focus)send('focus',focus)
 }
 start().catch(e=>{console.error(e);html('#toast','Some assets failed to load. Reconnect and refresh.')})
 setInterval(()=>{if(!document.hidden){document.querySelectorAll('[data-time]').forEach(t=>t.textContent=age(t.dataset.time));refresh()}},30000)

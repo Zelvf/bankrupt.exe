@@ -1,3 +1,4 @@
+import {enabled,nextVerified,initVerification} from './verification.mjs'
 import {initNews,nextNews} from './news.mjs'
 import {initAlerts,nextAlert} from './research-alerts.mjs'
 export function telegramMessage(chatId,draft,group=false){
@@ -31,6 +32,7 @@ function credentials(env){
 export function initTelegram(sql){
  initAlerts(sql)
  initNews(sql)
+ initVerification(sql)
  sql.exec('CREATE TABLE IF NOT EXISTS tg_group(singleton INTEGER PRIMARY KEY CHECK(singleton=1),chat TEXT,owner TEXT,botId TEXT,paired INTEGER)')
  sql.exec('CREATE TABLE IF NOT EXISTS tg_delivery(id TEXT PRIMARY KEY,attempt INTEGER,state TEXT,retry INTEGER,tries INTEGER);CREATE INDEX IF NOT EXISTS tg_attempt ON tg_delivery(attempt)')
 }
@@ -100,18 +102,21 @@ function nextMessage(sql,c,now){
   'Bankrupt.exe · Private drafts connected\n\nNew drafts will arrive here with source links when available. Tap Copy draft or copy the message, then review and post it yourself.\n\nAutomatic X posting is off.')}
  const since=Math.max(c.from,now-DAY)
  const prefix=c.group?'group:':''
- const news=nextNews(sql,prefix,since,now)
+ const verified=enabled(sql)
+ const news=verified?nextVerified(sql,prefix,since,now):nextNews(sql,prefix,since,now)
  if(news){
   const body=telegramMessage(c.chat,news.draft,c.group)
+  if(body&&news.draft.related)body.reply_markup.inline_keyboard.push([{text:'Related X lead · Unverified',url:news.draft.related}])
   if(body)body.text+='\n\n'+news.context
   return {id:news.id,body}
  }
  const draft=sql.exec(`SELECT d.id,d.body,d.state FROM x_drafts d LEFT JOIN tg_delivery t ON t.id=(? || d.id)
  WHERE d.created>=? AND d.created<=? AND d.state='preview' AND (t.id IS NULL OR t.state='retry')
- AND (d.id NOT LIKE 'case:%' OR NOT EXISTS
- (SELECT 1 FROM news_queue n WHERE n.link=json_extract(d.body,'$.source')))
- ORDER BY d.created,d.id LIMIT 1`,prefix,since,now).toArray()[0]
+ AND (d.id NOT LIKE 'case:%' OR (?=0 AND NOT EXISTS
+ (SELECT 1 FROM news_queue n WHERE n.link=json_extract(d.body,'$.source'))))
+ ORDER BY d.created,d.id LIMIT 1`,prefix,since,now,Number(verified)).toArray()[0]
  if(draft)return {id:prefix+draft.id,body:telegramMessage(c.chat,{...JSON.parse(draft.body),state:draft.state},c.group)}
+ if(verified)return
  const alert=nextAlert(sql,c.chat,prefix,since,now)
  if(alert)return alert
  if(c.group)return

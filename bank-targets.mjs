@@ -9,6 +9,7 @@ const unrelated=/\b(?:food|blood|power|river|memory|gene|seed|organ|sperm|cell|t
 const indirect=/\b(?:supplier|vendor|third[- ]party|service provider|contractor|food bank|blood bank|banking trojan|phishing (?:targets?|campaign)|impersonat\w*)\b/i
 export function isBank(r){
  if(!r)return false
+ if(r.verified===true&&r.coverage==='Feed')return true
  if(r.coverage==='Archive')return reviewed.has(r.id)
  if(r.id.startsWith('B_')||r.id==='L27')return true // DataBreaches explicitly identifies targeted banks.
  const org=(r.org||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'')

@@ -573,3 +573,5 @@ dialog::backdrop{background:#00090870;backdrop-filter:blur(2px)}
 .dxSequence>div:is(:hover,:focus)::before{content:attr(data-note);position:absolute;bottom:84%;left:50%;transform:translateX(-50%);background:#041913;color:#e8fff6;padding:8px;border:1px solid #53bd8d;border-radius:6px;width:max-content;max-width:145px;font:12px/1.5 var(--mono);pointer-events:none}
 .dxSequence>div:nth-child(-n+6)::before{transform:none;left:0}
 .dxSequence>div:nth-last-child(-n+6)::before{transform:none;left:auto;right:0}
+
+#bankFind{display:block;width:100%;padding:12px 14px;margin:12px 0;background:#04130b;border:1px solid #317747;border-radius:6px;color:#dbfbe6;font:inherit}#bankFind:focus{outline:1px solid #54ff87}#bankMatches button[hidden]{display:none}

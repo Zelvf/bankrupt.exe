@@ -1,3 +1,4 @@
+import {activate,reconcile,publicCases,xSignal,verificationStatus} from './verification.mjs'
 import {startNews,stageNews,editNews,newsStatus} from './news.mjs'
 import {initTelegram,deliverTelegram,telegramStatus,pairBankrupt} from './telegram.mjs'
 import {initLeads,purge} from './x-leads.mjs'
@@ -27,18 +28,21 @@ export class Desk extends DurableObject{
   purge(this.sql)
   this.sql.exec("DELETE FROM tg_delivery WHERE id NOT LIKE 'hello:%' AND attempt<?",Date.now()-32*86400000)
  }
- const world=this.env.AI&&this.env.TELEGRAM_DRAFTS?startNews(this.sql):null
+ activate(this.sql)
+ const world=this.env.AI?startNews(this.sql):null
  const {rows,errors,posts}=await collect(slot,(await this.ctx.storage.get('nextSearch')||0)>Date.now(),world)
  if(world?.pause)await this.ctx.storage.put('nextSearch',world.pause)
  if(world){
   try{this.ctx.storage.transactionSync(()=>stageNews(this.sql,world))}
   catch{console.warn('World news staging unavailable.')}
+  try{await editNews(this.sql,this.env.AI)}catch{console.warn('World news editing unavailable.')}
  }
  if(posts)await this.ctx.storage.put('social',posts)
  if(!world?.pause&&errors.includes('Bank search'))await this.ctx.storage.put('nextSearch',Date.now()+15*60000)
  const at=new Date().toISOString()
  let added=0,count=0,revised=0,changed=false,events=[],prior
  this.ctx.storage.transactionSync(()=>{
+ const promoted=reconcile(this.sql,this.snapshotData())
  for(const row of rows){
  count++
  const data=JSON.stringify(row),old=this.sql.exec('select * from reports where url=?',row.link).toArray()[0]
@@ -49,8 +53,8 @@ export class Desk extends DurableObject{
  else added++
  this.sql.exec('insert or replace into reports values(?,?,?)',row.link,data,at)
  }
- if(changed||new Date(slot).getUTCMinutes()===0||!this.sql.exec('select id from intelligence where id=4').toArray().length){
- const intel=snapshot(this.reports(),[...withdrawn])
+ if(promoted||changed||new Date(slot).getUTCMinutes()===0||!this.sql.exec('select id from intelligence where id=4').toArray().length){
+ const intel=snapshot(this.reports(),[...withdrawn],publicCases(this.sql),this.snapshotData()||snapshot([], [...withdrawn]))
  const old=this.snapshotData()
  prior=old
  if(old){
@@ -79,16 +83,19 @@ export class Desk extends DurableObject{
    const key=[intel?.created,this.edition?.date,this.outlook?.from].join('|')
    if(key!==this.lastXSync){enqueue(this,prior,intel);this.lastXSync=key}
   }catch{console.warn('Draft sync failed. Bank monitoring continues.')}
-  if(world)try{await editNews(this.sql,this.env.AI)}catch{console.warn('World news editing unavailable.')}
   try{await deliverTelegram(this)}catch{console.warn('Private draft queue unavailable.')}
  }
  }
  async xBegin(){return begin(this)}
  async xComplete(state,code){return complete(this,state,code)}
- async xStatus(){return {...await inspect(this),monitor:monitorStatus(this),telegram:telegramStatus(this),news:newsStatus(this.sql)}}
+ async xStatus(){return {...await inspect(this),monitor:monitorStatus(this),telegram:telegramStatus(this),news:newsStatus(this.sql),verification:verificationStatus(this.sql)}}
  async researchBatch(items){
-  const ack=queueAlerts(this.sql,items)
-  if(ack.length)await deliverTelegram(this).catch(()=>{})
+  const ack=this.ctx.storage.transactionSync(()=>{
+   activate(this.sql)
+   const ids=queueAlerts(this.sql,items)
+   for(const item of items)if(item&&ids.includes(item.gid))xSignal(this.sql,item)
+   return ids
+  })
   const status=telegramStatus(this)
   return {ack,privateReady:!!status.configured,groupReady:!!status.group}
  }
