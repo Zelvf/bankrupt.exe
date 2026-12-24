@@ -1,3 +1,5 @@
+import {begin,complete,xRoute,configured} from './x-oauth.mjs'
+import {initX,enqueue,dispatch,inspect} from './x-outbox.mjs'
 import {publishEdition,summarize} from './editions.mjs'
 import {forecastQuestion,dailyForecast,explanationRequest} from './forecast.mjs'
 import archiveFacts from './archive-facts.json'
@@ -10,13 +12,14 @@ import {snapshot} from './pipeline.js'
 export class Desk extends DurableObject{
  sql=this.ctx.storage.sql
  constructor(ctx,env){super(ctx,env)
+ initX(this.sql)
  this.sql.exec('CREATE TABLE IF NOT EXISTS morning(day TEXT PRIMARY KEY,body TEXT);CREATE TABLE IF NOT EXISTS daily_outlook(day TEXT PRIMARY KEY,body TEXT);CREATE TABLE IF NOT EXISTS intelligence(id INTEGER PRIMARY KEY,body TEXT);CREATE TABLE IF NOT EXISTS reports(url TEXT PRIMARY KEY,data TEXT,seen TEXT);CREATE TABLE IF NOT EXISTS revisions(url TEXT,data TEXT,seen TEXT);CREATE TABLE IF NOT EXISTS runs(at TEXT PRIMARY KEY,info TEXT)')}
  async refresh(slot){
  const {rows,errors,posts}=await collect(slot,(await this.ctx.storage.get('nextSearch')||0)>Date.now())
  if(posts)await this.ctx.storage.put('social',posts)
  if(errors.includes('Bank search'))await this.ctx.storage.put('nextSearch',Date.now()+15*60000)
  const at=new Date().toISOString()
- let added=0,count=0,revised=0,changed=false,events=[]
+ let added=0,count=0,revised=0,changed=false,events=[],prior
  this.ctx.storage.transactionSync(()=>{
  for(const row of rows){
  count++
@@ -31,6 +34,7 @@ export class Desk extends DurableObject{
  if(changed||new Date(slot).getUTCMinutes()===0||!this.sql.exec('select id from intelligence where id=4').toArray().length){
  const intel=snapshot(this.reports(),[...withdrawn])
  const old=this.snapshotData()
+ prior=old
  if(old){
  const links=new Set(old.articles.map(a=>a.link)),ids=new Set(old.events.map(r=>r.id))
  for(const r of feedRows(intel)){
@@ -51,7 +55,18 @@ export class Desk extends DurableObject{
  })
  this.forecast()
  await publishEdition(this)
+ if(configured(this.env)){
+  try{
+   const intel=this.snapshotData()
+   const key=[intel?.created,this.edition?.date,this.outlook?.from].join('|')
+   if(key!==this.lastXSync){enqueue(this,prior,intel);this.lastXSync=key}
+   await dispatch(this)
+  }catch{console.warn('X draft sync failed. Bank monitoring continues.')}
  }
+ }
+ async xBegin(){return begin(this)}
+ async xComplete(state,code){return complete(this,state,code)}
+ async xStatus(){return inspect(this)}
  reports(){return this.sql.exec('select * from reports order by seen desc limit 5000').toArray().filter(r=>!withdrawn.has(r.url)).map(r=>({...JSON.parse(r.data),seen:r.seen}))}
  snapshotData(){
  return this.cache??=JSON.parse(this.sql.exec('select body from intelligence order by id').toArray().map(x=>x.body).join('')||'null')
@@ -112,6 +127,7 @@ export class Desk extends DurableObject{
 const desk=e=>e.DB.getByName('news')
 export default {async scheduled(c,e){await desk(e).refresh(new Date(c.scheduledTime).toISOString())},async fetch(r,e){
  const url=new URL(r.url)
+ if(url.pathname.startsWith('/api/x/'))return xRoute(r,e,desk(e))
  const ip=r.headers.get('CF-Connecting-IP')||'local'
  if(url.pathname==='/api/v1/incidents'){
  const headers={'Access-Control-Allow-Origin':'*','Cache-Control':'no-store'}

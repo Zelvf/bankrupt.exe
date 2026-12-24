@@ -1,0 +1,43 @@
+// Temporary, loopback-only account authorization. No local copy of the website.
+import {createServer} from 'node:http'
+import {randomBytes} from 'node:crypto'
+import {readFileSync} from 'node:fs'
+const file=process.env.X_OWNER_KEY_FILE
+if(!file)throw Error('Set X_OWNER_KEY_FILE to the private owner credential file.')
+const key=readFileSync(file,'utf8').trim()
+if(!/^[a-f0-9]{64}$/.test(key))throw Error('Invalid owner credential')
+const action=process.argv[2]||'status'
+async function call(path){
+ const res=await fetch('https://bankruptdotexe.xyz/api/x/'+path,{method:'POST',headers:{Authorization:'Bearer '+key},redirect:'error',signal:AbortSignal.timeout(30000)})
+ if(!res.ok)throw Error('Owner request failed ('+res.status+')')
+ return res.json()
+}
+if(action==='status'){
+ const data=await call('status')
+ console.log(JSON.stringify(data,null,2))
+}else if(action==='connect'){
+ let origin,claimed=false
+ const nonce=randomBytes(32).toString('hex')
+ const server=createServer(async(req,res)=>{
+  res.setHeader('Cache-Control','no-store')
+  res.setHeader('Content-Security-Policy',"default-src 'none'; frame-ancestors 'none'; base-uri 'none'")
+  res.setHeader('Referrer-Policy','same-origin')
+  res.setHeader('Content-Type','text/html; charset=utf-8')
+  const reject=()=>{res.statusCode=403;res.end('Closed')}
+  if(req.headers.host!==origin.slice(7)||req.url!=='/connect'||claimed)return reject()
+  if(req.method==='GET')return res.end('<title>Bankrupt.exe · Private X authorization</title><h1>Connect @Bankruptexe</h1><p>Preview only. No posts will be sent.</p><form action="/connect" method="post"><input name="nonce" type="hidden" value="'+nonce+'"><button>Authorize through X</button></form>')
+  if(req.method!=='POST'||(req.headers.origin!==origin&&req.headers.referer!==origin+'/connect')||!(Number(req.headers['content-length'])<=150))return reject()
+  let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>150)return reject()}
+  if(claimed||raw!=='nonce='+nonce)return reject()
+  claimed=true
+  try{
+   const url=new URL((await call('connect')).url)
+   if(url.origin!=='https://x.com'||url.pathname!=='/i/oauth2/authorize')throw Error()
+   res.writeHead(303,{Location:url.href})
+   res.end()
+  }catch{res.statusCode=502;res.end('Could not initiate owner connection.')}
+  server.close()
+ })
+ server.listen(0,'127.0.0.1',()=>{origin='http://127.0.0.1:'+server.address().port;console.log(origin+'/connect')})
+ setTimeout(()=>server.close(),600000).unref()
+}else throw Error('Expected status or connect.')

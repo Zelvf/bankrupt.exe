@@ -1,6 +1,6 @@
 {
   "name": "bankocalypse",
-  "version": "3.0.1",
+  "version": "3.1.0",
   "description": "Bankrupt.exe public bank incident observatory",
   "main": "index.js",
   "scripts": {
@@ -9,7 +9,7 @@
     "dev": "wrangler dev",
     "deploy": "npm run build && wrangler deploy",
     "preview": "node preview.cjs",
-    "check": "node auto-test.mjs && node intelligence-test.mjs && npm run build && node services-test.mjs && node forecast-test.mjs && node desk-test.mjs",
+    "check": "node auto-test.mjs && node intelligence-test.mjs && npm run build && node services-test.mjs && node forecast-test.mjs && node desk-test.mjs && node x-test.mjs",
     "test:terminal": "node terminal-test.cjs",
     "test:workspace": "node workspace-test.cjs"
   },

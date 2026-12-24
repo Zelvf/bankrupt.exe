@@ -4,6 +4,16 @@
 
 An interactive globe of publicly reported attacks targeting banks. The Three.js frontend, Cloudflare Worker, SQLite-backed Durable Object and source adapters live in this repository.
 
+## Private X drafts · Version 3.1
+
+This release is locked to preview mode. The existing minute importer compares bank-only snapshots, suppresses old stories and duplicate coverage, and prepares text drafts for first reports and material changes. It also prepares daily reporting figures, available forecasts, volume alerts and package-version updates. Opening a draft never calls X. Source links and incident links are for review and are separate from the proposed text. Graphics can be downloaded from the associated incident in the globe.
+
+The owner connects the project's OAuth 2.0 confidential web app using PKCE. The registered callback is `https://bankruptdotexe.xyz/api/x/callback`. Supply `X_CLIENT_ID`, `X_CLIENT_SECRET` and a unique 32-byte random hex `X_OWNER_KEY` as Cloudflare Worker secrets. Keep all credentials outside Git. The owner CLI reads a private file named by `X_OWNER_KEY_FILE`. Run `node x-owner.mjs connect` to start a one-use loopback authorization page, or `node x-owner.mjs status` to inspect the queue. Confirm the correct X identity before authorizing. Rotate the secret and reconnect if access is compromised. Changing the owner key invalidates browser previews.
+
+The authorized browser can view `/api/x/preview` for 30 days. This is a read-only view with no publishing routes. Unsent drafts expire after 30 days. No existing incident archive is queued on first run. The private OAuth grant is encrypted in Durable Object storage. Billable API reads are unnecessary for the preview. The application does not request email or DM permissions.
+
+Actual delivery requires a separate reviewed release, explicit content and cost approval, and compliance with X's automated-account labeling rules. Funding the account or authorizing OAuth alone cannot enable posts. The dormant sender checks an exact draft digest and a short validity window and never retries a potentially delivered post. Tests simulate all X network activity. No live publication is part of testing.
+
 ## Intelligence workspace · Version 3.0
 
 Open [Workspace](https://bankruptdotexe.xyz/?view=Workspace) using the second navigation icon or press **D**. The existing globe remains the landing view.
