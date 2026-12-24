@@ -117,3 +117,41 @@ for(let i=0;i<12;i++){
 assert.equal(quiet.size,12)
 assert.equal(sql.exec('SELECT count(*) n FROM x_drafts').toArray()[0].n,0)
 console.log('Telegram headline ranking, freshness, two independent checks, fallback, two-hour transition, deduplication and chat scope passed.')
+
+// A national warning is eligible for an attributed brief, never a bank case.
+const later=now+4*DAY
+const alert={date:iso(later-30000),title:'Singapore raises cyberthreat alert level, urges companies to take immediate action',
+ link:'https://www.channelnewsasia.com/watch/example',lang:'en',summary:'Reported incidents averaged three times the previous monthly figure.'}
+intel.articles=[{...alert,date:iso(later-DAY)},{...alert,link:'https://x.com/test/status/123'},
+ {...alert,link:'https://channelnewsasia.com.evil.invalid/story'},
+ ...['Singapore may raise its national cyber threat level','Singapore raises cyber alert level after drill','Region raises its cyber threat level','Singapore raises cyber alert level?'].map(title=>({...alert,title}))]
+assert.equal(headlines(desk,later).length,0)
+intel.articles=[]
+const {queueAlert}=await import('./cyber-briefs.mjs')
+const feed={checks:[],items:[]}
+assert.equal(queueAlert(feed,alert),true)
+assert.equal(queueAlert(feed,{...alert,search:true}),false)
+queueAlert(feed,{...alert,title:'Singapore has raised its national cyber threat alert level',date:iso(later-5000),link:'https://www.bbc.com/news/example'})
+stageNews(sql,feed,later)
+assert.equal(headlines(desk,later).length,1)
+assert.equal(sql.exec("SELECT count(*) n FROM news_queue").toArray()[0].n,0)
+const bulletin=await composePost(desk,later,'group',true)
+assert.equal(bulletin.buttons[0][0].copy_text.text,'🇸🇬 CNA reports that Singapore raised its cyber alert level.')
+assert.equal(bulletin.buttons[1][0].url,alert.link)
+recordPick(sql,'group',bulletin,later)
+assert.notEqual(pick(desk,later+100,'group',true).topic,bulletin.topic)
+assert.equal(headlines(desk,later+DAY-30000).length,0)
+desk.env.EDITORIAL_AI='on'
+let proposed='Singapore raised its national cyber threat alert level, CNA reports.'
+globalThis.fetch=async(url,options)=>{
+ const payload=JSON.parse(options.body)
+ const post=payload.text.format.name==='telegram_posts'
+ return Response.json({status:'completed',output:[{content:[{type:'output_text',text:JSON.stringify({lead:post?proposed:true})}]}]})
+}
+const checked=await composePost(desk,later,'private',false,true)
+assert.equal(checked.buttons[0][0].copy_text.text,'🇸🇬 '+proposed)
+for(proposed of ['Singapore raised its alert after 52 attacks, CNA reports.', 'Singapore raised its alert after banks were hacked, CNA reports.', 'Singapore raised its cyber alert, CNA reports. What next?']){
+ const item=await composePost(desk,later,'private')
+ assert.equal(item.buttons[0][0].copy_text.text,bulletin.buttons[0][0].copy_text.text)
+}
+console.log('National alert brief, flag, untrusted text, freshness, deduplication and bank queue separation passed.')

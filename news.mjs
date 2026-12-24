@@ -29,7 +29,7 @@ export function startNews(sql,now=Date.now()){
 }
 export function stageNews(sql,world,now=Date.now()){
  sql.exec("UPDATE news_queue SET state='failed',body=NULL WHERE state='pending' AND tries>=3 AND resume<=?",now)
- sql.exec('DELETE FROM post_headlines WHERE stamp<=?',now-24*hour)
+ sql.exec("DELETE FROM post_headlines WHERE stamp<=? AND (link NOT LIKE 'national-alert:%' OR stamp<=?)",now-24*hour,now-48*hour)
  sql.exec('DELETE FROM post_picks WHERE seen<=?',now-48*hour)
  for(const item of world.headlines||[])keepHeadline(sql,item,now)
  monitorFeeds(sql,world.checks,now)

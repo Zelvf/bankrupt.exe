@@ -1,3 +1,4 @@
+import {nationalAlert,queueAlert} from './cyber-briefs.mjs'
 // https://gnews.io/docs/search-endpoint · https://gnews.io/docs/error-handling
 // Essential only. Configure GNEWS_API_KEY as a Worker secret after activation.
 // Each query pairs local bank terms with evidence of a cyber incident. Restrict
@@ -262,6 +263,9 @@ async function search(sql,env,world,now,slot,topic,q,market,service,plan){
    const data=await res.json()
    if(!Array.isArray(data.articles)||data.errors?.length||data.articles.length>25)throw Error()
    seen=data.articles.length
+   for(const a of data.articles){
+    if(nationalAlert(a?.title))queueAlert(world,article(a,Math.max(now-day,from),until,true))
+   }
    if(service){
     for(const a of data.articles){
      const item=article(a,world.since,now,true)

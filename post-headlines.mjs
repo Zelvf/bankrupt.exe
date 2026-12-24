@@ -1,3 +1,4 @@
+import {nationalAlert} from './cyber-briefs.mjs'
 // Publisher updates are private writing prompts, never attack evidence.
 // Do not ingest X content, speculation, unrelated outages or sales pitches.
 import {trustedPublisher} from './verification.mjs'
@@ -32,6 +33,12 @@ function extract(p,now){
  if(u.port||u.pathname==='/'||/\/(?:sponsored|opinion|partners?|press-releases?|promoted|advertorial|blogs?)\//i.test(u.pathname))return
  const source=local.get(host)||knownOutlet(host)||(trustedPublisher(host)&&host)
  if(!source||p.link.length>1024)return
+ const alert=nationalAlert(p.title)
+ if(alert&&!bad.test(p.title)){
+  const summary=typeof p.summary==='string'&&!bad.test(p.summary)?p.summary.slice(0,400):''
+  return {...alert,topic:'national-alert:'+alert.cc,label:'National cyber alert',headline:p.title,
+   summary,source,link:p.link,stamp:Date.parse(p.date)}
+ }
  const pair=classify(p.title)
  if(!pair)return
  const [label,headline]=pair
@@ -43,6 +50,14 @@ function extract(p,now){
 }
 export function keepHeadline(sql,p,now){
  const h=extract(p,now)
+ // Keep the earliest story across syndication. The topic persists for
+ // another day for deduplication only, while eligibility stays at 24h.
+ if(h?.cc){
+  sql.exec(`INSERT INTO post_headlines VALUES(?,?,?) ON CONFLICT(link) DO UPDATE
+    SET stamp=excluded.stamp,body=excluded.body WHERE excluded.stamp<post_headlines.stamp`,
+    h.topic,h.stamp,JSON.stringify(h))
+  return
+ }
  if(h)sql.exec('INSERT OR IGNORE INTO post_headlines VALUES(?,?,?)',h.link,h.stamp,JSON.stringify(h))
 }
 export function headlines(desk,now){
@@ -50,11 +65,11 @@ export function headlines(desk,now){
  const old=source.filter(p=>Date.parse(p.date)<=now-DAY)
  const expiredLinks=new Set(old.map(p=>p.link))
  const expired=new Set(old.map(p=>key(classify(p.title||'')?.[1]||p.title||'')))
- const list=desk.sql.exec('SELECT body FROM post_headlines WHERE stamp>? AND stamp<=?',now-DAY,now).toArray().map(r=>JSON.parse(r.body))
+ const list=desk.sql.exec("SELECT body FROM post_headlines WHERE (stamp>? OR link LIKE 'national-alert:%') AND stamp<=?",now-DAY,now).toArray().map(r=>JSON.parse(r.body))
  const byTopic=new Map()
  for(const h of [...list,...source.map(p=>extract(p,now)).filter(Boolean)]){
   if(expiredLinks.has(h.link)||expired.has(key(h.headline)))continue
   if(!byTopic.has(h.topic)||byTopic.get(h.topic).stamp>h.stamp)byTopic.set(h.topic,h)
  }
- return [...byTopic.values()]
+ return [...byTopic.values()].filter(h=>h.stamp>now-DAY)
 }
