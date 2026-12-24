@@ -604,3 +604,7 @@ footer{padding-right:calc(var(--chat-x) + 168px)}
  #chatBubble{bottom:calc(55px + env(safe-area-inset-bottom))}
  footer{padding-right:var(--pad);padding-bottom:120px}
 }
+@media(max-width:690px){
+ #dock{padding-inline:6px}
+ #dock .tool{flex:1 1 0;min-width:0;width:auto;padding-inline:0}
+}

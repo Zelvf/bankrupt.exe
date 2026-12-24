@@ -4,7 +4,7 @@ import {pollCommands,commandStatus} from './commands.mjs'
 import {queueScheduled} from './post-drafts.mjs'
 import {researchResponse} from './library.mjs'
 import {runEditorial,editorialStatus} from './editorial.mjs'
-import {ingestGNews,recoverMarkets,gnewsStatus,serviceWatch} from './gnews.mjs'
+import {ingestGNews,recoverMarkets,startRecovery,gnewsStatus,serviceWatch} from './gnews.mjs'
 import {activate,reconcile,publicCases,xSignal,verificationStatus} from './verification.mjs'
 import {startNews,stageNews,editNews,newsStatus} from './news.mjs'
 import {initTelegram,deliverTelegram,deliverImages,telegramStatus,pairBankrupt} from './telegram.mjs'
@@ -48,7 +48,7 @@ export class Desk extends DurableObject{
  const [{rows,errors,posts}]=await Promise.all([collect(slot,skip,world,this.env.SEC_CONTACT),world&&collectDirect(slot,world)])
  if(world?.pause)await this.ctx.storage.put('nextSearch',world.pause)
  if(world){
-  try{await ingestGNews(this.sql,this.env,world);await recoverMarkets(this.sql,this.env,world)}catch{console.warn("GNews unavailable")}
+  try{await ingestGNews(this.sql,this.env,world);await recoverMarkets(this.sql,this.env,world);await startRecovery(this.sql,this.env,world)}catch{console.warn("GNews unavailable")}
   const known=indexCases(this.snapshotData()).links
   world.items=world.items.filter(i=>!known.has(i.link)).map(i=>({...i,investigate:true}))
   try{this.ctx.storage.transactionSync(()=>stageNews(this.sql,world))}

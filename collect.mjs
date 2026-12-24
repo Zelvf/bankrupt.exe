@@ -173,6 +173,15 @@ export async function readSEC(issuer,world,contact=''){
    }else{
     const data=await res.json()
     const rows=notices(issuer,data)
+    if(world)for(const row of rows){
+     if(Date.parse(row.date)<Date.now()-30*86400000)continue
+     const f=data.filings.recent
+     const index=f.accessionNumber.findIndex(k=>row.link.endsWith(k+'-index.htm'))
+     const primary=f.primaryDocument?.[index]
+     if(!primary||!/^[-a-z0-9_]+\.html?$/i.test(primary))continue
+     world.items.push({...row,domain:'sec.gov',lang:'en',direct:true,
+      filing:row.link.slice(0,row.link.lastIndexOf('/')+1)+primary})
+    }
     world?.checks.push({source,lang:'en',via:'SEC submissions',ok:true,seen:data.filings.recent.form.length})
     return rows
    }

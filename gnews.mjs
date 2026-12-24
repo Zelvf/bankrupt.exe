@@ -109,7 +109,7 @@ export function recoveryPlan(j,now){
   return {...make('30d',i,30),from:Math.max(now-30*day,high-7*day),until:high}
  }
 }
-function investigate(sql,now){
+function investigate(sql,now,backupOnly=false){
  // Search the same market on a different transport after repeated failures.
  const failure=one(sql,`SELECT f.source,f.lang FROM news_feeds f JOIN coverage_routes c USING(source)
  LEFT JOIN investigation i ON i.identity='feed:'||f.source
@@ -118,10 +118,13 @@ function investigate(sql,now){
  if(failure){
   const name=routes.find(r=>r[0]===failure.source)?.[4]||failure.source.split(' · ')[1]
   const m=marketSearches.find(r=>r[0]===failure.source)
-  const q=name?'"'+name+'" AND (breach OR hack OR cyberattack OR intrusion OR ransomware OR "unauthorized access")':
+  const q=failure.source==='NSE India'?'(bank OR banks) AND (NSE OR BSE OR exchange OR India) AND (breach OR hacked OR cyberattack OR "cyber incident")':
+   failure.source==='Resona Bank'?'(りそな銀行 OR "Resona Bank") AND (不正アクセス OR 情報漏えい OR サイバー攻撃 OR breach OR hack)':
+   name?'"'+name+'" AND (breach OR hack OR cyberattack OR intrusion OR ransomware OR "unauthorized access")':
    m?.[2]||recoveryTopics.find(([region])=>region.split('-').includes(failure.lang))?.[1]||topics[0][1]
   return {identity:'feed:'+failure.source,route:'backup',topic:'backup',q,from:now-day,until:now}
  }
+ if(backupOnly)return
  const pending=one(sql,`SELECT v.identity,json_extract(v.body,'$.org') org FROM v_signals v
   LEFT JOIN investigation i ON v.identity=i.identity
   WHERE v.matched IS NULL AND v.stamp>? AND (i.checked IS NULL OR i.checked<?)
@@ -164,9 +167,16 @@ export async function ingestGNews(sql,env,world,now=Date.now()){
  if(!env.GNEWS_API_KEY||!world)return
  init(sql)
  const slot=Math.floor(now/minute)
- if(slot%3===2)return
+ if(slot%3===2){
+  // Urgent failover uses only unused quota above the 960 regular slots.
+  const plan=investigate(sql,now,true)
+  const start=Math.floor(now/day)*day
+  if(plan&&one(sql,'SELECT count(*) n FROM gnews_log WHERE at>=? AND (slot<0 OR slot%3=2)',start).n<40)
+   return search(sql,env,world,now,slot,plan.topic,plan.q,null,false,plan)
+  return
+ }
  const j=Math.floor(slot/3)*2+slot%3
- const plan=recoveryPlan(j,now)||(j%20===7&&investigate(sql,now))
+ const plan=recoveryPlan(j,now)||([7,17].includes(j%20)&&investigate(sql,now))
  if(plan)return search(sql,env,world,now,slot,plan.topic,plan.q,null,false,plan)
  const [topic,q,market]=schedule(j)
  await search(sql,env,world,now,slot,topic,q,market,j%20===19)
@@ -184,6 +194,23 @@ export async function recoverMarkets(sql,env,world){
   await new Promise(resolve=>setTimeout(resolve,1250))
   await search(sql,env,world,Date.now(),-1-i,market[0],market[2],market,false)
  }
+}
+// Validate all three windows immediately after initial installation. The
+// persisted marker survives rollouts, restarts and short log retention.
+export async function startRecovery(sql,env,world){
+ if(!env.GNEWS_API_KEY||!world||one(sql,"SELECT 1 FROM x_state WHERE k='windowsChecked'"))return
+ const now=Date.now()
+ if(one(sql,'SELECT count(*) n FROM gnews_log WHERE at>=? AND (slot<0 OR slot%3=2)',Math.floor(now/day)*day).n>37)return
+ for(const offset of [1,3,5]){
+  if(one(sql,'SELECT 1 FROM gnews_log WHERE slot=? AND status=200',-100-offset))continue
+  if(one(sql,'SELECT resume FROM gnews_log ORDER BY at DESC LIMIT 1')?.resume>Date.now())return
+  await new Promise(resolve=>setTimeout(resolve,1300))
+  const at=Date.now(),plan=recoveryPlan(Math.floor(at/day)*960+offset,at)
+  sql.exec('DELETE FROM gnews_log WHERE slot=? AND at<? AND status!=200',-100-offset,Math.floor(at/day)*day)
+  await search(sql,env,world,at,-100-offset,plan.topic,plan.q,null,false,plan)
+  if(!one(sql,'SELECT 1 FROM gnews_log WHERE slot=? AND status=200',-100-offset))return
+ }
+ sql.exec("INSERT OR IGNORE INTO x_state VALUES('windowsChecked',?)",String(now))
 }
 async function search(sql,env,world,now,slot,topic,q,market,service,plan){
  const last=one(sql,'SELECT status,resume FROM gnews_log ORDER BY at DESC LIMIT 1')

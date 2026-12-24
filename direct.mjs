@@ -22,7 +22,11 @@ export const routes=[
  ['Bangkok Post','en','https://www.bangkokpost.com/rss/data/business.xml'],
  ['Malay Mail','en','https://www.malaymail.com/feed/rss/money']
 ]
-const pdfHosts=new Set(['nsearchives.nseindia.in','www.resona-gr.co.jp','www.rbi.org.in','www.fsa.go.jp','www.bankofengland.co.uk','www.ecb.europa.eu','www.federalreserve.gov'])
+const alternate={
+ 'NSE India':'https://nsearchives.nseindia.com/content/RSS/Online_announcements.xml',
+ 'Resona Bank':'https://www.resonabank.co.jp/about/newsrelease/'
+}
+const pdfHosts=new Set(['nsearchives.nseindia.com','nsearchives.nseindia.in','www.resona-gr.co.jp','www.rbi.org.in','www.fsa.go.jp','www.bankofengland.co.uk','www.ecb.europa.eu','www.federalreserve.gov'])
 const valid=(u,host)=>u.protocol==='https:'&&u.hostname===host&&!u.port&&!u.username&&!u.password&&u.pathname!=='/'&&u.href.length<1024
 async function read(url,max,timeout=8000){
  const res=await fetch(url,{redirect:'manual',signal:AbortSignal.timeout(timeout),headers:{'User-Agent':'Bankrupt.exe news desk (https://bankruptdotexe.xyz)'}})
@@ -39,6 +43,15 @@ async function read(url,max,timeout=8000){
  return new Blob(parts)
 }
 export async function readPDF(item,ai){
+ if(item.filing){
+  const u=new URL(item.filing)
+  if(!valid(u,'www.sec.gov')||!/^\/Archives\/edgar\/data\/\d+\/\d{18}\/[a-z0-9_-]+\.html?$/i.test(u.pathname))throw Error('Invalid filing')
+  const html=await (await read(u.href,3000000)).text()
+  const plain=cleanText(html.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi,''),300000)
+  const hit=plain.search(/item\s*1\.05|cybersecurity incident|unauthorized access/i)
+  if(hit<0)throw Error('Missing filing text')
+  return {...item,summary:plain.slice(hit,hit+1500)}
+ }
  const u=new URL(item.link)
  if(!item.direct||!pdfHosts.has(u.hostname)||!valid(u,u.hostname)||!u.pathname.toLowerCase().endsWith('.pdf'))return item
  const blob=await read(u.href,4000000)
@@ -51,7 +64,7 @@ export async function readPDF(item,ai){
  return {...item,summary:cleanText(item.summary,220)+' '+excerpt,pdf:true}
 }
 function parse(raw,kind){
- if(kind==='resona')return [...raw.matchAll(/<a\s+href="(\/holdings\/news\/newsrelease[^"]*?\/(\d{4})(\d{2})(\d{2})[^"]*?\.pdf)"[^>]*>\s*<span>([^<]+)<\/span>/gi)]
+ if(kind==='resona')return [...raw.matchAll(/<a\s+href="(?:https:\/\/www\.resona-gr\.co\.jp)?(\/holdings\/news\/newsrelease[^"]*?\/(\d{4})(\d{2})(\d{2})[^"]*?\.pdf)"[^>]*>\s*<span>([^<]+)<\/span>/gi)]
   .map(([,link,y,m,d,title])=>({link,title,pubDate:y+'-'+m+'-'+d+'T00:00:00Z',dateOnly:true}))
  if(/<!ENTITY/i.test(raw))throw Error('Invalid feed')
  const doc=new XMLParser({parseTagValue:false}).parse(raw)
@@ -65,8 +78,9 @@ export async function directFeed(route,now=Date.now()){
  const items=[]
  const base=new URL(url)
  for(const i of parse(raw,kind))try{
-  const link=new URL(i.link,url)
-  if(!valid(link,kind==='rdf'?'orf.at':base.hostname))continue
+  const link=new URL(i.link,kind==='resona'?'https://www.resona-gr.co.jp':url)
+  const host=kind==='rdf'?'orf.at':kind==='resona'?'www.resona-gr.co.jp':base.hostname
+  if(!valid(link,host)&&!(kind==='nse'&&valid(link,'nsearchives.nseindia.in')))continue
   if(kind==='nse'&&!link.pathname.startsWith('/corporate/'))continue
   let stamp=String(i.pubDate||i['dc:date']||'').replace(/ JST$/,' +0900')
   if(['nse','rbi'].includes(kind)&&/\d\d:\d\d:\d\d$/.test(stamp))stamp=stamp.replace(/(\d+)-(\w+)-(\d+)/,'$1 $2 $3')+' +0530'
@@ -93,13 +107,14 @@ export async function collectDirect(slot,world){
   const [source,lang]=route
   const check={source,lang,via:'Direct',seen:0,ok:false}
   for(let n=0;n<2;n++)try{
-   const {items,seen}=await directFeed(route)
-   Object.assign(check,{ok:true,seen,detail:''})
+   const alt=n&&alternate[source]
+   const {items,seen}=await directFeed(alt?[source,lang,alt,...route.slice(3)]:route)
+   Object.assign(check,{ok:true,seen,detail:alt?'Official alternate feed':''})
    world.items.push(...items)
    break
   }catch(e){
    check.detail=/^HTTP \d{3}$/.test(e.message)?e.message:'No valid response'
-   if(/HTTP [34]/.test(check.detail))break
+   if(!alternate[source]&&/HTTP [34]/.test(check.detail))break
   }
   world.checks.push(check)
  }))
