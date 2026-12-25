@@ -36,9 +36,9 @@ The SQLite transaction reconciles evidence and writes the public snapshot and on
 
 [Owner inbox](https://bankruptdotexe.xyz/api/x/preview) · [Operation and cost controls](X-MONITOR.md)
 
-The filtered stream requires a separate approval grant for a single pilot of up to 24 hours and 200 post deliveries. There are no paid counts, AI inference for social leads or automatic publishing. The owner inbox displays private alerts separately from the public incident feed.
+Kratos runs as a separate read-only monitor. It screens new X leads using Workers AI and sends selected alerts to the paired Telegram chats. Its cumulative read allowance, API credentials and spending controls are separate from the publisher.
 
-## X drafts and verified news publishing
+## X drafts, reporting and insights
 
 The general editorial outbox stays in preview mode. The existing minute importer compares bank-only snapshots, suppresses old stories and duplicate coverage, and prepares text drafts for first reports and material changes. It also prepares daily reporting figures, available forecasts, volume alerts and package-version updates. Opening a draft never calls X. Source links and incident links are for review and are separate from the proposed text. Graphics can be downloaded from the associated incident in the globe.
 
@@ -46,9 +46,14 @@ The owner connects the project's OAuth 2.0 confidential web app using PKCE. The 
 
 The authorized browser can view `/api/x/preview` for 30 days. This is a read-only view with no publishing routes. Unsent drafts expire after 30 days. No existing incident archive is queued on first run. The private OAuth grant is encrypted in Durable Object storage. Billable API reads are unnecessary for the preview. The application does not request email or DM permissions.
 
-An independent scheduled publisher supports fresh verified bank attacks from outside X. It starts disabled. After checking the account, automated label, bio and credit authorization, the authenticated owner can enable it with `node x-owner.mjs verified-on` or pause it with `node x-owner.mjs verified-off`. The same private key file used for status is required. Opening the preview cannot change those settings.
+The scheduled publisher checks each minute. It starts disabled on a new installation. After confirming the account and authorization, use the authenticated owner CLI with `node x-owner.mjs verified-on` to enable all automatic channels or `node x-owner.mjs verified-off` to pause them. The original activation time and accounting survive deployments. Opening a preview cannot send anything.
 
-Each eligible public case requires a direct screened bank disclosure or two distinct screened publishers. At least one new disclosure must have a publication timestamp since activation. The post uses the bank, country, event category and source URL. X leads, general headlines, discussions, historical imports and forecasts are excluded. The authenticated status includes automatic delivery counts, pause reason and last receipt. A write with an uncertain result consumes a reservation and is never replayed. Publication stops on client rejection or an authorization failure. The release reserves at most 100 linked attempts cumulatively. Other uses and expiring vouchers can exhaust provider credits earlier. There is no recharge operation. Run `node x-publication-test.mjs` for simulated API tests.
+- Verified incidents have priority. An early story from an approved outlet can run with attribution after screening. The globe retains its separate verification criteria. Updates require a specific change such as a wider disclosure or service restoration.
+- Kratos can supply an original summary with an identifiable bank statement, national cyber alert or established publisher citation. Anonymous, disputed and unsupported leads stay private for review. The publisher never automates quote posts, replies or mentions.
+- During quiet periods, reuse the two-hour group editor's checked insight. Reject unreviewed fallbacks. A fresh news post takes precedence. The original model call schedule is unchanged.
+- Publication checks source links, incident IDs, the institution and development, wording, and Telegram preview fingerprints. Results with an uncertain delivery consume a reservation and are never automatically replayed. Other posts written outside the system are invisible to these checks. The owner inbox shows the last check and the most recent submission. Authentication or client rejection pauses publishing. At most 100 automatic attempts are reserved cumulatively across all types. There is no automatic recharge.
+
+When the NSE India, Nasdaq Company News or Resona Bank feed is blocked, the disclosure search uses two existing English search slots per half hour. It supplements direct retries, RBI, SEC and TDnet coverage. Check `gnews.replacements` separately from direct feed health. A successful search can return zero results and cannot guarantee complete coverage. Tests use simulated API responses in `npm run check` and `npm run test:monitor`.
 
 ## Intelligence workspace · Version 3.0
 

@@ -3,23 +3,31 @@
 import {accessForPosting,configured,fingerprint} from './x-oauth.mjs'
 import {DAY,recent} from './fresh.mjs'
 import {flag} from './cyber-briefs.mjs'
-import {canonical} from './incident.mjs'
+import {moreCandidates,verifiedCandidate,publicSource as external} from './x-wire.mjs'
 const one=(sql,q,...args)=>sql.exec(q,...args).toArray()[0]
-const maxLinked=100 // $20 of existing credits at $0.20 per linked post
+const maxAttempts=100 // $20 of existing credits at $0.20 per linked post
 const labels=new Map([['Intrusion','a cyber intrusion'],['Data breach','a data breach'],['Data theft','data theft'],['Ransomware','a ransomware attack'],['Disruption','a cyberattack that disrupted services']])
 export function initPublication(sql){
  sql.exec(`CREATE TABLE IF NOT EXISTS news_x (
   incident TEXT PRIMARY KEY, source TEXT UNIQUE, digest TEXT UNIQUE,
   plain TEXT, original TEXT, attempted INTEGER, state TEXT, remote TEXT);
   CREATE TABLE IF NOT EXISTS news_x_setting (id INTEGER PRIMARY KEY CHECK(id=1),
-  owner TEXT, since INTEGER, enabled INTEGER, reason TEXT)`)
+  owner TEXT, since INTEGER, enabled INTEGER, reason TEXT);
+  CREATE TABLE IF NOT EXISTS wire_log (
+    incident TEXT PRIMARY KEY,subject TEXT,phase TEXT,kind TEXT,stamp INTEGER,terms TEXT);
+  CREATE INDEX IF NOT EXISTS wire_event ON wire_log(subject,phase);
+  CREATE TABLE IF NOT EXISTS wire_health(id INTEGER PRIMARY KEY,started INTEGER,checked INTEGER,result TEXT,eligible INTEGER);
+  INSERT OR IGNORE INTO wire_health VALUES(1,0,0,'Waiting for cron',0)`)
 }
 const settings=sql=>one(sql,'SELECT * FROM news_x_setting WHERE id=1')
 export function publicationStatus(sql){
  const s=settings(sql)
  const stats=one(sql,"SELECT count(*) attempts,coalesce(sum(state='sent'),0) sent,coalesce(sum(state='uncertain'),0) uncertain FROM news_x")
  const last=one(sql,"SELECT attempted,state,remote,incident FROM news_x ORDER BY attempted DESC LIMIT 1")
- return {enabled:!!s?.enabled&&stats.attempts<maxLinked,since:s?.since||null,reason:stats.attempts>=maxLinked?'Existing credit allowance reached':s?.reason||null,...stats,limit:maxLinked,last:last||null}
+ const check=one(sql,'SELECT started,checked,result,eligible FROM wire_health WHERE id=1')
+ const slot=one(sql,"SELECT created,state,json_extract(body,'$.style') style FROM editorial_jobs WHERE kind='two-hour' ORDER BY created DESC LIMIT 1")
+ const byKind=sql.exec("SELECT kind,count(*) n FROM wire_log JOIN news_x USING(incident) WHERE state='sent' GROUP BY kind").toArray()
+ return {check,slot,byKind,enabled:!!s?.enabled&&stats.attempts<maxAttempts,since:s?.since||null,reason:stats.attempts>=maxAttempts?'Existing credit allowance reached':s?.reason||null,...stats,limit:maxAttempts,last:last||null}
 }
 export async function controlPublication(desk,enable,now=Date.now()){
  const {sql}=desk
@@ -31,14 +39,6 @@ export async function controlPublication(desk,enable,now=Date.now()){
   if(!prior?.enabled)sql.exec("INSERT OR REPLACE INTO news_x_setting VALUES(1,?,?,1,NULL)",grant.owner,now)
  }else sql.exec("UPDATE news_x_setting SET enabled=0,reason='Paused by owner'")
  return publicationStatus(sql)
-}
-function external(link){
- try{
-  const u=new URL(link)
-  if(u.protocol!=='https:'||u.username||u.password||u.port||u.href.length>1024||u.pathname==='/'||!u.hostname.includes('.')||
-    /(?:^|\.)(?:x\.com|twitter\.com|t\.co|x\.co|facebook\.com|instagram\.com|t\.me|bsky\.app|localhost|local|internal|\d+)$/i.test(u.hostname))return
-  return canonical(u.href)
- }catch{}
 }
 // Recheck the non-X evidence independently. A social post can never
 // serve as one of the two publishers or supply text for this path.
@@ -64,6 +64,18 @@ export function linkedStory(row,events,since,now){
  if([...plain].reduce((n,c)=>n+(c.codePointAt(0)<=4351?1:2),0)>252)return
  return {incident:row.id,source,plain,text:plain+'\n\n'+source,original:JSON.parse(row.notice).text||''}
 }
+function terms(text){
+ return [...new Set((text.normalize('NFKD').toLowerCase().match(/[\p{L}\d]+/gu)||[])
+  .filter(s=>s.length>2&&!/^(?:and|that|for|the|you|your|what|would|which|should|bank|from|with|reports?|reported|according|breaking|update)$/.test(s)))].sort()
+}
+function overlaps(a,b){
+ if(!a.length||!b.length)return false
+ const n=a.filter(x=>b.includes(x)).length
+ return n>=5&&n/Math.max(a.length,b.length)>=0.8
+}
+export function wireFailure(sql,now=Date.now()){
+ sql.exec("UPDATE wire_health SET checked=?,result='Publisher check failed' WHERE id=1",now)
+}
 export async function dispatchNews(desk,now=Date.now()){
  if(!configured(desk.env)||desk.postingNews)return
  const {sql}=desk
@@ -71,21 +83,43 @@ export async function dispatchNews(desk,now=Date.now()){
  if(!config?.enabled||!config.owner)return
  desk.postingNews=true
  try{
+  const start=one(sql,'UPDATE wire_health SET started=CASE WHEN started=0 THEN ? ELSE started END WHERE id=1 RETURNING started',now).started
+  let count=0
+  const mark=result=>sql.exec('UPDATE wire_health SET checked=?,result=?,eligible=? WHERE id=1',now,result,count)
+  const total=one(sql,'SELECT count(*) n,max(attempted) last FROM news_x')
+  if(total.n>=maxAttempts)return mark('Existing credit allowance reached')
+  if(total.last>now-60000)return mark('Spacing posts')
   const pending=sql.exec(`SELECT c.* FROM v_cases c WHERE c.created>=? AND c.notice IS NOT NULL
    AND NOT EXISTS(SELECT 1 FROM news_x x WHERE x.incident=c.id) ORDER BY c.created`,Math.max(config.since,now-DAY)).toArray()
-  if(!pending.length)return
   const events=new Map((desk.snapshotData()?.events||[]).map(r=>[r.id,r]))
+  const choices=[]
   for(const row of pending){
-   const item=linkedStory(row,events,config.since,now)
-   if(!item)continue
+   const linked=linkedStory(row,events,config.since,now)
+   if(linked)choices.push(verifiedCandidate(linked,events.get(row.id).org,row.created))
+  }
+  choices.push(...moreCandidates(sql,config.since,now,Math.max(config.since,start)))
+  count=choices.length
+  const past=sql.exec(`SELECT subject,phase,stamp,terms,attempted,incident,source FROM wire_log JOIN news_x USING(incident)`).toArray()
+  for(const item of choices){
+   const tokens=terms(item.plain)
+   const window=item.kind==='insight'?20*3600000:14*DAY
+   if(past.some(r=>r.source===item.source||r.incident===item.incident||
+    (r.subject===item.subject&&r.attempted>now-window&&(r.phase===item.phase||
+     (item.phase==='incident'&&['scope','restored'].includes(r.phase))||
+     (r.phase==='restored'&&item.phase==='service'&&item.stamp<=r.stamp)))||
+    (r.subject===item.subject||item.kind==='insight')&&overlaps(tokens,JSON.parse(r.terms))))continue
    const hashes=await Promise.all([item.text,item.plain,item.original].map(s=>fingerprint(s.trim().replace(/\s+/g,' '))))
    const claim=one(sql,`INSERT OR IGNORE INTO news_x
     SELECT ?,?,?,?,?,?,'uncertain',NULL WHERE EXISTS(SELECT 1 FROM news_x_setting WHERE enabled=1 AND owner=? AND since=?)
     AND (SELECT count(*) FROM news_x)<?
-    AND NOT EXISTS(SELECT 1 FROM news_x WHERE attempted>?)
+    AND NOT EXISTS(SELECT 1 FROM news_x WHERE attempted>? OR ? IN (digest,plain,original) OR ? IN (digest,plain,original))
+    AND NOT EXISTS(SELECT 1 FROM wire_log w JOIN news_x n USING(incident)
+      WHERE w.subject=? AND w.phase=? AND n.attempted>?)
     AND NOT EXISTS(SELECT 1 FROM tg_publish WHERE digest IN (?,?,?) AND (state IN ('sent','uncertain') OR (state IN ('pending','preparing') AND expires>?)))
-    RETURNING incident`,item.incident,item.source,...hashes,now,config.owner,config.since,maxLinked,now-60000,...hashes,now)
+    RETURNING incident`,item.incident,item.source,...hashes,now,config.owner,config.since,maxAttempts,now-60000,hashes[0],hashes[1],item.subject,item.phase,now-window,...hashes,now)
    if(!claim)continue
+   sql.exec('INSERT INTO wire_log VALUES(?,?,?,?,?,?)',item.incident,item.subject,item.phase,item.kind,item.stamp,JSON.stringify(tokens))
+   mark('Submitting '+item.kind)
    let state='auth failed',remote=null,pause=null
    try{
     const token=await accessForPosting(desk,config.owner)
@@ -104,8 +138,10 @@ export async function dispatchNews(desk,now=Date.now()){
     }
    }catch{if(state==='auth failed')pause='Reconnect @Bankruptexe'}
    sql.exec('UPDATE news_x SET state=?,remote=? WHERE incident=?',state,remote,item.incident)
+   mark(item.kind+' · '+state)
    if(pause)sql.exec('UPDATE news_x_setting SET enabled=0,reason=? WHERE since=?',pause,config.since)
    return
   }
+  mark(count?'Already covered or pending':'Waiting for fresh evidence or an insight')
  }finally{desk.postingNews=false}
 }

@@ -142,7 +142,7 @@ recordPick(sql,'group',bulletin,later)
 assert.notEqual(pick(desk,later+100,'group',true).topic,bulletin.topic)
 assert.equal(headlines(desk,later+DAY-30000).length,0)
 desk.env.EDITORIAL_AI='on'
-let proposed='Singapore raised its national cyber threat alert level, CNA reports.'
+const draftFetcher=globalThis.fetch;let proposed='Singapore raised its national cyber threat alert level, CNA reports.'
 globalThis.fetch=async(url,options)=>{
  const payload=JSON.parse(options.body)
  const post=payload.text.format.name==='telegram_posts'
@@ -155,3 +155,18 @@ for(proposed of ['Singapore raised its alert after 52 attacks, CNA reports.', 'S
  assert.equal(item.buttons[0][0].copy_text.text,bulletin.buttons[0][0].copy_text.text)
 }
 console.log('National alert brief, flag, untrusted text, freshness, deduplication and bank queue separation passed.')
+
+// In quiet periods the public insight uses the existing two model calls.
+desk.env.EDITORIAL_AI='on'
+sql.exec("INSERT INTO news_x_setting VALUES(1,'demo',?,1,NULL)",now)
+globalThis.fetch=draftFetcher;const startCalls=calls
+await queueScheduled(desk,later)
+const job=sql.exec("SELECT subject,body FROM editorial_jobs WHERE kind='two-hour' ORDER BY created DESC LIMIT 1").toArray()[0]
+assert.ok(job.subject.startsWith('question:'))
+assert.equal(JSON.parse(job.body).autoChecked,true)
+assert.equal(calls,startCalls+2)
+mode='reject'
+await queueScheduled(desk,later+2*HOUR)
+const rejected=sql.exec("SELECT body FROM editorial_jobs WHERE kind='two-hour' ORDER BY created DESC LIMIT 1").toArray()[0]
+assert.equal(JSON.parse(rejected.body).autoChecked,false)
+console.log('Quiet hours reuse checked group AI drafts. Human-only fallbacks are excluded.')
