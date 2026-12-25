@@ -6,11 +6,11 @@ function inbox(m){
  if(!m)return ''
  const cost=(m.received*0.005).toFixed(3)
  const ai=m.screening
- const label=code=>({FINANCE:'Selected · financial services',FINANCE_UPDATE:'Selected · financial update',INCIDENT:'Selected · incident',NOTICE:'Selected · bank notice',UPDATE:'Selected · update',OTHER:'Held · different target',OPINION:'Held · opinion',UNCLEAR:'Held · uncertain',UNAVAILABLE:'Held · review unavailable'})[code]||'Before AI review'
+ const label=code=>({MARKET:'Selected · Market Watch',NATIONAL:'Selected · National alert',FINANCE:'Selected · financial services',FINANCE_UPDATE:'Selected · financial update',INCIDENT:'Selected · incident',NOTICE:'Selected · bank notice',UPDATE:'Selected · update',OTHER:'Held · different target',OPINION:'Held · opinion',UNCLEAR:'Held · uncertain',UNAVAILABLE:'Held · review unavailable'})[code]||'Before AI review'
  const fresh=m.groups.filter(g=>Date.now()-g.seen<300000).length
  const badge=m.active&&m.heartbeat&&Date.now()-m.heartbeat>35000?'Awaiting heartbeat':m.state
  const usage=Math.min(100,100*m.received/m.cap).toFixed(1)
- const metrics=[['X posts',m.received+' / '+m.cap],['Dashboard groups',m.leads??m.groups.length],['Queued for Telegram',m.forwarded??0],['Est. X reads','$'+cost]]
+ const metrics=[['X posts',m.received+' / '+m.cap],['Dashboard groups',m.leads??m.groups.length],['Forwarded for publishing',m.forwarded??0],['Est. X reads','$'+cost]]
  const entries=m.groups.map(g=>{
   const editorial=formatDraft(g.copy)
   const recommendation=editorial?'<div class="meta">'+(editorial.mode==='quote'?'Quote the original':'Post standalone')+' · '+esc(editorial.why)+(g.backup?' · Template fallback':'')+'</div>':''

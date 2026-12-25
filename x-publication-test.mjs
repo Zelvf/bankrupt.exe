@@ -126,7 +126,7 @@ const ingestReport=(org,domain,path,stage='incident',text='',matched=null,stamp=
  s.tweet=text;s.stage=stage
  sql.exec('INSERT INTO v_signals VALUES(?,?,?,?,?)',s.article.link,org,stamp,JSON.stringify(s),matched)
 }
-const dispatch=async()=>{tick+=65000;await Promise.all([dispatchNews(desk,tick,withImage?d=>{assert.equal(d.meta,'');return renderImage(wasm,d)}:null),dispatchNews(desk,tick)])}
+const dispatch=async()=>{tick+=65000;await Promise.all([dispatchNews(desk,tick,withImage?d=>{assert.match(d.meta,/^From \w+ on X$/);return renderImage(wasm,d)}:null),dispatchNews(desk,tick)])}
 ingestReport('River Bank','reuters.com','old','incident','',null,tick-1000)
 ingestReport('False Bank','reuters.com.attacker.example','rumour')
 ingestReport('North Bank','reuters.com','reprint')
@@ -173,13 +173,13 @@ await dispatch()
 assert.equal(sent.length,7)
 assert.ok(sent.at(-1).includes('Maybank says')&&!sent.at(-1).includes('x.com'))
 assert.deepEqual(media,[{media_ids:['981']}])
-assert.equal(sent.at(-1),'🚨 EARLY REPORT\n\nMaybank says it has temporarily suspended transfers as a precaution.')
+assert.equal(sent.at(-1),'🚨 EARLY REPORT\n\nMaybank says it has temporarily suspended transfers as a precaution.\n\nFrom MyMaybank on X')
 lead(617,{byline:'spectatorindex',spectator:true,reporter:'spectatorindex',kind:'Sector context',cc:'SG',bank:undefined,lane:'Context',
  copy:{text:'The Spectator Index reports a higher national cyber alert level in Singapore.',label:'alert',reason:'attribution'}})
 await dispatch()
 assert.equal(sent.length,8)
 assert.match(sent.at(-1),/Spectator Index reports a higher national cyber alert level in Singapore/)
-assert.doesNotMatch(sent.at(-1),/\nFrom |on X$/)
+assert.match(sent.at(-1),/\nFrom spectatorindex on X$/)
 assert.equal(uploaded,2)
 assert.equal(media.length,1)
 lead(618,{byline:undefined,reporter:undefined,bank:undefined,lane:'Unverified lead',kind:'Data exposure',
@@ -189,8 +189,8 @@ lead(619,{byline:'NBCNews',reporter:undefined,bank:undefined,lane:'Unverified le
 await dispatch()
 await dispatch()
 assert.equal(sent.length,9)
-assert.match(sent.at(-1),/^🚨 EARLY REPORT\n\n[^\n]+$/)
-assert.doesNotMatch(sent.at(-1),/WatcherGuru|NBCNews|on X$/)
+assert.match(sent.at(-1),/^🚨 EARLY REPORT\n\n[^\n]+\n\nFrom (WatcherGuru|NBCNews) on X$/)
+assert.equal(sent.at(-1).split('From ').length,2)
 assert.doesNotMatch(sent.at(-1),/@|https|quote|unconfirmed/i)
 const feed=updatesForNews(sql,tick)
 for(const name of ['WatcherGuru','NBCNews']){

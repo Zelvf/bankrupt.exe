@@ -1,3 +1,4 @@
+import {marketSummary} from './market-brief.mjs'
 import {handleOf,verifiedSource} from './source-identity.mjs'
 import countries from './public/countries.json' with {type:'json'}
 import {flag} from './cyber-briefs.mjs'
@@ -26,6 +27,8 @@ export function queueAlerts(sql,items,now=Date.now()){
  sql.exec('DELETE FROM research_alerts WHERE seen<?',now-day)
  for(const item of items){
   if(!item||!id(item.post)||!id(item.gid)||!Number.isSafeInteger(item.seen)||item.seen<now-day||item.seen>now+30000||!types.has(item.kind)||!lanes.has(item.lane))continue
+  const market=item.market
+  if(market&&(!marketSummary(market)||item.kind!=='Sector context'||item.lane!=='Context'||item.bank||item.sector||item.disclosure||item.cc||item.copy?.text!==marketSummary(market).text))continue
   const cc=item.spectator===true&&item.kind==='Sector context'&&item.lane==='Context'&&flag(item.cc)?item.cc:undefined
   const published=Number.isSafeInteger(item.published)&&item.published<=item.seen?item.published:undefined
   const finance=item.lane==='Financial services'
@@ -46,7 +49,7 @@ export function queueAlerts(sql,items,now=Date.now()){
    const byline=verifiedSource(item.byline)||(bankAccounts.has(item.byline)||item.byline==='spectatorindex'?handleOf(item.byline):undefined)
    const edited=item.edited===true
    const citation=typeof item.citation==='string'&&item.citation.length<512?item.citation:undefined
-   sql.exec('INSERT INTO alert_copy VALUES(?,?,?)',added.gid,JSON.stringify({label,reason,text,kind:item.kind,lane:item.lane,bank,sector,cc,published,reporter,citation,byline,edited,spectator:item.spectator===true,ai:aiClaims.has(item.ai)?item.ai:undefined}),item.seen)
+   sql.exec('INSERT INTO alert_copy VALUES(?,?,?)',added.gid,JSON.stringify({label,reason,text,kind:item.kind,lane:item.lane,bank,sector,cc,published,reporter,citation,byline,edited,market,spectator:item.spectator===true,ai:aiClaims.has(item.ai)?item.ai:undefined}),item.seen)
   }
   accepted.push(item.gid)
  }

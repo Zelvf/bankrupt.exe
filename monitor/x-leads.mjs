@@ -1,3 +1,4 @@
+import {marketFacts,marketSummary} from '../market-brief.mjs'
 import {alertPlace,spectator} from './spectator.mjs'
 import {researchBanks} from '../bank-coverage.mjs'
 import {financeTarget,financialDecision} from '../finance-coverage.mjs'
@@ -109,6 +110,7 @@ function cluster(lead,text){
  return {institutions,family,change,scope}
 }
 function groupsTogether(a,b){
+ if(a.review==='MARKET'||b.review==='MARKET')return a.review===b.review&&a.market?.issuer===b.market?.issuer&&a.market?.year===b.market?.year
  if(a.review==='NATIONAL'||b.review==='NATIONAL')return a.review===b.review&&a.cc===b.cc
  if(a.disclosure||b.disclosure)return false
  if(a.sector||b.sector)return !!(a.sector&&b.sector&&a.firm&&a.firm===b.firm&&a.review===b.review&&a.money===b.money&&a.event?.change===b.event?.change)
@@ -134,6 +136,12 @@ export function ingest(sql,item,now,decision,copy){
  if(old&&BigInt(old.post)>=BigInt(d.id))return
  let lead=classify(item)
  const place=alertPlace(item)
+ if(decision==='MARKET'){
+  const market=marketFacts(item,now),summary=marketSummary(market)
+  if(!summary)return
+  lead={market,bank:'',country:'',kind:'Sector context',lane:'Context',source:'News account',ai:'No AI mention',money:'',draft:''}
+  copy=summary.copy
+ }
  if(decision==='NATIONAL'){
   if(!place)return
   lead={bank:'',country:place.cc,cc:place.cc,place:place.subject,kind:'Sector context',lane:'Context',source:'News account',ai:'No AI mention',money:'',draft:''}
@@ -157,7 +165,7 @@ export function ingest(sql,item,now,decision,copy){
    if(!financialDecision(decision))decision=decision==='UPDATE'?'FINANCE_UPDATE':'FINANCE'
   }
   lead.review=decision
-  if(!lead.sector&&decision!=='NATIONAL')lead.disclosure=disclosure(item,decision,'k2t.notice.',now)
+  if(!lead.sector&&!lead.market&&decision!=='NATIONAL')lead.disclosure=disclosure(item,decision,'k2t.notice.',now)
   if(!worthy(decision))lead.draft=''
   else{
    if(lead.sector&&copy&&!copy.firm)copy=null
@@ -186,7 +194,7 @@ export function ingest(sql,item,now,decision,copy){
   if(old)sql.exec('DELETE FROM x_leads WHERE root=?',root)
   return
  }
- if(worthy(decision)&&!lead.sector)lead.event=cluster(lead,d.note_tweet?.text||d.text||'')
+ if(worthy(decision)&&!lead.sector&&!lead.market)lead.event=cluster(lead,d.note_tweet?.text||d.text||'')
  const prior=sql.exec('SELECT group_id,body,seen FROM x_leads WHERE seen>? AND root<>? ORDER BY seen DESC LIMIT 1000',now-2*DAY,root).toArray()
  const related=prior.find(row=>{
   const other=JSON.parse(row.body)

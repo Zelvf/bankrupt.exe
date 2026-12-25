@@ -1,7 +1,6 @@
 // Only the scheduled Desk calls this publisher. The owner control never takes
 // draft text, an account ID, a source URL, or a backdated activation time.
 import {accessForPosting,configured,fingerprint} from './x-oauth.mjs'
-import {marketBrief} from './market-brief.mjs'
 import {resolveAuthors,uploadCard} from './early-x.mjs'
 import {DAY,recent} from './fresh.mjs'
 import {flag} from './cyber-briefs.mjs'
@@ -107,8 +106,6 @@ export async function dispatchNews(desk,now=Date.now(),render){
    AND NOT EXISTS(SELECT 1 FROM news_x x WHERE x.incident=c.id) ORDER BY c.created`,Math.max(config.since,now-DAY)).toArray()
   const events=new Map((desk.snapshotData()?.events||[]).map(r=>[r.id,r]))
   const choices=[]
-  const brief=marketBrief(config.since,now)
-  if(brief&&!one(sql,'SELECT 1 FROM news_x WHERE source=? OR incident=?',brief.source,brief.incident))choices.push(brief)
   for(const row of pending){
    const linked=linkedStory(row,events,config.since,now)
    if(linked)choices.push(verifiedCandidate(linked,events.get(row.id).org,row.created))

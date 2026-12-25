@@ -49,6 +49,7 @@ export function updatesForNews(sql,now=Date.now()){
   json_extract(c.body,'$.text') AS summary,json_extract(c.body,'$.kind') AS kind,json_extract(c.body,'$.lane') AS lane,
   json_extract(c.body,'$.cc') AS cc,json_extract(c.body,'$.bank') AS bank,
   json_extract(c.body,'$.sector') AS sector,json_extract(c.body,'$.published') AS published,
+  json_extract(c.body,'$.market.issuer') AS issuer,json_extract(c.body,'$.market.year') AS outlook,
   json_extract(c.body,'$.byline') AS byline,json_extract(c.body,'$.reporter') AS reporter,json_extract(c.body,'$.spectator') AS spectator
   FROM research_alerts a LEFT JOIN alert_copy c USING(gid)
   WHERE a.seen>? AND a.seen<=? AND NOT EXISTS(SELECT 1 FROM v_case_social WHERE post=a.post)
@@ -59,12 +60,12 @@ export function updatesForNews(sql,now=Date.now()){
   const posted=Number((BigInt(r.post)>>22n)+1288834974657n)
   const stamp=r.published||(posted>1577836800000?posted:r.seen)
   if(stamp<=now-DAY||stamp>now)continue
-  const [name,cc,bank]=topic(r)
-  const title=name+' · '+subject(r)
+  const [name,cc,bank]=r.issuer?[r.issuer]:topic(r)
+  const title=r.issuer?name+' · '+r.outlook+' market risk survey':name+' · '+subject(r)
   const trusted=verifiedSource(r.byline)
   const handle=trusted||handleOf(r.byline)||(r.spectator?'spectatorindex':/^[a-z0-9_]{1,15}$/i.test(r.reporter||'')?r.reporter:'')
   const link='https://x.com/'+(handle||'i')+'/status/'+r.post
-  updates.push({social:true,unconfirmed:true,...(trusted?{verifiedSource:trusted}:{}),link,title,headline:publicHeadline(r,name),date:new Date(stamp).toISOString(),source:handle?'X · @'+handle:'X',
+  updates.push({social:true,unconfirmed:!r.issuer,...(r.issuer?{label:'Market Watch'}:{}),...(trusted?{verifiedSource:trusted}:{}),link,title,headline:publicHeadline(r,name),date:new Date(stamp).toISOString(),source:handle?'X · @'+handle:'X',
     ...(cc?{cc}:{}),...(bank?{bank:true}:{})})
  }
  for(const {body} of sql.exec('SELECT body FROM post_headlines WHERE stamp>? AND stamp<=? ORDER BY stamp DESC',now-DAY,now).toArray()){

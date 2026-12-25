@@ -5,7 +5,6 @@ import {enablePublishedLinks,publicationReceipts} from './published-links.mjs'
 import {initX} from './x-outbox.mjs'
 import {queueAlerts} from './research-alerts.mjs'
 import {moreCandidates} from './x-wire.mjs'
-import {marketBrief} from './market-brief.mjs'
 const db=new DatabaseSync(':memory:')
 const sql={exec(q,...args){
  if(q.includes(';')&&!args.length)return db.exec(q)
@@ -50,7 +49,7 @@ sql.exec("INSERT INTO coverage_alerts VALUES('early:DE:example',?,?,?)",t,t+9000
 await deliverTelegram(desk,t+200);await deliverResearch(desk,t+200)
 assert.equal(seen.length,0)
 const choices=moreCandidates(sql,t,t+300)
-assert.ok(choices.some(c=>c.source==='post:901'&&c.text.endsWith('customers.')&&!c.text.includes('NBCNews')))
+assert.ok(choices.some(c=>c.source==='post:901'&&c.text.endsWith('customers.\n\nFrom NBCNews on X')))
 assert.ok(choices.some(c=>c.text.endsWith(link)&&c.text.startsWith('🚨 EARLY REPORT')))
 assert.ok(!JSON.stringify(choices).includes('Private note'))
 log('social:710',t+500,'sent','8101')
@@ -68,9 +67,4 @@ await deliverTelegram(desk,t+200000)
 assert.equal(seen.length,4)
 assert.equal(new Set(seen.map(JSON.stringify)).size,4)
 assert.ok(publicationReceipts(sql).filter(r=>r.remote?.startsWith('81')).every(r=>r.privateState==='delivered'&&r.groupState==='delivered'))
-const date=Date.parse('2026-12-25T01:16:00Z')
-assert.equal(marketBrief(1,date),undefined)
-assert.equal(marketBrief(1798153111435,date+86400000),undefined)
-const brief=marketBrief(1798153111435,date)
-assert.ok(brief.text.length<280&&!brief.text.includes('@')&&brief.art.layout===2)
-console.log('Links only, no backlog, no premature drafts, outages, dual delivery, screened external article, source-free caption and scoped survey passed.')
+console.log('Links only, no backlog, no premature drafts, outages, dual delivery, screened external article and X byline passed.')
