@@ -1,5 +1,5 @@
 import {watchPosts,refreshList} from './inline-posts.mjs'
-import {liveReports,postId} from './reports.mjs'
+import {liveReports,postId,mergeCoverage,socialReports} from './reports.mjs'
 import {profiles} from './profiles.mjs'
 import {historical} from './history.mjs'
 import {deskUI} from './desk-ui.mjs'
@@ -537,10 +537,12 @@ const authorBadge=r=>r?.verifiedSource?'<span class="wireBadge byline" title="Au
 const reportBadge=r=>r.unconfirmed?'<span class="wireBadge" title="Awaiting independent confirmation">Early report</span>':'<span class="wireBadge known">'+esc(r.label||r.item?.confidence||'Report')+'</span>'
 const sourceLinks=r=>(r.references||[]).map(x=>external(x.link,x.source)).join(' ')
 const embedButton=r=>postId(r.link)?btn('readx:'+postId(r.link),'Read post','link'):''
-function storyLinks(r){
+function moreSources(r){
  const rest=(r.also||[]).map(x=>'<div>'+time(x.date)+' '+external(x.link,x.source)+' '+embedButton(x)+'</div>').join('')
- return '<div class="storyLinks">'+external(r.link,r.social?'Open on X':r.source||'Read source')+embedButton(r)+sourceLinks(r)+'</div>'+
-  (rest?'<details class="moreSources"><summary>'+r.also.length+' more on this topic</summary>'+rest+'</details>':'')
+ return (rest?'<details class="moreSources"><summary>'+r.also.length+' more on this topic</summary>'+rest+'</details>':'')
+}
+function storyLinks(r){
+ return '<div class="storyLinks">'+external(r.link,r.social?'Open on X':r.source||'Read source')+embedButton(r)+sourceLinks(r)+'</div>'+moreSources(r)
 }
 function liveStory(r){
  return '<article class="story liveStory"><div class="meta">'+esc(r.source)+' · '+time(r.date)+' '+reportBadge(r)+' '+authorBadge(r)+'</div><h2>'+(r.cc?flag(r.cc)+' ':'')+esc(r.title)+'</h2>'+(r.detail?'<p>'+esc(r.detail)+'</p>':'')+storyLinks(r)+'</article>'
@@ -564,7 +566,7 @@ function latestPanel(preserve=false){
  const records=filtered.filter(r=>r.coverage==='Feed'&&r.reports.length)
  .map(r=>({...r.reports[0],label:r.reports[0].date!==all.find(x=>x.id===r.id)?.reports.at(-1)?.date?'Update':r.confidence,item:r,id:r.id}))
  const early=currentReports()
- const entries=(streamMode==='x'?early.filter(r=>r.social):streamMode==='cases'?records:[...early,...records])
+ const entries=(streamMode==='x'?socialReports(early):streamMode==='cases'?records:mergeCoverage(records,early))
  .sort((a,b)=>Date.parse(b.date)-Date.parse(a.date))
  if(streamMode!=='x'&&entries.length<4){
   const seen=new Set(records.map(r=>r.id))
@@ -722,9 +724,9 @@ function showPage(){
  if(isNews){
  actions=tool('articles','Newspaper','Latest news',!posts?'on':'')+tool('posts','Radio','Social posts',posts?'on':'')
  const live=currentReports(true)
- const social=live.filter(x=>x.social)
+ const social=socialReports(live)
  const bluesky=(data.posts||[]).map(p=>({...p,article:visible.find(n=>n.link===p.link)})).filter(p=>p.article)
- items=(posts?[...social,...bluesky]:[...visible,...live]).sort((a,b)=>b.date.localeCompare(a.date))
+ items=(posts?[...social,...bluesky]:mergeCoverage(visible,live)).sort((a,b)=>b.date.localeCompare(a.date))
  body=btn('hub:watchdesk',icon('Radio')+' Service watch · Bank notices and service updates','chip')+'<p>'+(posts?'Selected X reports and publisher posts on Bluesky.':'Latest reporting and selected X updates.')+' Amber markers show early reports and context. Unconfirmed reports do not change incident totals.</p>'
  }else{
  actions='<select id="sort" aria-label="Sort incidents">'+['Newest','Oldest','Organization'].map(v=>'<option '+(sort===v?'selected':'')+'>'+v+'</option>').join('')+'</select>'
@@ -736,7 +738,7 @@ function showPage(){
  if(!isNews)return btn('detail:'+r.id,'<small>'+esc(r.period||r.date||'Undated')+'</small><span>'+esc(r.title)+'</span><span class="dim">'+esc(r.c.length>1?r.c.length+' countries':locations(r))+'</span><span>'+tag(r)+'</span>'+icon('ChevronRight'),'listrow')
  if(r.social||r.supplement)return liveStory(r)
  const p=r.article||r
- return '<article class="story"><div class="meta">'+esc(posts?'@bleepingcomputer.com':p.source)+' · '+time(r.date)+' '+tag(p.item)+'</div><h2>'+esc(p.title)+'</h2><p>'+esc(brief(p))+'</p>'+external(r.url||r.link,posts?'View post':'Read source')+(posts?external(p.link,'Related article'):'')+(p.id?btn('detail:'+p.id,'Incident details','link'):'')+(p.item&&isBank(p.item)?relatedMarkup(p.item,esc):'')+'</article>'
+ return '<article class="story"><div class="meta">'+esc(posts?'@bleepingcomputer.com':p.source)+' · '+time(r.date)+' '+tag(p.item)+'</div><h2>'+esc(p.title)+'</h2><p>'+esc(brief(p))+'</p>'+external(r.url||r.link,posts?'View post':'Read source')+(posts?external(p.link,'Related article'):'')+(p.id?btn('detail:'+p.id,'Incident details','link'):'')+(p.item&&isBank(p.item)?relatedMarkup(p.item,esc):'')+moreSources(p)+'</article>'
  }).join('')+(items.length?'<div class="line" style="margin-top:20px">'+(pg?tool('prev','ArrowLeft','Previous'):'<span></span>')+'<small>Page '+(pg+1)+' / '+Math.ceil(items.length/12)+'</small>'+(items.length>12*(pg+1)?tool('next','ArrowRight','Next'):'<span></span>')+'</div>':empty())+'</div>'
  }
  html('#page','<div class="line sectionTitle"><h1>'+page+'</h1><div class="controls">'+actions+tool('go:Overview','X','Return to globe')+'</div></div>'+body)
@@ -801,7 +803,8 @@ function detail(r,related=[]){
 
  const picker=related.length>1?'<label class="bankPicker">Bank reports<select id="chooseBank">'+related.map(row=>'<option value="'+esc(row.id)+'" '+(row.id===r.id?'selected':'')+'>'+esc(bankName(row))+' · '+esc(row.date)+'</option>').join('')+'</select></label>':''
  const hud=building?'<aside class="hud"><div class="eyebrow">'+icon('Landmark')+' '+esc(r.c[0]||'—')+'</div><h3>'+esc(r.org==='Not available'?'Unnamed banking institution':r.org)+'</h3>'+[r.cat,r.period||r.date,r.confidence,r.loss,r.records].filter(Boolean).map(v=>'<div>'+esc(v)+'</div>').join('')+'</aside>':''
- modal(r.title,(building?'<div class="scene">'+building+hud+'</div>':'')+picker+(building?bankView.actions(r)+dossier(r)+relatedMarkup(r,esc):'')+'<div class="bodycopy">'+tag(r)+' <small>'+r.id+'</small>'+(building?'':'<p>'+esc(r.impact)+'</p>')+'<dl>'+Object.entries({'Organization':r.org,'Country':locations(r),'Precision':r.c.length?'Country only':'Unknown','Sector':r.sector,'Category':r.cat,'Actor':r.actor,'Motive':r.motive,[r.basis||'Start date']:archive&&!r.published?(r.period||r.date):'','Reported':r.reports[0]?.date||r.published||'','Named group':actor(r),'Publishers':r.publishers,'Assessment':r.evidence,'AI evidence':r.ai||'No explicit evidence coded','Loss / recovery':r.loss,'Affected customers':r.customers?.toLocaleString('en-US'),'Affected records':r.records,'Retrieved':r.reports[0]?.seen}).map(([k,v])=>'<dt>'+k+'</dt><dd>'+esc(v||'Not established')+'</dd>').join('')+'</dl><h3>Sources</h3>'+r.reports.map(p=>'<p>'+external(p.link,p.source)+' · '+time(p.date)+'<br><small>'+esc(p.normalized?p.normalized+' · '+p.title:p.title)+'</small>'+'</p>').join('')+r.links.map(l=>'<p>'+external(l)+'</p>').join('')+(r.id.startsWith('E')?external('https://zenodo.org/records/14965395','EuRepoC · '+r.id):'')+'</div>')
+ const linked=mergeCoverage((r.reports||[]).map(p=>({...p,item:r})),currentReports()).filter(p=>p.item===r&&p.also?.some(x=>x.social||x.supplement)).map(moreSources).join('')
+ modal(r.title,(building?'<div class="scene">'+building+hud+'</div>':'')+picker+linked+(building?bankView.actions(r)+dossier(r)+relatedMarkup(r,esc):'')+'<div class="bodycopy">'+tag(r)+' <small>'+r.id+'</small>'+(building?'':'<p>'+esc(r.impact)+'</p>')+'<dl>'+Object.entries({'Organization':r.org,'Country':locations(r),'Precision':r.c.length?'Country only':'Unknown','Sector':r.sector,'Category':r.cat,'Actor':r.actor,'Motive':r.motive,[r.basis||'Start date']:archive&&!r.published?(r.period||r.date):'','Reported':r.reports[0]?.date||r.published||'','Named group':actor(r),'Publishers':r.publishers,'Assessment':r.evidence,'AI evidence':r.ai||'No explicit evidence coded','Loss / recovery':r.loss,'Affected customers':r.customers?.toLocaleString('en-US'),'Affected records':r.records,'Retrieved':r.reports[0]?.seen}).map(([k,v])=>'<dt>'+k+'</dt><dd>'+esc(v||'Not established')+'</dd>').join('')+'</dl><h3>Sources</h3>'+r.reports.map(p=>'<p>'+external(p.link,p.source)+' · '+time(p.date)+'<br><small>'+esc(p.normalized?p.normalized+' · '+p.title:p.title)+'</small>'+'</p>').join('')+r.links.map(l=>'<p>'+external(l)+'</p>').join('')+(r.id.startsWith('E')?external('https://zenodo.org/records/14965395','EuRepoC · '+r.id):'')+'</div>')
  if(picker)$('#chooseBank').onchange=e=>detail(related.find(row=>row.id===e.target.value),related)
  if(building){$('#detail').classList.add('bankDialog');disposeBank=bank($('#bank'),bankName(r))}
 }

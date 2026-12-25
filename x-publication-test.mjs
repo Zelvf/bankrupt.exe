@@ -285,3 +285,56 @@ assert.notEqual(replacement.incident,'note:Status pages')
 slotSql.exec("INSERT INTO news_x(incident,source,state,attempted) VALUES(?,?,'sent',?)",replacement.incident,replacement.source,tick)
 assert.equal(moreCandidates(slotSql,tick-3600000,tick+60000).length,0)
 slotDb.close()
+
+// Reproduce a repeated restriction across labels, handles, links and a restart.
+{
+ const {initStories,covered}=await import('./story-ledger.mjs')
+ const {storyTopic}=await import('./story-topic.mjs')
+ const {mergeCoverage,liveReports,socialReports}=await import('./reports.mjs')
+ tick+=7*hr
+ await controlPublication(desk,true,tick)
+ withImage=false
+ const base=sent.length
+ const paused='Reportedly, Bank of India has blocked all digital transactions after repeated failed security checks, halting online banking for customers.'
+ const repeated='Bank of India reportedly paused online fund transfers, beneficiary additions and QR payments, leaving only balance viewing in the Omni Neo app.'
+ function bankPost(id,text,lane,label,byline,bank='Bank of India'){
+  lead(id,{reporter:undefined,bank,byline,lane,kind:'Cyber incident',copy:{text,label,reason:'attribution'}})
+ }
+ bankPost(851,paused,'Unverified lead','alert','NBCNews')
+ await dispatch()
+ assert.equal(sent.length,base+1)
+ const topic=storyTopic(paused)
+ assert.equal(topic,'bankofindia:restriction')
+ assert.equal(storyTopic(repeated),topic)
+ assert.equal(storyTopic('BOI suspended fund transfers and the addition of new payees.'),topic)
+ assert.equal(storyTopic('Bank of India suspends digital services amid cyberattack attempts; SBI Life reports incident'),topic)
+ assert.notEqual(storyTopic('State Bank of India suspended fund transfers.'),topic)
+ assert.notEqual(storyTopic('Tomato Bank suspended its app after the SBI NeoBanking incident.'),storyTopic('State Bank of India suspended transfers.'))
+ assert.notEqual(storyTopic('BOI denies a halt to digital payments.'),topic)
+ assert.notEqual(storyTopic('Bank of India restored digital payments.'),topic)
+ assert.equal(storyTopic('Bank of India has not yet restored suspended payment services.'),topic)
+ sql.exec('DELETE FROM posted_topics')
+ initStories(sql,tick)
+ assert.ok(covered(sql,topic,tick))
+ assert.equal(covered(sql,topic,tick+15*24*hr),false)
+ bankPost(852,repeated,'Service notice','alert','WatcherGuru')
+ await dispatch()
+ bankPost(853,'BOI reportedly halted all fund transfers as a precaution.','Possible update','update','NBCNews',undefined)
+ await dispatch()
+ assert.equal(sent.length,base+1)
+ const feed=updatesForNews(sql,tick)
+ const rows=liveReports(feed,[],{}, {},{},false,tick).filter(p=>p.topic===topic)
+ assert.equal(rows.length,1)
+ assert.equal(rows[0].also.length,2)
+ const records=[{title:'Bank of India explains temporary restrictions on digital banking',date:new Date(tick-hr).toISOString(),id:'boi',item:{org:'Bank of India'}}]
+ const combined=mergeCoverage(records,rows)
+ assert.equal(combined.length,1)
+ assert.equal(combined[0].also.length,3)
+ assert.equal(combined[0].date,records[0].date)
+ assert.equal(socialReports(rows).length,1)
+ bankPost(854,'Bank of India reportedly restored transfers after the disruption.','Possible update','update','NBCNews')
+ await dispatch()
+ assert.equal(sent.length,base+2)
+ assert.ok(sent.at(-1).includes('restored'))
+ console.log('Bank of India replay passed. Cross-author repeats, restart, extra sources, recovery and related bank names covered.')
+}

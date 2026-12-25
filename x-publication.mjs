@@ -3,6 +3,8 @@
 import {accessForPosting,configured,fingerprint} from './x-oauth.mjs'
 import {resolveAuthors,uploadCard} from './early-x.mjs'
 import {DAY,recent} from './fresh.mjs'
+import {storyTopic} from './story-topic.mjs'
+import {covered,recordStory} from './story-ledger.mjs'
 import {flag} from './cyber-briefs.mjs'
 import {moreCandidates,verifiedCandidate,publicSource as external} from './x-wire.mjs'
 const one=(sql,q,...args)=>sql.exec(q,...args).toArray()[0]
@@ -125,7 +127,10 @@ export async function dispatchNews(desk,now=Date.now(),render){
      (item.phase==='incident'&&['scope','restored'].includes(r.phase))||
      (r.phase==='restored'&&item.phase==='service'&&item.stamp<=r.stamp)))||
     (r.subject===item.subject||item.kind==='insight')&&overlaps(tokens,JSON.parse(r.terms))))continue
+   const topic=storyTopic(item.plain+' '+item.original,{bank:item.subject,phase:item.phase,allowNames:true})
    const hashes=await Promise.all([item.text,item.plain,item.original].map(s=>fingerprint(s.trim().replace(/\s+/g,' '))))
+   // Recheck after the last await so Telegram and cron cannot race the claim.
+   if(covered(sql,topic,now))continue
    const claim=one(sql,`INSERT OR IGNORE INTO news_x
     SELECT ?,?,?,?,?,?,'uncertain',NULL WHERE EXISTS(SELECT 1 FROM news_x_setting WHERE enabled=1 AND owner=? AND since=?)
     AND (? IS NULL OR (SELECT count(*) FROM news_x)<?)
@@ -136,6 +141,7 @@ export async function dispatchNews(desk,now=Date.now(),render){
     RETURNING incident`,item.incident,item.source,...hashes,now,config.owner,config.since,maxAttempts,maxAttempts,now-60000,hashes[0],hashes[1],item.subject,item.phase,now-window,...hashes,now)
    if(!claim)continue
    sql.exec('INSERT INTO wire_log VALUES(?,?,?,?,?,?)',item.incident,item.subject,item.phase,item.kind,item.stamp,JSON.stringify(tokens))
+   recordStory(sql,'auto:'+item.incident,topic,now)
    mark('Submitting '+item.kind)
    let state='auth failed',remote=null,pause=null,withImage=false
    try{

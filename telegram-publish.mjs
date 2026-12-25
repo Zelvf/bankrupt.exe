@@ -2,6 +2,8 @@
 import {accessForPosting,fingerprint} from './x-oauth.mjs'
 import {botCall,direct,recipients} from './telegram.mjs'
 import {initPublication} from './x-publication.mjs'
+import {storyTopic} from './story-topic.mjs'
+import {initStories,covered,recordStory} from './story-ledger.mjs'
 import {DAY} from './fresh.mjs'
 const one=(sql,q,...args)=>sql.exec(q,...args).toArray()[0]
 const url='https://api.x.com/2/'
@@ -13,10 +15,13 @@ export function initPublishing(sql){
   state TEXT,body TEXT,digest TEXT,remote TEXT);
  CREATE INDEX IF NOT EXISTS publish_expiry ON tg_publish(expires);
  CREATE TABLE IF NOT EXISTS tg_photos(chat TEXT,message INTEGER,parent TEXT,created INTEGER,PRIMARY KEY(chat,message))`)
+ initStories(sql)
 }
 export function purgePublishing(sql,now){
  sql.exec("UPDATE tg_publish SET state='expired',body=NULL WHERE expires<=? AND state IN ('pending','preparing')",now)
+ sql.exec("UPDATE posted_topics SET id='manual:'||id WHERE id IN (SELECT 'tg:'||id FROM tg_publish WHERE expires<? AND state IN ('sent','uncertain'))",now-7*DAY)
  sql.exec('DELETE FROM tg_publish WHERE expires<?',now-7*DAY)
+ sql.exec('DELETE FROM posted_topics WHERE stamp<?',now-14*DAY)
  sql.exec('DELETE FROM tg_photos WHERE created<?',now-DAY)
 }
 const safeText=s=>typeof s==='string'&&s.trim()&&s.length<=560&&!/[\p{Cc}\p{Cf}]/u.test(s.replaceAll('\n','').replaceAll('\u200d',''))&&
@@ -75,11 +80,14 @@ export async function requestTweet(desk,c,owner,m,now){
  if(one(sql,"SELECT 1 FROM news_x WHERE state IN ('sent','uncertain') AND attempted>? AND ? IN (digest,plain,original)",now-DAY,digest))return fail('This story was already submitted automatically. Check @Bankruptexe before trying again.')
  const existing=one(sql,"SELECT state FROM tg_publish WHERE digest=? AND ((state IN ('pending','preparing') AND expires>?) OR (state IN ('uncertain','sent') AND expires>?))",digest,now,now-DAY)
  if(existing)return fail(['pending','preparing'].includes(existing.state)?'That tweet already has a preview. Confirm or cancel it in the original chat.':'That tweet was posted or its result was uncertain. Check @Bankruptexe before trying again.','Duplicate submission. No new preview was sent.')
+ const topic=storyTopic(text,{allowNames:true})
+ if(covered(sql,topic,now))return fail('This story already has a submission or an active preview. Check @Bankruptexe before posting.')
  const id=crypto.randomUUID()
  // The owner column binds the preview to its exact approval chat. Prior rows
  // already contain the owner's private chat ID and remain private.
  const body=JSON.stringify({text,photo:photo?.file_id,submitter:sender})
  sql.exec("INSERT INTO tg_publish VALUES(?,?,?,NULL,?,'preparing',?,?,NULL)",id,c.chat,grant.owner,expires,body,digest)
+ recordStory(sql,'tg:'+id,topic,now)
  const source=c.group?'Bankrupt group · Submitted by '+display(m.from)+'\n':''
  const review=c.group?'Any member can approve this public post.':'Review before posting.'
  const label=source+'Public on X · @Bankruptexe'+(photo?' · 1 photo':' · Text only')+'\n\n'+text+'\n\n'+review+' Uses X credits. Expires within 10 minutes.'

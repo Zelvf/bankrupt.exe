@@ -1,3 +1,4 @@
+import {storyTopic} from './story-topic.mjs'
 import {appendEarly} from './early-reports.mjs'
 import {banks} from './signals.mjs'
 import {researchBanks} from './bank-coverage.mjs'
@@ -65,7 +66,8 @@ export function updatesForNews(sql,now=Date.now()){
   const trusted=verifiedSource(r.byline)
   const handle=trusted||handleOf(r.byline)||(r.spectator?'spectatorindex':/^[a-z0-9_]{1,15}$/i.test(r.reporter||'')?r.reporter:'')
   const link='https://x.com/'+(handle||'i')+'/status/'+r.post
-  updates.push({social:true,unconfirmed:!r.issuer,...(r.issuer?{label:'Market Watch'}:{}),...(trusted?{verifiedSource:trusted}:{}),link,title,headline:publicHeadline(r,name),date:new Date(stamp).toISOString(),source:handle?'X · @'+handle:'X',
+  const topicKey=!r.issuer&&!r.cc&&storyTopic(r.summary||title,r)
+  updates.push({...(topicKey?{topic:topicKey}:{}),social:true,unconfirmed:!r.issuer,...(r.issuer?{label:'Market Watch'}:{}),...(trusted?{verifiedSource:trusted}:{}),link,title,headline:publicHeadline(r,name),date:new Date(stamp).toISOString(),source:handle?'X · @'+handle:'X',
     ...(cc?{cc}:{}),...(bank?{bank:true}:{})})
  }
  for(const {body} of sql.exec('SELECT body FROM post_headlines WHERE stamp>? AND stamp<=? ORDER BY stamp DESC',now-DAY,now).toArray()){
@@ -74,6 +76,12 @@ export function updatesForNews(sql,now=Date.now()){
   updates.push({link,title:headline,date:new Date(stamp).toISOString(),source,label,...(cc?{cc}:{})})
  }
  appendEarly(sql,updates,now)
+ for(const row of updates){
+  if(!row.social){
+   const key=storyTopic(row.title)
+   if(key)row.topic=key
+  }
+ }
  return updates.sort((a,b)=>b.date.localeCompare(a.date))
 }
 

@@ -1,3 +1,4 @@
+import {storyTopic} from './story-topic.mjs'
 // One manually checked cross-reference, with the original publication times.
 // It remains searchable in News after leaving the rolling 24-hour panel.
 export const diasReport={verifiedSource:'MarioNawfal',social:true,cc:'GR',source:'X · @MarioNawfal',date:'2026-12-24T22:30:02.209Z',
@@ -48,4 +49,37 @@ export function liveReports(updates,news,f,C,fields,archive=false,now=Date.now()
   else byTopic.set(key,{...p,title,also:[],supplement:!p.social,unconfirmed:p.unconfirmed??(p.social&&!p.label)})
  }
  return [...byTopic.values()]
+}
+
+// Collapse secondary coverage into the corresponding confirmed record.
+// The original publication time and confidence remain those of the record.
+export function mergeCoverage(records,live){
+ const groups=new Map(),out=[]
+ for(const row of records){
+  const topic=storyTopic(row.title,{bank:row.item?.org})
+  if(!topic){out.push(row);continue}
+  const prev=groups.get(topic)
+  if(prev&&prev.id===row.id&&Math.abs(Date.parse(row.date)-Date.parse(prev.date))<dayMs){
+   prev.also.push(row)
+   continue
+  }
+  const entry={...row,also:[]}
+  if(!prev||Date.parse(row.date)>Date.parse(prev.date))groups.set(topic,entry)
+  out.push(entry)
+ }
+ for(const row of live){
+  const match=groups.get(row.topic)
+  if(!match||Math.abs(Date.parse(match.date)-Date.parse(row.date))>dayMs*3){out.push(row);continue}
+  match.also.push(row,...row.also)
+ }
+ return out
+}
+// A publisher can lead a grouped story. Keep its social sources accessible
+// through the X-only tab without creating an extra entry in the main feed.
+export function socialReports(rows){
+ return rows.flatMap(r=>{
+  if(r.social)return [r]
+  const sources=r.also.filter(a=>a.social)
+  return sources.length?[{...sources[0],also:sources.slice(1)}]:[]
+ })
 }
