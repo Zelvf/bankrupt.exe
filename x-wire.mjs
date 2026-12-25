@@ -98,7 +98,11 @@ function reserve(sql,job){
  const note=notes.find(([key])=>!issued.has('note:'+key)&&!recent.has(eventKey('question:'+key,'question:'+key)))
  if(!note)return
  const [key,plain]=note
- return story('question:'+key,'discussion',plain,'discussion:'+job.id,plain,job.created,'insight','note:'+key)
+ // A preflight failure consumed no publishing slot. Keep that note and
+ // its hashes locked. A different note may fill the same slot once.
+ const slot='discussion:'+job.id
+ const invalid=one(sql,"SELECT 1 FROM news_x WHERE source=? AND state='invalid request' AND remote IS NULL",slot)
+ return story('question:'+key,'discussion',plain,invalid?slot+':replacement':slot,plain,job.created,'insight','note:'+key)
 }
 function quiet(sql,since,now){
  const job=one(sql,"SELECT id,subject,created,body FROM editorial_jobs WHERE kind='two-hour' AND state='ready' AND created>=? AND created<=? ORDER BY created DESC LIMIT 1",Math.max(since,now-2*HOUR),now)

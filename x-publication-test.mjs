@@ -199,3 +199,22 @@ assert.equal(sent.length,11)
 assert.equal(publicationStatus(sql).enabled,false)
 assert.equal(publicationStatus(sql).attempts,100)
 console.log('Breaking, social, updates, quiet slots, linked evidence, cross-channel collisions and actual 100-attempt ceiling passed.')
+
+// The replacement path is available only after a local preflight failure.
+const slotDb=new DatabaseSync(':memory:')
+const slotSql={exec(q,...args){
+ if(q.includes(';')&&!args.length)return slotDb.exec(q)
+ const rows=slotDb.prepare(q).all(...args)
+ return {toArray:()=>rows}
+}}
+initX(slotSql);initTelegram(slotSql)
+slotSql.exec("INSERT INTO editorial_jobs(id,kind,created,subject,state,body) VALUES('slot','two-hour',?,'test','ready',?)",tick-1800000,JSON.stringify({style:'source',expires:tick-120000}))
+slotSql.exec("INSERT INTO news_x(incident,source,state,attempted) VALUES('note:Status pages','discussion:slot','uncertain',?)",tick-120000)
+assert.equal(moreCandidates(slotSql,tick-3600000,tick).length,0)
+slotSql.exec("UPDATE news_x SET state='invalid request'")
+const [replacement]=moreCandidates(slotSql,tick-3600000,tick)
+assert.equal(replacement.source,'discussion:slot:replacement')
+assert.notEqual(replacement.incident,'note:Status pages')
+slotSql.exec("INSERT INTO news_x(incident,source,state,attempted) VALUES(?,?,'sent',?)",replacement.incident,replacement.source,tick)
+assert.equal(moreCandidates(slotSql,tick-3600000,tick+60000).length,0)
+slotDb.close()
