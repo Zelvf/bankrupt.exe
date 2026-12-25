@@ -17,7 +17,7 @@ async function render(job){
   const p=await context.newPage({viewport:{width:1080,height:1350}})
   p.on('pageerror',e=>{error=e.message.slice(0,160)})
   await p.route(/^https?:/,route=>route.abort())
-  await p.addInitScript(data=>window.INPUT=data,{...job,wave:JSON.parse(fs.readFileSync('wave.json')),cuts:[0,5.5,11,16.6],graphics:[{kind:'switch'},{kind:'fields'},{kind:'payment'}]})
+  await p.addInitScript(data=>window.INPUT=data,{...job,wave:JSON.parse(fs.readFileSync('wave.json')),cuts:[0,5.5,11,16.6]})
   await p.goto(pathToFileURL(resolve('screen.html')).href)
   await p.waitForFunction(()=>window.ready,null,{timeout:35000})
   state='rendering'

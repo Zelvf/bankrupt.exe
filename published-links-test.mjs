@@ -49,7 +49,7 @@ sql.exec("INSERT INTO coverage_alerts VALUES('early:DE:example',?,?,?)",t,t+9000
 await deliverTelegram(desk,t+200);await deliverResearch(desk,t+200)
 assert.equal(seen.length,0)
 const choices=moreCandidates(sql,t,t+300)
-assert.ok(choices.some(c=>c.source==='post:901'&&c.text.endsWith('customers.\n\nFrom NBCNews on X')))
+assert.ok(choices.some(c=>c.source==='post:901'&&c.text.endsWith('customers.')))
 assert.ok(choices.some(c=>c.text.endsWith(link)&&c.text.startsWith('🚨 EARLY REPORT')))
 assert.ok(!JSON.stringify(choices).includes('Private note'))
 log('social:710',t+500,'sent','8101')
@@ -77,5 +77,5 @@ console.log('Links only, no backlog, no premature drafts, outages, dual delivery
  assert.equal(saved.bank,bank)
  assert.equal(saved.byline,byline)
  assert.ok(!verifiedSource(saved.byline)&&!saved.reporter)
- assert.ok(moreCandidates(sql,t,t+300).some(c=>c.source==='post:902'&&c.text.startsWith('🚨 EARLY REPORT')&&c.text.endsWith('From DarkWebInformer on X')))
+ assert.ok(moreCandidates(sql,t,t+300).some(c=>c.source==='post:902'&&c.text.startsWith('🚨 EARLY REPORT')&&c.text.endsWith(copy.text)))
 }

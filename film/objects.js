@@ -1,3 +1,5 @@
+import {rigs} from './props.js'
+import {classic} from './sequence.mjs'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
@@ -191,9 +193,10 @@ export function studio(){
  const key=new T.DirectionalLight(0xe3ffef,1.87);key.position.set(-4,6,5);scene.add(key)
  const side=new T.PointLight(0x54ff9b,190),front=new T.PointLight(0x50dc8a,105);scene.add(side,front)
  const groups=[group(scene),group(scene),group(scene)]
- const draw=[rack(groups[0]),gallery(groups[1]),mobile(groups[2])]
- return (kind,t,f)=>{
-  let n=['switch','fields','payment'].indexOf(kind)
+ const models={switch:rack,fields:gallery,payment:mobile,...rigs({group,box,ring,disk,add,label,led,track,steel,rim,carbon,ink,green,light,white,job,ease})}
+ const shots=job.shots||classic
+ const draw=groups.map((g,i)=>models[shots[i]](g))
+ return (n,t,f)=>{
   groups.forEach((g,i)=>g.visible=i===n)
   const [yaw,pitch,scale,s,b]=motion(n,f)
   const g=groups[n]

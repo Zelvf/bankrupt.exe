@@ -60,15 +60,14 @@ export function earlyCandidate(row,now){
   {...original,...translation,edited:true}:original
  const name=handleOf(d.byline)
  if(!name||!draft||d.edited!==true||d.lane==='Check claim'||d.published<=now-6*HOUR||d.published>now||!Number.isSafeInteger(d.published))return
- const credit='From '+name+' on X'
  if(d.market){
   const summary=marketSummary(d.market)
   if(!summary||summary.text!==d.text||d.lane!=='Context')return
   const {subject,text}=summary
   const plain='🚨 MARKET WATCH\n\n'+text
   return {incident:'survey:'+subject,source:'post:'+row.post,subject,phase:'outlook',stamp:d.published,
-   kind:'social',plain,text:plain+'\n\n'+credit,original:draft.tweet,
-   art:{label:'Market watch',headline:text,stamp:new Date(d.published).toISOString().slice(0,16).replace('T',' '),meta:credit,codes:[],layout:1}}
+   kind:'social',plain,text:plain,original:draft.tweet,
+   art:{label:'Market watch',headline:text,stamp:new Date(d.published).toISOString().slice(0,16).replace('T',' '),meta:'',codes:[],layout:1}}
  }
  const text=d.text.trim().replace(/招商银行|招商銀行/g,'China Merchants Bank')
   .replace(/^Reportedly, (.{1,70}) reportedly /,'$1 reportedly ')
@@ -84,12 +83,11 @@ export function earlyCandidate(row,now){
  const artwork=/^[\x20-\x7e\u00a0-\u024f‘’“”–—]+$/u.test(text)?text:
   d.cc?'National cyber alert reported':d.sector?'Financial services security report':'Banking security report'
  const plain='🚨 EARLY REPORT\n\n'+text
- const full=plain+'\n\n'+credit
- if(weight(full)>280)return
+ if(weight(plain)>280)return
  return {incident:'social:'+row.gid,source:'post:'+row.post,subject:key,phase,stamp:d.published,kind:'social',
-  original:draft.tweet,plain,text:full,
+  original:draft.tweet,plain,text:plain,
   art:{label:'Early report',headline:artwork,stamp:new Date(d.published).toISOString().slice(0,16).replace('T',' '),
-   meta:credit,codes:d.cc?[d.cc]:[],layout:d.cc||d.sector?1:0}}
+   meta:'',codes:d.cc?[d.cc]:[],layout:d.cc||d.sector?1:0}}
 }
 export async function uploadCard(token,bytes){
  if(!(bytes instanceof Uint8Array)||bytes.length>5000000||bytes[0]!==137||bytes[1]!==80||bytes[2]!==78||bytes[3]!==71)throw Error('Invalid image')

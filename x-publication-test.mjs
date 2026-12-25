@@ -126,7 +126,7 @@ const ingestReport=(org,domain,path,stage='incident',text='',matched=null,stamp=
  s.tweet=text;s.stage=stage
  sql.exec('INSERT INTO v_signals VALUES(?,?,?,?,?)',s.article.link,org,stamp,JSON.stringify(s),matched)
 }
-const dispatch=async()=>{tick+=65000;await Promise.all([dispatchNews(desk,tick,withImage?d=>{assert.match(d.meta,/^From \w+ on X$/);return renderImage(wasm,d)}:null),dispatchNews(desk,tick)])}
+const dispatch=async()=>{tick+=65000;await Promise.all([dispatchNews(desk,tick,withImage?d=>{assert.equal(d.meta,'');return renderImage(wasm,d)}:null),dispatchNews(desk,tick)])}
 ingestReport('River Bank','reuters.com','old','incident','',null,tick-1000)
 ingestReport('False Bank','reuters.com.attacker.example','rumour')
 ingestReport('North Bank','reuters.com','reprint')
@@ -173,14 +173,14 @@ await dispatch()
 assert.equal(sent.length,7)
 assert.ok(sent.at(-1).includes('Maybank says')&&!sent.at(-1).includes('x.com'))
 assert.deepEqual(media,[{media_ids:['981']}])
-assert.equal(sent.at(-1),'🚨 EARLY REPORT 🇲🇾\n\nMaybank says it has temporarily suspended transfers as a precaution.\n\nFrom MyMaybank on X')
+assert.equal(sent.at(-1),'🚨 EARLY REPORT 🇲🇾\n\nMaybank says it has temporarily suspended transfers as a precaution.')
 lead(617,{byline:'spectatorindex',spectator:true,reporter:'spectatorindex',kind:'Sector context',cc:'SG',bank:undefined,lane:'Context',
  copy:{text:'The Spectator Index reports a higher national cyber alert level in Singapore.',label:'alert',reason:'attribution'}})
 await dispatch()
 assert.equal(sent.length,8)
 assert.ok(sent.at(-1).includes('🇸🇬'))
 assert.match(sent.at(-1),/Spectator Index reports a higher national cyber alert level in Singapore/)
-assert.match(sent.at(-1),/\nFrom spectatorindex on X$/)
+assert.doesNotMatch(sent.at(-1),/spectatorindex|on X/i)
 assert.equal(uploaded,2)
 assert.equal(media.length,1)
 lead(618,{byline:undefined,reporter:undefined,bank:undefined,lane:'Unverified lead',kind:'Data exposure',
@@ -190,8 +190,8 @@ lead(619,{byline:'NBCNews',reporter:undefined,bank:undefined,lane:'Unverified le
 await dispatch()
 await dispatch()
 assert.equal(sent.length,9)
-assert.match(sent.at(-1),/^🚨 EARLY REPORT\n\n[^\n]+\n\nFrom (WatcherGuru|NBCNews) on X$/)
-assert.equal(sent.at(-1).split('From ').length,2)
+assert.match(sent.at(-1),/^🚨 EARLY REPORT\n\n[^\n]+$/)
+assert.equal(sent.at(-1).split('From ').length,1)
 assert.doesNotMatch(sent.at(-1),/@|https|quote|unconfirmed/i)
 const feed=updatesForNews(sql,tick)
 for(const name of ['WatcherGuru','NBCNews']){
@@ -341,6 +341,17 @@ slotDb.close()
 }
 
 {
+ const {sequence,classic,props}=await import('./film/sequence.mjs')
+ let last=classic,prior=[]
+ const seenScenes=new Set()
+ for(let i=0;i<500;i++){
+  const next=sequence('Payment update',String(i),last,prior)
+  assert.equal(new Set([...last,...next]).size,6)
+  assert.ok(next.every(k=>Object.hasOwn(props,k)))
+  next.forEach(k=>seenScenes.add(k))
+  prior=last;last=next
+ }
+ assert.equal(seenScenes.size,Object.keys(props).length)
  const {advanceFilm,movieStatus,videoMenu}=await import('./film/jobs.mjs')
  const {withFlags,postIdentity}=await import('./x-flags.mjs')
  const {frontPage,selectFilm,prioritizeFilms}=await import('./film/plan.mjs')
@@ -360,10 +371,20 @@ slotDb.close()
  assert.ok(filmNews.caption.endsWith(news.source))
  assert.equal(filmNews.art.early,false)
  assert.equal(filmNews.art.scenes.length,3)
+ assert.ok(filmNews.art.scenes[0].join(' ').includes('Maybank disclosed a data breach.'))
+ for(const n of [0,3,6,8,11,15,17]){
+  const plain='Maybank reportedly had a data breach '+('details '.repeat(n))+'under review.'
+  const {art}=selectFilm({...news,plain},page,tick)
+  assert.ok(art.scenes.every(r=>r.length===5&&r.every(s=>typeof s==='string')))
+  const [head,detail]=art.scenes
+  const shown=[...head.slice(3),...(detail[0]==='Key question'?[]:detail.slice(detail[1]==='What the'?3:1))]
+  assert.equal(shown.filter(Boolean).join(' '),plain)
+ }
  assert.deepEqual(prioritizeFilms([item,news],page),[news,item])
  assert.deepEqual(prioritizeFilms([news,item],top),[item,news])
  assert.equal(selectFilm({...news,stamp:NaN},page,tick),undefined)
  assert.equal(selectFilm(news,[{...page[0],date:new Date(tick+1).toISOString()}],tick),undefined)
+ assert.doesNotMatch(JSON.stringify(selectFilm(item,top,tick)),/MyMaybank|Reported by|on X/)
  assert.equal(selectFilm({...item,source:'post:86'},top,tick),undefined)
  assert.equal(selectFilm(item,top,tick+7*hr),undefined)
  assert.ok(selectFilm(item,top,tick).caption.startsWith('🇲🇾 Early report'))
@@ -389,6 +410,8 @@ slotDb.close()
   calls.push(action)
   if(action==='start'){
    assert.equal(body.iso,'IN')
+   assert.equal(new Set(body.shots).size,3)
+   assert.doesNotMatch(JSON.stringify(body),/NBCNews|From .*on X/)
    assert.equal(body.early,true)
    return Response.json({state:'startup'})
   }
@@ -398,7 +421,7 @@ slotDb.close()
  desk.snapshotData=()=>({events:[],articles:[]})
  const direct=async(key,input)=>{
   assert.equal(key,'video-test')
-  assert.deepEqual(Object.keys(input).sort(),['category','early','iso'])
+  assert.deepEqual(Object.keys(input).sort(),['category','early','iso','shots'])
   return {motion:[],usage:[120,650]}
  }
  function filmLead(id,bank){
@@ -414,7 +437,7 @@ slotDb.close()
  await Promise.all([advanceFilm(desk,tick+50000,direct),advanceFilm(desk,tick+50000,direct)])
  assert.deepEqual(calls,['start','status','movie','stop'])
  assert.equal(posted.length,1)
- assert.match(posted[0].text,/^🇮🇳 Early report.*CSB Bank.*\n\nFrom NBCNews on X$/)
+ assert.match(posted[0].text,/^🇮🇳 Early report.*CSB Bank.*customers\.$/)
  assert.deepEqual(posted[0].media.media_ids,['784'])
  assert.equal(movieStatus(sql,env).last.state,'sent')
  assert.deepEqual(chunks,[4194304,905696])

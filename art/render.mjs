@@ -70,14 +70,14 @@ function body(d,i){
   return rect(0,0,1600,640,'#02110f')+circle(1280,295,615,'url(#halo)')+'<g opacity=".45">'+grid+'</g>'+
    '<image x="802" y="10" width="827" height="652" xlink:href="'+bank+'"/>'+
    brand(58,47,mint)+line(60,127,801,127)+rect(60,169,12,20,mint)+mono(label,89,187,22,mint,696)+
-   title(d.headline,57,338,744,247,76,paper)+mono(meta,60,507,23,'#b2ebd4',735)+line(60,550,799,550)+
+   title(d.headline,57,meta?338:373,744,meta?247:289,76,paper)+(meta?mono(meta,60,507,23,'#b2ebd4',735):'')+line(60,550,799,550)+
    mono(stamp,60,598,21,paper,350)+mono('bankruptdotexe.xyz',798,598,21,mint,330,'end')
  }
  if(i===1){
   return rect(0,0,1600,640,'#020f10')+circle(1260,309,670,'url(#halo)')+rect(0,0,1600,640,'url(#dots)')+globe(d.codes)+
    brand(55,47,paper)+mono(stamp,804,80,21,mint,390,'end')+line(58,128,804,128)+
-   mono(label,59,194,23,mint,720)+title(d.headline,55,340,737,231,70,paper)+
-   text(meta,58,509,28,mint,'Space',740)+line(58,550,804,550)+mono('bankruptdotexe.xyz',58,598,21,paper)
+   mono(label,59,194,23,mint,720)+title(d.headline,55,meta?340:373,737,meta?231:289,70,paper)+
+   (meta?text(meta,58,509,28,mint,'Space',740):'')+line(58,550,804,550)+mono('bankruptdotexe.xyz',58,598,21,paper)
  }
  let rows=''
  d.facts.forEach(([a,b],j)=>{

@@ -1,4 +1,5 @@
 import {planet} from './earth.js'
+import {classic} from './sequence.mjs'
 const story=window.INPUT
 const can=document.querySelector('canvas'),c=can.getContext('2d',{alpha:false}),W=1080,H=1350,PI=Math.PI
 const hi='#59ff99',white='#f1fff9',dim='#a9c6c1',ink='#031511'
@@ -65,8 +66,7 @@ const V=0,d=story,coordsD=[story.location]
 const col='#50ff88',dark='#010905',danger='#ff715f',gray='#b6d3bf'
 let scene3D,hero3D
 const titles=[story.place],flag=[String.fromCodePoint(...Array.from(story.iso,c=>127397+c.charCodeAt(0)))], day=story.dateLabel
-const cuts=story.cuts, end=cuts.at(-1)
-const graphicAt=n=>story.graphics[n]
+const cuts=story.cuts, end=cuts.at(-1), shots=story.shots||classic
 const level=()=>d.wave[Math.floor(t*60)]||0
 function textfit(str,x,y,sz,co=white,max=951,w=670,sp=-.055,align='center',font='Space'){
  setfont(sz,w,sp,font)
@@ -159,9 +159,28 @@ window.frame=time=>{
  t=14.69+(time-end)*1.2
  globeBg();endTitle();t=time
  }
- for(const a of cuts.slice(1)){
-  let k=clamp((time-a+.18)/.39)
+ for(const [i,a] of cuts.slice(1).entries()){
+  let k=clamp((time-a+.21)/.42)
   if(k===0||k===1)continue
+  const kind=shots[i]
+  if(a!==end&&['lock','vault','lens'].includes(kind)){
+   // A circular shutter closes over the model at the cut.
+   const radius=1000*ease(Math.abs(k*2-1))
+   c.save()
+   c.beginPath();c.rect(0,0,W,H);c.moveTo(540+radius,730);c.arc(540,730,radius,0,2*PI);c.fillStyle='#04180f';c.fill('evenodd')
+   for(let j=0;j<3;j++)disc(540,730,radius+j*18,null,j===0?col:'#319258',j===0?5:1.6)
+   c.restore()
+   continue
+  }
+  if(a!==end&&['files','servers','fields'].includes(kind)){
+   for(let j=0;j<9;j++){
+    const f=clamp((1-Math.abs(2*k-1))*(1.56-.055*j))
+    const x=j%2?W*(1-f):0
+    rect(x,j*150,W*f,151,0,'#061c10')
+    rect(j%2?x:W*f-5,j*150,5,150,0,hi)
+   }
+   continue
+  }
   group(Math.sin(Math.PI*k)**1.65,()=>{
   let x=-1560+3160*k
   c.transform(1,0,-.12,1,0,0)
@@ -197,18 +216,32 @@ function orbit(y,u,amount){
 }
 function draw(n){
  const at=cuts[n],u=t-at,f=u/(cuts[n+1]-at),[label,l1,l2,l3,l4]=story.scenes[n]
- const {kind}=story.graphics[n]
+ const kind=shots[n]
  const foot='BANKING  /  '+String(n+1).padStart(2,'0')+' OF 03'
  back(n)
  const y=n===0?731:727
  haze(522,y,434,'#50ff8b2a')
- if(n===0){
+ if(['routes','switch','servers'].includes(kind)){
     group(.62,()=>wave(y))
     for(let j=0;j<2;j++){
        const k=(u*.41+j*.5)%1
        group(.36*(1-k),()=>disc(540,y,115+118*k,null,hi,2))
     }
- }else if(n===1)orbit(y,u,.73)
+ }else if(['files','lens','fields','cards'].includes(kind)){
+   group(.46,()=>{
+    c.save();c.translate(540,y)
+    for(let k=-5;k<=5;k++){
+     const a=k*39
+     line(-426,a,426,a,'#4fe89b4c',1)
+     for(let j=-10;j<=10;j++)disc(41*j,a,1.84,'#80ffbd99')
+    }
+    for(let x of [-1,1])for(let z of [-1,1]){
+     const w=403+12*Math.sin(u*2.8)
+     line(x*w,z*194,x*w,z*153,col,3);line(x*w,z*194,x*(w-39),z*194,col,3)
+    }
+    c.restore()
+   })
+ }
  else{
     orbit(y,u,.72)
     for(let sign of [-1,1]){
@@ -225,7 +258,7 @@ function draw(n){
    c.translate(540,y)
    const z=1+.085*step
    c.scale(z,z)
-   c.drawImage(products(kind,u,f),-540,-675,W,H)
+   c.drawImage(products(n,u,f),-540,-675,W,H)
  })
  top()
  textfit(label.toUpperCase(),64,223,29,col,766,500,.037,'left','Plex')
@@ -235,5 +268,5 @@ function draw(n){
  reveal(l2,60,431,107,col,first?-.52:at+.02,951,680,'left')
  reveal(l3,540,1024,58,white,first?-.52:at+.39,942,562)
  reveal(l4,540,1095,61,hi,first?-.52:at+.53,944,595)
- base(foot+'   /   '+story.source.slice(0,20))
+ base(story.source?foot+'   /   '+story.source.slice(0,20):foot)
 }

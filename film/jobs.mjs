@@ -1,3 +1,4 @@
+import {sequence} from './sequence.mjs'
 import {direct} from './direct.mjs'
 import {frontPage,selectFilm} from './plan.mjs'
 import {HOUR} from '../fresh.mjs'
@@ -7,6 +8,7 @@ const one=(sql,q,...args)=>sql.exec(q,...args).toArray()[0]
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))
 const live="state IN ('queued','planning','rendering','uploading')"
 export function initFilm(sql){
+ sql.exec('CREATE TABLE IF NOT EXISTS film_scenes(incident TEXT PRIMARY KEY,created INTEGER,shots TEXT)')
  sql.exec('CREATE TABLE IF NOT EXISTS hourly_movies(incident TEXT PRIMARY KEY,created INTEGER,gate INTEGER,state TEXT,progress INTEGER,brief TEXT,reason TEXT,usage TEXT)')
 }
 export function movieStatus(sql,env={}){
@@ -22,8 +24,12 @@ export function reserveFilm(desk,item,menu,now,gate){
  if(!menu)return false
  const plan=selectFilm(item,menu,now)
  if(!plan)return false
+ const recent=desk.sql.exec("SELECT shots FROM film_scenes JOIN hourly_movies USING(incident) WHERE state='sent' ORDER BY film_scenes.created DESC LIMIT 2").toArray()
+ plan.art.shots=sequence(plan.category,item.incident,...recent.map(r=>JSON.parse(r.shots)))
  const row=one(desk.sql,"INSERT OR IGNORE INTO hourly_movies SELECT ?,?,?,'queued',0,?,NULL,NULL WHERE NOT EXISTS(SELECT 1 FROM hourly_movies WHERE created>? OR "+live+") RETURNING incident",item.incident,now,gate,JSON.stringify(plan),now-HOUR)
  if(!row)return false
+ desk.sql.exec('INSERT INTO film_scenes VALUES(?,?,?)',item.incident,now,JSON.stringify(plan.art.shots))
+ desk.sql.exec('DELETE FROM film_scenes WHERE created<?',now-168*HOUR)
  desk.sql.exec("UPDATE news_x SET state='rendering' WHERE incident=?",item.incident)
  return true
 }
@@ -110,7 +116,7 @@ export async function advanceFilm(desk,now=Date.now(),plan=direct){
   if(now-job.created>17*60000)throw Error('render timeout')
   if(job.state==='queued'){
    set('planning')
-   const {motion,usage}=await plan(env.VIDEO_ASTRA,{iso:brief.art.iso,category:brief.category,early:brief.art.early})
+   const {motion,usage}=await plan(env.VIDEO_ASTRA,{iso:brief.art.iso,category:brief.category,early:brief.art.early,shots:brief.art.shots})
    sql.exec('UPDATE hourly_movies SET usage=? WHERE incident=?',JSON.stringify(usage),id)
    if(!config()){finish('canceled');return}
    const result=await (await run('start',{...brief.art,motion})).json()
