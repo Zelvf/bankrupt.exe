@@ -165,6 +165,17 @@ export function schedule(j){
  }
  return topics[1+(Math.floor(j/20)*regions.length+regions.indexOf(j%20))%(topics.length-1)]
 }
+// The three direct publishers sometimes block datacenter requests. Search
+// their markets together in two of the five broad English slots every half
+// hour. Keep running the other language, filing and deep recovery searches.
+const watch=['NSE India','Nasdaq Company News','Resona Bank']
+const fallbackQuery='((bank OR banks) AND (NSE OR BSE OR India OR Nasdaq OR SEC OR "8-K") AND (breach OR cyberattack OR hacked OR intrusion)) OR ((りそな OR Resona) AND (不正アクセス OR 情報漏洩 OR サイバー攻撃 OR breach OR cyberattack))'
+function outagePlan(sql,j,now){
+ if(j%4!==0||(![8,16].includes(j%20)&&one(sql,"SELECT 1 FROM gnews_log WHERE topic='disclosure-watch' AND at>?",now-1800000)))return
+ const failed=sql.exec('SELECT source FROM coverage_routes WHERE fails>=2').toArray().filter(r=>watch.includes(r.source))
+ if(!failed.length)return
+ return {route:'disclosure watch',topic:'disclosure-watch',q:fallbackQuery,from:now-6*3600000,until:now}
+}
 export async function ingestGNews(sql,env,world,now=Date.now()){
  if(!env.GNEWS_API_KEY||!world)return
  init(sql)
@@ -178,7 +189,7 @@ export async function ingestGNews(sql,env,world,now=Date.now()){
   return
  }
  const j=Math.floor(slot/3)*2+slot%3
- const plan=recoveryPlan(j,now)||([7,17].includes(j%20)&&investigate(sql,now))
+ const plan=outagePlan(sql,j,now)||recoveryPlan(j,now)||([7,17].includes(j%20)&&investigate(sql,now))
  if(plan)return search(sql,env,world,now,slot,plan.topic,plan.q,null,false,plan)
  const [topic,q,market]=schedule(j)
  await search(sql,env,world,now,slot,topic,q,market,j%20===19)
@@ -297,5 +308,7 @@ export function gnewsStatus(sql,env,now=Date.now()){
  const recent=one(sql,`SELECT count(v.link) evidence,count(DISTINCT v.matched) casesWithEvidence
  FROM gnews_sources g JOIN v_signals v ON v.link=g.link WHERE g.at>=?`,now-10*day)
  const backups=sql.exec("SELECT substr(identity,6) source,checked FROM investigation WHERE identity LIKE 'feed:%' AND checked>? ORDER BY checked DESC",now-day).toArray()
- return {configured:true,quota,today,backups,serviceGroups:serviceWatch(sql,now).length,last:one(sql,'SELECT * FROM gnews_log ORDER BY at DESC LIMIT 1'),last10Days:recent}
+ const watchSearch=one(sql,"SELECT at,status,seen,added FROM gnews_log WHERE topic='disclosure-watch' ORDER BY at DESC LIMIT 1")
+ const replacements=watch.filter(name=>one(sql,'SELECT 1 FROM coverage_routes WHERE source=? AND fails>=2',name)).map(source=>({source,via:'GNews disclosure watch',...watchSearch}))
+ return {configured:true,quota,today,backups,replacements,serviceGroups:serviceWatch(sql,now).length,last:one(sql,'SELECT * FROM gnews_log ORDER BY at DESC LIMIT 1'),last10Days:recent}
 }

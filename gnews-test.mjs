@@ -203,3 +203,20 @@ assert.equal(gnewsStatus(outage,env,now+2*min).backups[0].source,'Resona Bank')
 assert.equal(gnewsStatus(outage,env,now+2*min).today.requests,1)
 assert.equal(cold.checks.at(-1).source,'GNews · backup')
 assert.equal(outage.exec("SELECT success FROM news_feeds WHERE source='Resona Bank'").toArray()[0].success,null)
+
+// The shared backup spends one regular slot and never fabricates direct successes.
+const blockedFeeds=['NSE India','Resona Bank','Nasdaq Company News']
+for(let i=0;i<3;i++)stageNews(outage,{checks:blockedFeeds.map(source=>({source,lang:'en',ok:false,via:'Direct',seen:0})),items:[]},now+i*min)
+for(const n of [12,24]){
+ const t=now+n*min,w=startNews(outage,t)
+ payload=[one]
+ await ingestGNews(outage,env,w,t)
+ assert.equal(w.checks[0].source,'GNews · disclosure watch')
+ assert.equal(w.checks[0].ok,true)
+ stageNews(outage,w,t)
+ const status=gnewsStatus(outage,env,t)
+ assert.equal(status.replacements.length,3)
+ assert.ok(status.replacements.every(r=>r.status===200&&r.at===t))
+ assert.equal(outage.exec("SELECT count(*) n FROM news_feeds JOIN news_routes USING(source) WHERE via='Direct' AND success IS NOT NULL").toArray()[0].n,0)
+}
+assert.equal(gnewsStatus(outage,env,now+24*min).today.requests,3)

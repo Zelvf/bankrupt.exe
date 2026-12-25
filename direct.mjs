@@ -77,8 +77,15 @@ function parse(raw,kind){
    return time&&org&&doc?[{title:org+' · '+doc[2],link:doc[1],pubDate:date+'T'+time+':00+09:00'}]:[]
   })
  }
- if(kind==='resona')return [...raw.matchAll(/<a\s+href="(?:https:\/\/www\.resona-gr\.co\.jp)?(\/holdings\/news\/newsrelease[^"]*?\/(\d{4})(\d{2})(\d{2})[^"]*?\.pdf)"[^>]*>\s*<span>([^<]+)<\/span>/gi)]
-  .map(([,link,y,m,d,title])=>({link,title,pubDate:y+'-'+m+'-'+d+'T00:00:00Z',dateOnly:true}))
+ if(kind==='resona'){
+  const items=[]
+  for(const [,link,body] of raw.matchAll(/<a\b[^>]*?\bhref=["']((?:https:\/\/www\.resona-gr\.co\.jp)?\/holdings\/news\/newsrelease[^"']+?\.pdf)["'][^>]*>([\s\S]*?)<\/a>/gi)){
+   const date=link.match(/\/(20\d{2})([01]\d)([0-3]\d)[^/]*\.pdf$/i)
+   const title=cleanText(body.replace(/<[^>]+>/g,' '),360)
+   if(date&&title)items.push({link,title,pubDate:date.slice(1).join('-')+'T00:00:00Z',dateOnly:true})
+  }
+  return items
+ }
  if(/<!ENTITY/i.test(raw))throw Error('Invalid feed')
  const doc=new XMLParser({parseTagValue:false}).parse(raw)
  if(kind==='sitemap')return [doc.urlset?.url||[]].flat().map(r=>({link:r.loc,title:decodeURI(r.loc).split('/').filter(Boolean).pop().replaceAll('-',' '),pubDate:r.lastmod}))
@@ -107,7 +114,7 @@ export async function directFeed(route,now=Date.now()){
  for(const i of parse(raw,kind))try{
   const link=new URL(i.link,kind==='resona'?'https://www.resona-gr.co.jp':url)
   const host=kind==='rdf'?'orf.at':kind==='resona'?'www.resona-gr.co.jp':base.hostname
-  if(!valid(link,host)&&!(kind==='nse'&&valid(link,'nsearchives.nseindia.in')))continue
+  if(!valid(link,host)&&!(kind==='nse'&&['nsearchives.nseindia.in','nsearchives.nseindia.com'].some(h=>valid(link,h))))continue
   if(kind==='nse'&&!link.pathname.startsWith('/corporate/'))continue
   let stamp=String(i.pubDate||i['dc:date']||'').replace(/ JST$/,' +0900')
   if(['nse','rbi'].includes(kind)&&/\d\d:\d\d:\d\d$/.test(stamp))stamp=stamp.replace(/(\d+)-(\w+)-(\d+)/,'$1 $2 $3')+' +0530'
