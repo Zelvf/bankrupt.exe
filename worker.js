@@ -1,5 +1,5 @@
 import {monitoringStats} from './monitoring-stats.mjs'
-import {queueDaily} from './film/daily.mjs'
+import {queueDaily,previewDaily} from './film/daily.mjs'
 import {advanceFilm} from './film/jobs.mjs'
 import {enablePublishedLinks,publicationReceipts} from './published-links.mjs'
 import wasm from '@resvg/resvg-wasm/index_bg.wasm'
@@ -124,6 +124,7 @@ export class Desk extends DurableObject{
   try{await queueDaily(this,Date.now())}catch{console.warn('Daily recap check failed')}
   await advanceFilm(this)
  }
+ async recapPreview(current){return previewDaily(this,current)}
  async replaceRecap(remote,digest){
   return (await queueDaily(this,Date.now(),{remote,digest}))||{unavailable:true}
  }

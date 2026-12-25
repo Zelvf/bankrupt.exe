@@ -14,7 +14,7 @@ function entry(id,org,c,cat,confidence,impact,reports,fields={}){
   evidence:confidence==='Disclosed'?'Reviewed bank or regulator disclosure. Dates follow the linked publications.':'Reviewed coverage from multiple publishers. Dates follow the linked publications.',
   ...fields}
 }
-export const reviewVersion='2026-12-25.2'
+export const reviewVersion='2026-12-26.1'
 export const reviewed=[
  entry('indian_bank','Indian Bank','IN','Disruption','Corroborated',
   'Indian Bank took internet banking offline after a surge of malicious bot traffic. It restored access on December 23. Mobile banking remained available.',[
@@ -168,6 +168,16 @@ export const reviewed=[
   source('2026-12-21T14:51:00Z','en','CNBC-TV18','https://www.cnbctv18.com/business/companies/bank-of-india-reports-second-cyber-incident-in-overseas-operations-in-three-days-20058384.htm','Bank of India reports another overseas security incident'),
   source('2026-12-22','en','HelloBanker','https://hellobanker.in/after-kenya-bank-of-india-suspends-mobile-app-in-uganda/','Bank of India pauses Uganda mobile banking following the Kenya disclosure')
  ],{verified:true,websiteOnly:true,aliases:['BOI Uganda','Bank of India Uganda','Bank of India (Uganda)'],evidence:'The December 21 filing identifies the Ugandan subsidiary. It confirms an attempt and a precautionary interruption.'}),
+ entry('caja_social_20261225','Banco Caja Social','CO','Data breach','Corroborated',
+  'Fundación Grupo Social said someone accessed databases containing customer information from Banco Caja Social and Colmena Seguros. The group said login credentials were protected and services continued.',[
+  source('2026-12-25T19:09:46Z','es','El Tiempo','https://www.eltiempo.com/economia/finanzas-personales/banco-caja-social-y-colmena-fueron-victimas-de-ciberataque-el-incidente-incluyo-acceso-no-autorizado-a-bases-que-contenian-algunos-datos-3611911','Banco Caja Social and Colmena report unauthorized database access'),
+  source('2026-12-25T19:54:00Z','es','El Colombiano','https://www.elcolombiano.com/colombia/ciberataque-banco-caja-social-la-colmenta-seguros-afectados-GF45263063','Banco Caja Social and Colmena Seguros disclose a shared incident')
+ ],{verified:true,websiteOnly:true,aliases:['Colmena Seguros','Fundación Grupo Social'],evidence:'One disclosure by the parent group covers both institutions.'}),
+ entry('dias_20261224','DIAS','GR','Data breach','Corroborated',
+  'DIAS disclosed a limited leak of names, mobile numbers, tax IDs and IBANs. The operator said payments continued and no money was lost.',[
+  source('2026-12-24T14:42:00+02:00','el','in.gr','https://www.in.gr/2026/12/24/economy/kyvernoepithesi-sto-systima-dias-dierreysan-prosopika-dedomena/','DIAS says payment services continued through a data breach'),
+  source('2026-12-24','en','To Vima','https://www.tovima.com/society/dias-hit-by-ai-assisted-cyberattack-personal-data-leaked','DIAS discloses limited exposure of personal information')
+ ],{id:'F_dias_20261224',sector:'Payment network',verified:true,websiteOnly:true,aliases:['ΔΙΑΣ'],evidence:'Both publishers quote the Greek interbank payment operator. The incident is counted once at the network.'}),
  entry('coinbase_20261225','Coinbase','US','Theft','Verified',
   'Coinbase said a deposit processing flaw allowed someone to steal company funds. The exchange patched the flaw and said customer funds were unaffected. Analysts estimated the theft at $80 million. Coinbase did not specify a dollar amount in its announcement.',[
   source('2026-12-25T12:10:49.536Z','en','Coinbase Support','https://x.com/CoinbaseSupport/status/2136434487609184487','Crypto exchange Coinbase confirms theft of corporate funds'),
@@ -193,6 +203,27 @@ export const followups=[
 
 // Apply additional reporting to its existing incident, preserving the original ID and date.
 export const archiveReviews=[
+ {id:'L37',org:'Fidelity UK',sector:'Investment platform',aliases:['Fidelity International'],
+  impact:'Fidelity International said an unauthorized party obtained personal data belonging to some UK Personal Investing customers.',
+  evidence:'The Record and ITPro cite the notice to UK customers.',reports:[
+   source('2026-12-24','en','ITPro','https://www.itpro.com/cyber-resilience/cyber-attacks/fidelity-cyber-attack-pension-provider-reveals-customer-data-stolen-in-cyber-attack','Fidelity International discloses theft of customer information')
+ ]},
+ {id:'L28',org:'Allstate',sector:'Insurance',
+  impact:'Allstate said measures to contain cyberattacks temporarily disrupted customer service, agent support and new sales.',
+  evidence:'Allstate described the attacks and its response in a regulatory filing.',reports:[
+   source('2026-12-15','en','US SEC','https://www.sec.gov/Archives/edgar/data/899051/000089905126000166/all-20261215.htm','Allstate discloses cyberattacks and temporary service interruptions')
+ ]},
+ {id:'L3',org:'Voya Financial',sector:'Financial services',
+  impact:'Voya Financial disclosed unauthorized portal access and theft of financial advisers’ personal information.',
+  evidence:'Voya reported the incident in a regulatory filing.',reports:[
+   source('2026-12-21','en','US SEC','https://www.sec.gov/Archives/edgar/data/1535929/000153592926000202/voya-20261221.htm','Voya Financial discloses theft of adviser data')
+ ]},
+ {id:'L1',org:'Sompo',sector:'Insurance',aliases:['Sompo Japan'],
+  impact:'Sompo Japan disclosed unauthorized access to its supplier’s customer survey system. The insurer said it found no unauthorized access to its own systems.',
+  evidence:'Sompo Japan identified the affected system as a contractor’s survey platform. The record estimate is an upper bound.',reports:[
+   source('2026-12-07','ja','Sompo Japan','https://www.sompo-japan.co.jp/-/media/SJNK/files/news/2026/20261207_1.pdf','Sompo Japan reports unauthorized access at survey provider'),
+   source('2026-12-21','ja','Sompo Japan','https://www.sompo-japan.co.jp/-/media/SJNK/files/news/2026/20261221_1.pdf','Sompo Japan updates the scope of the supplier incident')
+ ]},
  {id:'B_maha',evidence:'The bank disclosed a security incident. Investigators later reported action to trace and freeze funds.',reports:[
   source('2026-12-20T15:08:25.000Z','en','Financial Express','https://www.financialexpress.com/india-news/1113-transactions-57-accounts-how-rs-92-5-crore-was-siphoned-off-from-bank-of-maharashtra/4415359','Bank of Maharashtra investigation traces transfers between accounts'),
   source('2026-12-21T14:04:30Z','en','Deccan Herald','https://www.deccanherald.com/india/maharashtra/pune-cyber-fraud-how-hackers-bypassed-banking-safeguards-to-siphon-off-rs-9254-crore-4262601','Investigators examine unauthorized transfers at Bank of Maharashtra'),

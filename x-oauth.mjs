@@ -116,11 +116,12 @@ export async function xRoute(request,env,desk){
   if(!crypto.subtle.timingSafeEqual(bytes(proof),bytes(await signature(env,time))))return hidden()
   return new Response(preview(await desk.xStatus()),{headers:{...headers,'Content-Type':'text/html; charset=utf-8','Content-Security-Policy':headers['Content-Security-Policy']+"; style-src 'unsafe-inline'",'X-Robots-Tag':'noindex'}})
  }
- if(request.method!=='POST'||!['/api/x/connect','/api/x/status','/api/x/verified-on','/api/x/verified-off','/api/x/pair-bankrupt','/api/x/recap-replacement'].includes(u.pathname))return hidden()
+ if(request.method!=='POST'||!['/api/x/connect','/api/x/status','/api/x/verified-on','/api/x/verified-off','/api/x/pair-bankrupt','/api/x/recap-preview','/api/x/recap-replacement'].includes(u.pathname))return hidden()
  const auth=request.headers.get('Authorization')||''
  if(!/^Bearer [a-f0-9]{64}$/.test(auth))return hidden()
  const [a,b]=await Promise.all([digest(auth),digest('Bearer '+env.X_OWNER_KEY)])
  if(!crypto.subtle.timingSafeEqual(a,b))return hidden()
+ if(u.pathname==='/api/x/recap-preview')return Response.json(await desk.recapPreview(request.headers.get('X-Recap-Day')==='current'),{headers})
  if(u.pathname==='/api/x/recap-replacement'){
   const remote=request.headers.get('X-Deleted-Post'),proof=request.headers.get('X-Recap-Digest')
   if(!/^[1-9]\d{0,21}$/.test(remote||'')||proof!==null&&!/^[a-zA-Z0-9_-]{43}$/.test(proof))return hidden()

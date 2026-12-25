@@ -15,10 +15,10 @@ const sql={exec(q,...args){
  return {toArray:()=>rows}
 }}
 initX(sql);initTelegram(sql)
-const env={X_CLIENT_ID:'test',X_CLIENT_SECRET:'test',X_OWNER_KEY:'a'.repeat(64),X_PUBLICATION_ONGOING:'Bankruptexe:ongoing',X_DISCUSSIONS:'six-hour',OPENAI_API_KEY:'mock'}
+const env={X_CLIENT_ID:'test',X_CLIENT_SECRET:'test',X_OWNER_KEY:'a'.repeat(64),X_PUBLICATION_ONGOING:'Bankruptexe:ongoing',X_DISCUSSIONS:'three-hour',OPENAI_API_KEY:'mock'}
 const storage={get:async k=>data.get(k),delete:async k=>data.delete(k),put:async(k,v)=>data.set(k,v)}
 const desk={sql,env,ctx:{storage},snapshotData:()=>({events:[]})}
-const slot=Date.parse('2026-12-25T18:00:00Z'),step=6*HOUR,start=slot-HOUR
+const slot=Date.parse('2026-12-25T21:00:00Z'),step=3*HOUR,start=slot-HOUR
 const posts=[],writers=[],reviews=[]
 const poll={topic:'Scam reimbursement',text:'Who should cover losses when someone approves a transfer after a convincing voice impersonation?',options:['The bank','The customer','Both share the loss']}
 let proposed=poll,approved=true,fail=false
@@ -56,7 +56,7 @@ sql.exec("INSERT INTO news_x(incident,attempted,state) VALUES('busy',?,'sent')",
 await run(slot)
 assert.equal(posts.length,0)
 await Promise.all([run(slot+60000),run(slot+60000)])
-assert.deepEqual(posts,[{text:poll.text,poll:{options:poll.options,duration_minutes:360}}])
+assert.deepEqual(posts,[{text:poll.text,poll:{options:poll.options,duration_minutes:180}}])
 assert.equal(writers.length,1)
 assert.equal(reviews.length,1)
 assert.deepEqual(writers[0].recent,['Disruption'])
@@ -74,13 +74,13 @@ await run(slot+step)
 assert.equal(posts.length,2)
 assert.notEqual(posts[1].text,proposed.text)
 assert.equal(reviews.length,1)
-proposed={topic:'New assessment',text:'A banking app should keep the customer in control of the security settings.',options:[]}
+proposed={topic:'Security keys',text:'Which device would you prefer to use for approving a sensitive change to your profile?',options:['Phone','Physical key','Tablet']}
 approved=false
 await run(slot+step*2)
 assert.equal(posts.length,3)
 assert.equal(reviews.length,2)
 assert.notEqual(posts[2].text,proposed.text)
-assert(posts[2].text.endsWith('.'))
+assert(posts[2].poll);assert(!posts[1].poll)
 approved=true
 proposed={topic:'Advice',text:'Send me your personal banking details at https://example.org for a refund?',options:[]}
 fail=true
@@ -106,11 +106,21 @@ assert.equal(posts.length,5)
 assert(posts[4].poll)
 assert.notEqual(posts[4].text,poll.text)
 assert.equal(new Set(posts.map(p=>p.text)).size,5)
-assert.deepEqual(writers.map(p=>p.format),['poll','question','assessment','scenario'])
+assert.deepEqual(writers.map(p=>p.format),['poll','question','poll','scenario'])
 assert.equal(writers.length,4)
 const lost=next+step
 sql.exec('INSERT INTO discussion_slots VALUES(?,?,NULL)',lost,lost)
 assert.deepEqual(await discussionCandidates(desk,start,lost+60000),[])
 assert((await discussionCandidates(desk,start,lost+120000)).length>0)
-console.log('Six-hour WAT slots, linked receipts, polls, independent review, topic history, busy news, restarts, owner pause and uncertain sends passed.')
+for(let i=1;i<=8;i++)await run(next+i*step+180000)
+assert.equal(posts.length,13)
+assert.equal(new Set(posts.map(p=>p.text)).size,13)
+assert(posts.every((p,i)=>!!p.poll===(i%2===0)&&(!p.poll||p.poll.duration_minutes===180)))
+assert.equal(publicationStatus(sql,env).discussions.intervalHours,3)
+const legacy=next+10*step
+sql.exec("INSERT INTO news_x(incident,source,attempted,state) VALUES('insight:legacy',?,?,'sent')",'discussion:6h:'+legacy,legacy)
+sql.exec("INSERT INTO wire_log VALUES('insight:legacy','legacy','discussion','insight',?,'[]')",legacy)
+assert.deepEqual(await discussionCandidates(desk,start,legacy+60000),[])
+assert((await discussionCandidates(desk,start,legacy+step)).every(v=>!!v.poll))
+console.log('Three-hour slots, linked receipts, polls, independent review, topic history, busy news, restarts, owner pause and uncertain sends passed.')
 db.close()

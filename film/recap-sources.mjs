@@ -1,7 +1,7 @@
 // Never place raw URLs or handles in a recap. An X status URL can attach
 // a second post to the video. Preserve the underlying links in storage.
 const publications=new Map([
- ['reuters.com','Reuters'],['apnews.com','Associated Press'],['bbc.co.uk','BBC News'],['bbc.com','BBC News'],
+ ['in.gr','in Greece'],['tovima.com','To Vima'],['reuters.com','Reuters'],['apnews.com','Associated Press'],['bbc.co.uk','BBC News'],['bbc.com','BBC News'],
  ['cnbc.com','CNBC'],['bloomberg.com','Bloomberg'],['securityweek.com','SecurityWeek'],
  ['therecord.media','The Record'],['bleepingcomputer.com','BleepingComputer'],['databreaches.net','DataBreaches'],
  ['ft.com','Financial Times'],['thehackernews.com','The Hacker News'],['nbcnews.com','NBC News'],

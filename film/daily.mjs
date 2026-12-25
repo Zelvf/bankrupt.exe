@@ -10,6 +10,7 @@ import countries from '../public/countries.json' with {type:'json'}
 const one=(sql,q,...args)=>sql.exec(q,...args).toArray()[0]
 const midnight=t=>Math.floor((t+HOUR)/DAY)*DAY-HOUR
 const iso=t=>new Date(t+HOUR).toISOString()
+import {recapList} from './recap-list.mjs'
 import {recapText,sourceNames} from './recap-sources.mjs'
 const allowed=env=>!!(env.STUDIO&&env.X_PUBLICATION_ONGOING==='Bankruptexe:ongoing')
 export function initDaily(sql){
@@ -43,19 +44,18 @@ export function dailyStatus(sql,env,now=Date.now()){
  const recent=one(sql,`SELECT n.incident,n.state,n.remote,m.progress,m.reason FROM news_x n
   LEFT JOIN hourly_movies m USING(incident) WHERE n.incident LIKE 'recap:%' ORDER BY n.attempted DESC LIMIT 1`)
  return {enabled:!!(allowed(env)&&gate?.enabled&&start),started:start?.stamp,zone:'Africa/Lagos',
-  nextWindow:midnight(now)+DAY+120000,seconds:72,
+  format:'institution-list',nextWindow:midnight(now)+DAY+120000,seconds:72,
   reports:one(sql,"SELECT count(*) n FROM daily_copy c JOIN news_x n USING(incident) WHERE n.state='sent' AND n.attempted>=?",midnight(now)).n,
   last:recent||null}
 }
 const sourceFor=row=>/^post:[1-9]\d{0,21}$/.test(row.source)?'https://x.com/i/status/'+row.source.slice(5):
  /^https:\/\/[^\s]+$/.test(row.source)?row.source:null
-const label=r=>r.early?'Early report':r.kind==='verified'?'Verified report':'Reported update'
 function card(r){
  const geo=countries[r.cc]
- return {text:r.text,label:label(r),early:r.early,place:geo?.[0]||'Financial security',
+ return {text:r.text,label:r.label,early:r.early,place:geo?.[0]||'Financial security',
   location:geo?[geo[4],geo[3]]:null}
 }
-export function dailyBrief(sql,end){
+export function dailyBrief(sql,end,snapshot){
  const rows=sql.exec(`SELECT n.attempted,n.source,c.body,w.kind,w.phase,w.subject,
    json_extract(a.body,'$.byline') AS byline,json_extract(v.body,'$.article.source') AS outlet
    FROM daily_copy c
@@ -64,37 +64,23 @@ export function dailyBrief(sql,end){
   LEFT JOIN v_signals v ON n.source=v.link
   WHERE n.state='sent' AND n.remote IS NOT NULL AND n.attempted>=? AND n.attempted<?
   ORDER BY n.attempted DESC`,end-DAY,end).toArray()
- const byKey=new Map(),seen=new Set()
+ const candidates=[],seen=new Set()
  for(const row of rows){
   const link=sourceFor(row),r=JSON.parse(row.body)
   r.text=recapText(r.text)
   r.key=publicationTopic(r.text,{phase:row.phase,bank:row.subject})||r.key
   const normalized=r.text.toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')
-  if(!link||byKey.has(r.key)||seen.has(normalized))continue
-  byKey.set(r.key,{...r,...row,link});seen.add(normalized)
+  if(!link||seen.has(normalized))continue
+  candidates.push({...r,...row,link});seen.add(normalized)
  }
- const items=[...byKey.values()]
+ const items=recapList(candidates,snapshot,end)
  if(!items.length)return
  const day=iso(end-DAY).slice(0,10)
  const dateLabel=new Date(day).toUTCString().slice(5,16).toUpperCase()
  const places=new Set(items.map(r=>r.cc).filter(Boolean)).size
- const early=items.filter(r=>r.early).length
- const number=(n,unit)=>n+' '+unit+(n===1?'':'s')
- const count=pattern=>items.filter(r=>pattern.test(r.text)).length
- const themes=[
-  [count(/\b(?:transfers?|payments?|withdrawals?|atm|cards?)\b/i),'payments and transfers'],
-  [count(/\b(?:data|leak(?:ed)?|breach|expos(?:ed|ure)|records?)\b/i),'data security'],
-  [count(/\b(?:outages?|disrupt\w*|suspend\w*|restor\w*|resum\w*|offline|unavailable)\b/i),'service availability']
- ].filter(([n])=>n).sort(([a],[b])=>b-a)
- const summary=themes.map(([n,name])=>number(n,'report')+' on '+name)
- const text=['Bankrupt.exe  /  Daily recap  ·  '+dateLabel,
-  'We tracked '+number(items.length,'report')+(places?' across '+places+(places===1?' country':' countries'):'')+'. '+
-  (early===0?'':early===1?'One was an early report.':early+' were early reports.')]
- if(summary.length)text.push('The day in numbers\n'+summary.map(s=>'• '+s).join('\n')+
-  '\nThese topics can overlap. Follow-ups count as reports.')
- text.push('Timeline'+(early?'\nEarly reports may change as more evidence emerges.':''))
+ const text=['⚠️ Financial security roundup · '+dateLabel]
  const highlights=[],taken=new Set()
- const ranked=[...items].sort((a,b)=>Number(a.early)-Number(b.early)||b.attempted-a.attempted)
+ const ranked=[...items].sort((a,b)=>Number(!!b.record)-Number(!!a.record)||Number(!!a.credit)-Number(!!b.credit)||Number(a.early)-Number(b.early)||b.attempted-a.attempted)
  for(const r of ranked){
   if(highlights.length===6)break
   if(highlights.includes(r)||taken.has(r.cc))continue
@@ -104,23 +90,32 @@ export function dailyBrief(sql,end){
  const order=(a,b)=>a.attempted-b.attempted
  const cards=highlights.sort(order).map(card)
  const context=[
-  ['How to read this recap','An early report can change as new information comes in. Check later updates for changes in scope.'],
+  ['Payment status','If a transfer stalls, check its status with your bank before trying again.'],
   ['Service notices','A temporary pause in transfers alone does not establish that a bank was hacked.'],
   ['Customer safety','Check service notices through your bank’s official app or website.'],
   ['Account safety','Never share a one-time code with someone who calls to offer help.'],
   ['Follow-up','Check the bank’s latest notice before relying on an earlier report about service availability.']
  ]
  for(const [title,body] of context)if(cards.length<6)cards.push({text:body,label:'Context',place:title})
- const names=sourceNames(items)
+ const ids=new Set(items.map(r=>r.record).filter(Boolean))
+ const evidence=(snapshot?.articles||[]).filter(p=>ids.has(p.id)&&Date.parse(p.date)<end&&/^https:\/\//.test(p.link)&&!/(^|\.)x\.com$/.test(new URL(p.link).hostname)).map(p=>({source:p.link,outlet:p.source}))
+ const names=sourceNames([...items,...evidence])
  const footer=names?'Sources · '+names:''
  let used=text.join('\n\n').length+footer.length+100
- for(const r of items.sort(order)){
-  const line=[flag(r.cc),label(r)].filter(Boolean).join(' ')+'\n'+r.text
+ let section=''
+ for(const {line,credit} of items){
+  if(credit!==section){text.push(credit);section=credit;used+=credit.length+2}
   if(used+line.length>22000){text.push('More reports are on our timeline.');break}
   text.push(line);used+=line.length+2
  }
  if(footer)text.push(footer)
  return {caption:text.join('\n\n'),videoOnly:true,art:{daily:true,iso:'ZZ',dateLabel,stories:items.length,places,cards}}
+}
+// Read-only owner preview. No reservation, studio request or publication.
+export function previewDaily(desk,current=false,now=Date.now()){
+ const end=midnight(now)+(current?DAY:0)
+ const brief=dailyBrief(desk.sql,end,desk.snapshotData?.())
+ return {date:iso(end-DAY).slice(0,10),caption:brief?.caption||'',stories:brief?.art.stories||0}
 }
 export async function queueDaily(desk,now,correction){
  const {sql,env}=desk
@@ -137,7 +132,7 @@ export async function queueDaily(desk,now,correction){
  }else if(now<end+120000||now>=end+2*HOUR)return
  const id=correction?edition+':replacement':edition
  if(one(sql,'SELECT 1 FROM news_x WHERE incident=?',id))return
- const brief=dailyBrief(sql,end)
+ const brief=dailyBrief(sql,end,desk.snapshotData?.())
  if(!brief)return
  const digest=await fingerprint(id+' '+JSON.stringify(brief))
  if(correction){

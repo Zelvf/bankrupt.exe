@@ -7,13 +7,19 @@ const location={E4092:['UG'],E2433:['RU'],E911:['PL']}
 const institution=/\b(?:banks?|banco|banca|banque|banking institutions?|hsbc|barclays|citigroup|citibank|santander|jpmorgan(?: chase)?|jp morgan|wells fargo|capital one|bnp paribas|societe generale|unicredit|natwest|lloyds|standard chartered|scotiabank|gtbank|intesa sanpaolo|icbc|rabobank|raiffeisenbank|commerzbank)\b/i
 const unrelated=/\b(?:food|blood|power|river|memory|gene|seed|organ|sperm|cell|tissue|word|question|subject|data|milk|eye|land|water|fuel|battery|bone marrow|community food)\s+banks?\b|\b(?:bank|banking)\s+(?:accounts?|cards?|details|information|credentials|software|vendors?|providers?|malware|trojans?|consultants?|suppliers?|partners?|regulators?|customers?|users?|technology|apps?|insurance)\b/i
 const indirect=/\b(?:supplier|vendor|third[- ]party|service provider|contractor|food bank|blood bank|banking trojan|phishing (?:targets?|campaign)|impersonat\w*)\b/i
-// Only explicitly reviewed exchange cases enter the expanded incident count.
-// Keep bank-only eligibility separate, including other reports on the same firm.
+// A sector label alone cannot promote an unrelated case or change bank-only views.
+const financialCases=new Map([
+ ['F_coinbase_20261225',['Coinbase','Crypto exchange']],['F_dias_20261224',['DIAS','Payment network']],
+ ['L37',['Fidelity UK','Investment platform']],['L3',['Voya Financial','Financial services']],
+ ['L28',['Allstate','Insurance']],['L1',['Sompo','Insurance']]
+])
+const nonBankSectors=new Set([...financialCases.values()].map(([,sector])=>sector))
 export function isTracked(r){
- return isBank(r)||!!(r?.id==='F_coinbase_20261225'&&r.org==='Coinbase'&&r.sector==='Crypto exchange'&&r.verified&&r.websiteOnly)
+ const entry=financialCases.get(r?.id)
+ return isBank(r)||!!(entry&&r.org===entry[0]&&r.sector===entry[1]&&r.verified&&r.websiteOnly)
 }
 export function isBank(r){
- if(!r||r.sector==='Crypto exchange')return false
+ if(!r||financialCases.has(r.id)||nonBankSectors.has(r.sector))return false
  if(r.verified===true&&r.coverage==='Feed')return true
  if(r.coverage==='Archive')return reviewed.has(r.id)||r.id.startsWith('H_')
  if(r.id.startsWith('B_')||r.id==='L27')return true // DataBreaches explicitly identifies targeted banks.

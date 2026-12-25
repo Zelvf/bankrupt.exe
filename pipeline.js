@@ -67,7 +67,7 @@ export function snapshot(rows,withdrawn=[],verified=[],previous=null){
  const assigned=new Set(news.map(p=>canonical(p.link)))
  for(const review of archiveReviews){
   const row=all.find(r=>r.id===review.id)
-  if(!row)continue
+  if(!row||review.org&&row.org!==review.org)continue
   for(const p of review.reports){
    if(withdrawn.includes(p.link)||assigned.has(canonical(p.link)))continue
    assigned.add(canonical(p.link))
@@ -76,7 +76,12 @@ export function snapshot(rows,withdrawn=[],verified=[],previous=null){
   }
   row.reports.sort((a,b)=>b.date.localeCompare(a.date))
   row.publishers=new Set(row.reports.map(p=>p.source)).size
-  if(['Reported','Corroborated'].includes(row.confidence))
+  if(review.sector&&review.reports.some(p=>row.reports.some(q=>q.link===p.link))){
+   const first=row.reports.at(-1)
+   Object.assign(row,{sector:review.sector,aliases:review.aliases||[],impact:review.impact,
+    date:first.date.slice(0,10),title:first.title,verified:true,confidence:'Disclosed',
+    evidence:review.evidence,websiteOnly:true})
+  }else if(!review.sector&&['Reported','Corroborated'].includes(row.confidence))
    Object.assign(row,{verified:true,confidence:'Verified',evidence:review.evidence,websiteOnly:true})
  }
  news.sort((a,b)=>b.date.localeCompare(a.date))

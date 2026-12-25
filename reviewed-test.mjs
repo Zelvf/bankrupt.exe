@@ -124,3 +124,35 @@ assert.equal(exchange[0].reports.length,3)
 assert.equal(ledger(exchange).reported.USD,80000000)
 assert.equal(ledger(exchange).stolen.USD,undefined)
 assert.equal(compareFeed(previous,repeat,Date.parse('2026-12-25T23:35Z')).some(d=>d.incident===exchange[0].id),false)
+const expanded=['B_caja_social_20261225','F_dias_20261224','L37','L3','L28','L1']
+for(const id of expanded){
+ const matches=feedRows(repeat).filter(r=>r.id===id)
+ assert.equal(matches.length,1,id)
+ const [r]=matches
+ assert.equal(isBank(r),id.startsWith('B_'))
+ assert.ok(r.websiteOnly&&r.verified)
+ assert.ok(r.reports.length>=2)
+ if(!isBank(r))assert(!isTracked({...r,org:'Unrelated lender'}))
+}
+// Repeat an upgrade from the former all-finance feed, including its original
+// L identifiers. The six website additions must not trigger retroactive sends.
+const oldFinanceFeed={...repeat,events:repeat.events.filter(r=>!expanded.slice(0,2).includes(r.id))
+ .map(r=>expanded.includes(r.id)?{...r,sector:'Finance',verified:false,websiteOnly:false}:r),
+ articles:repeat.articles.filter(p=>!expanded.slice(0,2).includes(p.id))}
+const migrated=snapshot([],[],[],oldFinanceFeed)
+assert.equal(feedRows(migrated).length,feedRows(oldFinanceFeed).length+6)
+assert.ok(expanded.every(id=>migrated.events.filter(r=>r.id===id).length===1))
+assert.deepEqual(compareFeed(oldFinanceFeed,migrated,Date.parse('2026-12-25T20:30Z')).filter(e=>expanded.includes(e.incident)),[])
+const {recapList}=await import('./film/recap-list.mjs')
+const sampleCopy=(text,cc)=>({text,cc,source:'post:1',phase:'incident',early:true})
+const lines=recapList([sampleCopy('Coinbase reportedly suffered a hack that stole corporate cash.','US'),
+ sampleCopy('A seller says they have 230 million records from China Merchants Bank. The data has yet to be authenticated.','CN'),
+ sampleCopy('State Bank of India reportedly paused transfers.','IN'),
+ sampleCopy('Bank of India reportedly paused digital transfers.','IN'),
+ sampleCopy('A breach at Japan Post Bank exposed account data.','JP'),
+ sampleCopy('ゆうちょ銀行 said its international transfer service suffered a data breach.','JP')],migrated,Date.parse('2026-12-25T23:00Z'))
+assert.equal(lines.length,5)
+assert.match(lines.find(r=>r.record==='F_coinbase_20261225').line,/Analysts put the loss at \$80 million/)
+assert.equal(lines.find(r=>r.name==='State Bank of India').credit,'From X')
+assert.equal(lines.find(r=>r.name==='Bank of India').record,'B_boi_20261224')
+assert.equal(lines.filter(r=>r.name==='Japan Post Bank').length,1)

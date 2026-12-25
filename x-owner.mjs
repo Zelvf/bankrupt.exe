@@ -14,6 +14,8 @@ async function call(path,headers={}){
 }
 if(action==='verified-on'||action==='verified-off'){
  console.log(JSON.stringify(await call(action)))
+}else if(action==='recap-preview'){
+ console.log(JSON.stringify(await call(action,{'X-Recap-Day':process.argv[3]==='current'?'current':'previous'})))
 }else if(action==='recap-replacement'){
  const [remote,digest]=process.argv.slice(3)
  if(!/^[1-9]\d{0,21}$/.test(remote||''))throw Error('Supply the deleted X post ID to preview the corrected recap.')

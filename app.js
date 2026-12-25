@@ -592,7 +592,7 @@ function render(sync=true){
  const located=f.q?.trim()&&Object.keys(counts).length===1?Object.keys(counts)[0]:''
  const target=located||f.country
  if(!preserveReplay&&focus!==target){focus=target;send('focus',focus)}
- const label=f.country?geo(f.country):f.region||(filtered.some(r=>r.sector==='Crypto exchange')?'Banks & exchanges':'Bank incidents')
+ const label=f.country?geo(f.country):f.region||(filtered.some(r=>isTracked(r)&&!isBank(r))?'Financial incidents':'Bank incidents')
  html('#summary',`<div class="eyebrow">${icon('Activity',16)} Bank observatory</div><h1>${esc(label)}</h1><div class="big">${fmt(total(filtered))}</div><div class="dim">${metric==='Reports'?'Linked reports':'Reported incidents'}</div><div class="stats">${btn('country','<b>'+Object.keys(counts).length+'</b>'+icon('Earth',15)+'Countries')}${btn('banklist','<b>'+Object.keys(tally('org')).length+'</b>'+icon('Landmark',15)+'Targets')}</div>`+btn('method',icon('Info',14)+' '+(preset==='All time'?'All time · Since 2007':preset==='AI era'?'Since 30 Nov 2022 · AI era':'Selected coverage')+'<br>Public reports · Coverage varies','note')+`<div class="legend"><div class="eyebrow">${metric} per country</div><div class="scale"></div><div class="line"><span>1–3</span><span>4–9</span><span>10–24</span><span>25+</span></div></div>`)
  animateCount();html('.legend','<div id="heatScale" role="group"><span>1–3</span><span>4–9</span><span>10–24</span><span>25+</span></div><div id="homeProjection">'+globeForecast()+'</div>'+indexBadge())
  latestPanel(!sync)
