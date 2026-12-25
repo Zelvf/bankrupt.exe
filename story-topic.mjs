@@ -75,6 +75,10 @@ export function storyTopic(text,{bank,phase,lane,kind,allowNames=false}={}){
   if(name&&!/^(?:The |A |Reports |Central |National |Major |One )?(?:Central |National |Major |Unnamed )?Bank$/i.test(name))org=key(name.replace(/^(?:The|Reportedly|Reports|At) /,''))
  }
  if(!org)return
+ return storyFact(t,org,{phase,lane,kind,allowNames})
+}
+export function storyFact(text,org,{phase,lane,kind,allowNames=false}={}){
+ const t=normal(text)
  const topic=fact=>org+':'+fact
  if(lane==='Check claim'||phase==='correction'||denied.test(t))return topic('response')
  if((phase==='restored'||resumed.test(t))&&!/\b(?:not|being restored|being resumed|currently restoring|partial\w*|plan\w*|yet|expect\w*|working to|will|aims? to|hopes? to)\b/.test(t))return topic('restored')

@@ -1,4 +1,4 @@
-import {storyTopic} from './story-topic.mjs'
+import {coverageKey} from './report-topic.mjs'
 // One manually checked cross-reference, with the original publication times.
 // It remains searchable in News after leaving the rolling 24-hour panel.
 export const diasReport={verifiedSource:'MarioNawfal',social:true,cc:'GR',source:'X · @MarioNawfal',date:'2026-12-24T22:30:02.209Z',
@@ -44,8 +44,12 @@ export function liveReports(updates,news,f,C,fields,archive=false,now=Date.now()
   const search=[title,p.title,p.source,p.label,p.link,C[p.cc]?.[0],...(p.references||[]).map(x=>x.source)].join(' ').toLowerCase()
   if(f.q&&!search.includes(f.q.toLowerCase().trim()))continue
   used.add(id)
-  const key=p.topic||(p.social&&(!p.cc||p.verifiedSource||/^Banking ·/.test(title))?id:null)||[p.cc,p.social?'x':'news',title.toLowerCase().replace(/[^\p{L}\d]/gu,'')].join('|')
-  if(byTopic.has(key))byTopic.get(key).also.push(p)
+  const key=(p===diasReport&&t<=limit?p.topic:coverageKey(p))||(p.social&&(!p.cc||p.verifiedSource||/^Banking ·/.test(title))?id:null)||[p.cc,p.social?'x':'news',title.toLowerCase().replace(/[^\p{L}\d]/gu,'')].join('|')
+  const prev=byTopic.get(key)
+  if(prev&&p===diasReport){
+   byTopic.set(key,{...p,also:[{...prev,also:undefined},...prev.also],unconfirmed:false})
+  }
+  else if(prev)prev.also.push(p)
   else byTopic.set(key,{...p,title,also:[],supplement:!p.social,unconfirmed:p.unconfirmed??(p.social&&!p.label)})
  }
  return [...byTopic.values()]
@@ -54,23 +58,48 @@ export function liveReports(updates,news,f,C,fields,archive=false,now=Date.now()
 // Collapse secondary coverage into the corresponding confirmed record.
 // The original publication time and confidence remain those of the record.
 export function mergeCoverage(records,live){
- const groups=new Map(),out=[]
+ const groups=new Map(),out=[],seen=new Set()
  for(const row of records){
-  const topic=storyTopic(row.title,{bank:row.item?.org})
-  if(!topic){out.push(row);continue}
-  const prev=groups.get(topic)
-  if(prev&&prev.id===row.id&&Math.abs(Date.parse(row.date)-Date.parse(prev.date))<dayMs){
-   prev.also.push(row)
-   continue
-  }
+  const url=sourceId(row.link)
+  if(url&&seen.has(url))continue
+  if(url)seen.add(url)
+  const key=coverageKey(row)
+  if(!key){out.push(row);continue}
+  const candidates=groups.get(key)||[]
+  const id=row.id||row.item?.id
+  const prev=id&&candidates.find(p=>(p.id||p.item?.id)===id&&near(p,row))
+  if(prev){prev.also.push(row);continue}
   const entry={...row,also:[]}
-  if(!prev||Date.parse(row.date)>Date.parse(prev.date))groups.set(topic,entry)
+  candidates.push(entry)
+  groups.set(key,candidates)
   out.push(entry)
  }
  for(const row of live){
-  const match=groups.get(row.topic)
-  if(!match||Math.abs(Date.parse(match.date)-Date.parse(row.date))>dayMs*3){out.push(row);continue}
-  match.also.push(row,...row.also)
+  const matches=groups.get(coverageKey(row))?.filter(p=>near(p,row))
+  // Never choose between two independent cases at the same institution.
+  if(matches?.length!==1){out.push(row);continue}
+  matches[0].also.push(row,...row.also)
+ }
+ return out
+}
+const near=(a,b)=>Math.abs(Date.parse(a.date)-Date.parse(b.date))<=3*dayMs
+
+// Several unrelated leads can carry the same generic caption. Present
+// these as a collection, never as corroborating reports of one attack.
+export function foldHeadlines(rows){
+ const labels=new Map(),out=[]
+ for(const r of rows){
+  if(!r.social||!r.unconfirmed||!r.title.includes(' · ')||r.detail){out.push(r);continue}
+  const key=[r.cc||'',r.title].join('|')
+  const group=labels.get(key)
+  if(group){
+   group.collection??=[]
+   group.collection.push(r)
+  }else{
+   const head={...r}
+   labels.set(key,head)
+   out.push(head)
+  }
  }
  return out
 }

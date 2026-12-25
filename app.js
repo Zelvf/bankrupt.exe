@@ -1,4 +1,4 @@
-import {liveReports,postId,mergeCoverage,socialReports} from './reports.mjs'
+import {liveReports,postId,mergeCoverage,socialReports,foldHeadlines} from './reports.mjs'
 import {profiles} from './profiles.mjs'
 import {historical} from './history.mjs'
 import {deskUI} from './desk-ui.mjs'
@@ -468,12 +468,12 @@ async function fetchUpdates(){
  if(d?.unchanged){
   const socialChanged=['updates','posts'].some(k=>Array.isArray(d[k])&&JSON.stringify(data[k])!==JSON.stringify(d[k]))
   if(socialChanged){
-   const opened=new Set([...document.querySelectorAll('.liveStory details[open]')].map(v=>v.parentNode.querySelector('h2').textContent))
+   const opened=new Set([...document.querySelectorAll('.liveStory > details[open]')].map(v=>v.parentNode.querySelector('h2')?.textContent))
    for(const k of ['updates','posts'])if(Array.isArray(d[k]))data[k]=d[k]
    if(page==='Overview')latestPanel(true)
    if(page==='News'){
     showPage()
-    for(const v of document.querySelectorAll('.liveStory details'))if(opened.has(v.parentNode.querySelector('h2').textContent))v.open=true
+    for(const v of document.querySelectorAll('.liveStory > details'))if(opened.has(v.parentNode.querySelector('h2')?.textContent))v.open=true
    }
   }
  }
@@ -543,7 +543,13 @@ function moreSources(r){
 function storyLinks(r){
  return '<div class="storyLinks">'+external(r.link,r.social?'Open on X':r.source||'Read source')+embedButton(r)+sourceLinks(r)+'</div>'+moreSources(r)
 }
+function collectionLinks(r,open=false){
+ const group=[r,...r.collection]
+ return '<details class="moreSources"'+(open?' open':'')+'><summary>'+group.length+' reports with this headline</summary><p>These reports may refer to different events.</p>'+
+  group.map(x=>'<div>'+time(x.date)+' '+external(x.link,x.source)+' '+embedButton(x)+moreSources(x)+'</div>').join('')+'</details>'
+}
 function liveStory(r){
+ if(r.collection)return '<article class="story liveStory">'+reportBadge(r)+'<h2>'+(r.cc?flag(r.cc)+' ':'')+esc(r.title)+'</h2>'+collectionLinks(r)+'</article>'
  return '<article class="story liveStory"><div class="meta">'+esc(r.source)+' · '+time(r.date)+' '+reportBadge(r)+' '+authorBadge(r)+'</div><h2>'+(r.cc?flag(r.cc)+' ':'')+esc(r.title)+'</h2>'+(r.detail?'<p>'+esc(r.detail)+'</p>':'')+storyLinks(r)+'</article>'
 }
 function readPost(id){
@@ -555,6 +561,14 @@ function readPost(id){
   '<iframe title="Original X post" class="wireEmbed" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" src="https://platform.twitter.com/embed/Tweet.html?theme=dark&amp;dnt=true&amp;id='+id+'"></iframe>'+
   (r.detail?'<p>'+esc(r.detail)+'</p>':'')+storyLinks(r))
 }
+let wireGroups=new Map()
+function caseReports(){
+ return filtered.filter(r=>r.coverage==='Feed'&&r.reports.length)
+ .map(r=>({...r.reports[0],label:r.reports[0].date!==all.find(x=>x.id===r.id)?.reports.at(-1)?.date?'Update':r.confidence,item:r,id:r.id}))
+}
+function standaloneReports(){
+ return mergeCoverage(caseReports(),currentReports()).filter(r=>!r.item)
+}
 function latestPanel(preserve=false){
  const before=$('#latest .streamList')
  const top=preserve?before?.scrollTop||0:0
@@ -562,11 +576,11 @@ function latestPanel(preserve=false){
  const offset=anchor?anchor.getBoundingClientRect().top-before.getBoundingClientRect().top:0
  const active=document.activeElement
  const key=preserve&&before?.contains(active)?active.closest('.wireItem')?.dataset.key:null
- const records=filtered.filter(r=>r.coverage==='Feed'&&r.reports.length)
- .map(r=>({...r.reports[0],label:r.reports[0].date!==all.find(x=>x.id===r.id)?.reports.at(-1)?.date?'Update':r.confidence,item:r,id:r.id}))
+ const records=caseReports()
  const early=currentReports()
- const entries=(streamMode==='x'?socialReports(early):streamMode==='cases'?records:mergeCoverage(records,early))
- .sort((a,b)=>Date.parse(b.date)-Date.parse(a.date))
+ const entries=foldHeadlines((streamMode==='x'?socialReports(early):streamMode==='cases'?records:mergeCoverage(records,early))
+ .sort((a,b)=>Date.parse(b.date)-Date.parse(a.date)))
+ wireGroups=new Map(entries.filter(r=>r.collection).map(r=>[r.link,r]))
  if(streamMode!=='x'&&entries.length<4){
   const seen=new Set(records.map(r=>r.id))
   for(const r of [...filtered].filter(r=>!seen.has(r.id)).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,4-entries.length))
@@ -574,13 +588,13 @@ function latestPanel(preserve=false){
  }
  const rows=entries.map(r=>{
   const k=r.cc||r.item?.c[0],id=postId(r.link)
-  const action=r.id?'detail:'+r.id:id?'readx:'+id:'wire:'+encodeURIComponent(r.link)
+  const action=r.collection?'collection:'+encodeURIComponent(r.link):r.id?'detail:'+r.id:id?'readx:'+id:'wire:'+encodeURIComponent(r.link)
   const title=(k?flag(k)+' ':'')+esc(r.title)
   const source=r.social?'X':r.source||'Source'
-  const other=r.also?.length||r.references?.length||0
+  const other=(r.also?.length||0)+(r.references?.length||0)
   return '<article class="wireItem" data-key="'+esc(r.id||r.link)+'">'+btn(action,title,'wireTitle')+
    '<div class="wireMeta">'+reportBadge(r)+(r.link?external(r.link,source):'')+
-   (other?btn(action,'+'+other,'extraSources','More sources'):'')+(r.date?time(r.date):'')+'</div></article>'
+   (r.collection?btn(action,(1+r.collection.length)+' reports','extraSources','View reports'):other?btn(action,'+'+other,'extraSources','More sources'):'')+(r.date?time(r.date):'')+'</div></article>'
  }).join('')
  const tabs=[['all','All'],['x','X posts'],['cases','Incidents']].map(([k,v])=>'<button data-a="stream:'+k+'" aria-pressed="'+(streamMode===k)+'">'+v+'</button>').join('')
  const markup='<div class="line"><h2>Latest reports</h2><div class="row">'+tool('banklist','Search','Find a bank')+tool('desk:brief','Newspaper','Daily briefing')+'</div></div>'+
@@ -718,7 +732,7 @@ function showPage(){
  const live=currentReports(true)
  const social=socialReports(live)
  const bluesky=(data.posts||[]).map(p=>({...p,article:visible.find(n=>n.link===p.link)})).filter(p=>p.article)
- items=(posts?[...social,...bluesky]:mergeCoverage(visible,live)).sort((a,b)=>b.date.localeCompare(a.date))
+ items=foldHeadlines((posts?[...social,...bluesky]:mergeCoverage(visible,live)).sort((a,b)=>b.date.localeCompare(a.date)))
  body=btn('hub:watchdesk',icon('Radio')+' Service watch · Bank notices and service updates','chip')+'<p>'+(posts?'Selected X reports and publisher posts on Bluesky.':'Latest reporting and selected X updates.')+' Amber markers show early reports and context. Unconfirmed reports do not change incident totals.</p>'
  }else{
  actions='<select id="sort" aria-label="Sort incidents">'+['Newest','Oldest','Organization'].map(v=>'<option '+(sort===v?'selected':'')+'>'+v+'</option>').join('')+'</select>'
@@ -758,7 +772,7 @@ function mapData(){
  pins.get(k).push(r)
  }}
  const reports=new Map()
- for(const r of currentReports())if(C[r.cc])reports.set(r.cc,'Latest reports · '+geo(r.cc))
+ for(const r of standaloneReports())if(C[r.cc])reports.set(r.cc,'Latest reports · '+geo(r.cc))
  send('banks',{only:true,reports,pins:new Map([...pins].map(([k,rows])=>[k,bankName(rows[0])+' · '+geo(k)]))})
 }
 function bankList(k){
@@ -795,7 +809,8 @@ function detail(r,related=[]){
 
  const picker=related.length>1?'<label class="bankPicker">Bank reports<select id="chooseBank">'+related.map(row=>'<option value="'+esc(row.id)+'" '+(row.id===r.id?'selected':'')+'>'+esc(bankName(row))+' · '+esc(row.date)+'</option>').join('')+'</select></label>':''
  const hud=building?'<aside class="hud"><div class="eyebrow">'+icon('Landmark')+' '+esc(r.c[0]||'—')+'</div><h3>'+esc(r.org==='Not available'?'Unnamed banking institution':r.org)+'</h3>'+[r.cat,r.period||r.date,r.confidence,r.loss,r.records].filter(Boolean).map(v=>'<div>'+esc(v)+'</div>').join('')+'</aside>':''
- const linked=mergeCoverage((r.reports||[]).map(p=>({...p,item:r})),currentReports()).filter(p=>p.item===r&&p.also?.some(x=>x.social||x.supplement)).map(moreSources).join('')
+ const linked=moreSources({also:mergeCoverage((r.reports||[]).map(p=>({...p,item:r})),currentReports())
+  .filter(p=>p.item===r).flatMap(p=>p.also||[]).filter(p=>p.item!==r)})
  modal(r.title,(building?'<div class="scene">'+building+hud+'</div>':'')+picker+linked+(building?bankView.actions(r)+dossier(r)+relatedMarkup(r,esc):'')+'<div class="bodycopy">'+tag(r)+' <small>'+r.id+'</small>'+(building?'':'<p>'+esc(r.impact)+'</p>')+'<dl>'+Object.entries({'Organization':r.org,'Country':locations(r),'Precision':r.c.length?'Country only':'Unknown','Sector':r.sector,'Category':r.cat,'Actor':r.actor,'Motive':r.motive,[r.basis||'Start date']:archive&&!r.published?(r.period||r.date):'','Reported':r.reports[0]?.date||r.published||'','Named group':actor(r),'Publishers':r.publishers,'Assessment':r.evidence,'AI evidence':r.ai||'No explicit evidence coded','Loss / recovery':r.loss,'Affected customers':r.customers?.toLocaleString('en-US'),'Affected records':r.records,'Retrieved':r.reports[0]?.seen}).map(([k,v])=>'<dt>'+k+'</dt><dd>'+esc(v||'Not established')+'</dd>').join('')+'</dl><h3>Sources</h3>'+r.reports.map(p=>'<p>'+external(p.link,p.source)+' · '+time(p.date)+'<br><small>'+esc(p.normalized?p.normalized+' · '+p.title:p.title)+'</small>'+'</p>').join('')+r.links.map(l=>'<p>'+external(l)+'</p>').join('')+(r.id.startsWith('E')?external('https://zenodo.org/records/14965395','EuRepoC · '+r.id):'')+'</div>')
  if(picker)$('#chooseBank').onchange=e=>detail(related.find(row=>row.id===e.target.value),related)
  if(building){$('#detail').classList.add('bankDialog');disposeBank=bank($('#bank'),bankName(r))}
@@ -839,7 +854,7 @@ function globePick(k,pin=false){
  return
  }
  if(pin==='reports'){
-  const rows=currentReports().filter(r=>r.cc===k)
+  const rows=foldHeadlines(standaloneReports().filter(r=>r.cc===k))
   if(rows.length)modal(geo(k)+' · Latest reports','<p>Early reports and context. These markers do not change bank incident counts.</p>'+rows.map(liveStory).join(''))
   return
  }
@@ -859,6 +874,11 @@ document.onclick=e=>{
  if(a==='stream'){streamMode=v;latestPanel();$('#latest [aria-pressed=true]').focus({preventScroll:true});return}
  if(a==='fullfeed'){posts=streamMode==='x';return go('News')}
  if(a==='readx')return readPost(v)
+ if(a==='collection'){
+  const r=wireGroups.get(decodeURIComponent(v))
+  if(r)modal(r.title,'<section class="liveStory">'+collectionLinks(r,true)+'</section>')
+  return
+ }
  if(a==='wire'){
   const r=currentReports().find(x=>x.link===decodeURIComponent(v))
   if(r)modal('Source report',liveStory(r))

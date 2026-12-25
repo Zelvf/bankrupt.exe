@@ -45,6 +45,30 @@ const root='https://bankruptdotexe.xyz'
   await p.mouse.click(3,3)
   await p.waitForSelector(id+'[open]',{state:'hidden'})
  }
+ const folder=p.locator('#latest .extraSources[data-a^="collection:"]').first()
+ if(await folder.count()){
+  const count=parseInt(await folder.innerText())
+  await folder.click()
+  const links=p.locator('#detail[open] .liveStory > .moreSources > div > a')
+  await links.first().waitFor()
+  assert.equal(await links.count(),count)
+  assert.equal(new Set(await links.evaluateAll(a=>a.map(x=>x.href))).size,count)
+  await outside('#detail')
+  console.log('Grouped headline opened',count,'separate reports')
+ }
+ const bankRow=p.locator('.wireItem[data-key="B_boi_20261224"]')
+ if(await bankRow.locator('.extraSources').count()){
+  const count=Number((await bankRow.locator('.extraSources').innerText()).slice(1))
+  await bankRow.locator('.extraSources').click()
+  const links=p.locator('#detail[open] .moreSources > div > a')
+  await p.waitForSelector('#detail[open] .moreSources',{state:'attached'})
+  assert.equal(await links.count(),count)
+  assert.equal(new Set(await links.evaluateAll(a=>a.map(x=>x.href))).size,count)
+  await outside('#detail')
+  console.log('Bank of India grouped',count,'additional links')
+ }
+ const alertIds=await p.locator('#alerts .report').evaluateAll(nodes=>nodes.map(n=>n.dataset.a))
+ assert.equal(new Set(alertIds).size,3)
  await p.click('[data-a="filters"]')
  await p.locator('#drawer h2').first().click()
  assert.ok(await p.isVisible('#drawer[open]'))

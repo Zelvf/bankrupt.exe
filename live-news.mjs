@@ -1,4 +1,4 @@
-import {storyTopic} from './story-topic.mjs'
+import {reportTopic} from './report-topic.mjs'
 import {appendEarly} from './early-reports.mjs'
 import {banks} from './signals.mjs'
 import {researchBanks} from './bank-coverage.mjs'
@@ -66,7 +66,7 @@ export function updatesForNews(sql,now=Date.now()){
   const trusted=verifiedSource(r.byline)
   const handle=trusted||handleOf(r.byline)||(r.spectator?'spectatorindex':/^[a-z0-9_]{1,15}$/i.test(r.reporter||'')?r.reporter:'')
   const link='https://x.com/'+(handle||'i')+'/status/'+r.post
-  const topicKey=!r.issuer&&!r.cc&&storyTopic(r.summary||title,r)
+  const topicKey=!r.issuer&&!r.cc&&reportTopic(r.summary||title,{...r,bank:bank?name:r.bank})
   updates.push({...(topicKey?{topic:topicKey}:{}),social:true,unconfirmed:!r.issuer,...(r.issuer?{label:'Market Watch'}:{}),...(trusted?{verifiedSource:trusted}:{}),link,title,headline:publicHeadline(r,name),date:new Date(stamp).toISOString(),source:handle?'X · @'+handle:'X',
     ...(cc?{cc}:{}),...(bank?{bank:true}:{})})
  }
@@ -78,7 +78,7 @@ export function updatesForNews(sql,now=Date.now()){
  appendEarly(sql,updates,now)
  for(const row of updates){
   if(!row.social){
-   const key=storyTopic(row.title)
+   const key=reportTopic(row.title)
    if(key)row.topic=key
   }
  }
