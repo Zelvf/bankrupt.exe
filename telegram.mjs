@@ -1,3 +1,4 @@
+import {linksSince,nextPublished} from './published-links.mjs'
 import {quoteButton,quoteSection} from './quote-comment.mjs'
 import {initPublishing} from './telegram-publish.mjs'
 import {enrich,alertArt} from './bulletins.mjs'
@@ -128,7 +129,12 @@ function nextMessage(desk,c,now){
  const since=Math.max(c.from,now-DAY)
  const prefix=c.group?'group:':''
  const verified=enabled(sql)
- const news=verified?nextVerified(sql,prefix,since,now)||confirmedReview(desk,prefix,since,now):nextNews(sql,prefix,since,now)
+ const cutover=linksSince(sql)
+ if(cutover){
+  const published=nextPublished(sql,c.chat,prefix,Math.max(since,cutover),now)
+  if(published)return published
+ }
+ const news=cutover?null:verified?nextVerified(sql,prefix,since,now)||confirmedReview(desk,prefix,since,now):nextNews(sql,prefix,since,now)
  if(news){
   const body=telegramMessage(c.chat,news.draft,c.group,news.comment)
   if(body&&news.draft.related)body.reply_markup.inline_keyboard.push([{text:'Related X lead · Unverified',url:news.draft.related}])
@@ -137,7 +143,7 @@ function nextMessage(desk,c,now){
   if(article)article.tweet=news.draft.text
   return {id:news.id,body,article}
  }
- const signal=verified&&nextCoverage(sql,prefix,since,now)
+ const signal=verified&&nextCoverage(sql,prefix,since,now,!!cutover)
  if(signal){
   const body={chat_id:c.chat,text:signal.text,link_preview_options:{is_disabled:true},allow_paid_broadcast:false}
   if(signal.link)body.reply_markup={inline_keyboard:[[{text:'Check source',url:signal.link}]]}
@@ -145,7 +151,7 @@ function nextMessage(desk,c,now){
  }
  let article
  for(let n=0;n<4;n++){
-  const job=nextEditorial(sql,prefix,since,now)
+  const job=nextEditorial(sql,prefix,since,now,!!cutover)
   article=enrich(desk,job,now)
   if(!job||article)break
   sql.exec("UPDATE editorial_jobs SET state='held · Sources changed' WHERE id=?",job.id.slice(prefix.length+'editorial:'.length))
@@ -155,6 +161,7 @@ function nextMessage(desk,c,now){
   if(article.buttons.length)body.reply_markup={inline_keyboard:article.buttons}
   return {id:article.id,body,article}
  }
+ if(cutover)return
  const draft=sql.exec(`SELECT d.id,d.body,d.state FROM x_drafts d LEFT JOIN tg_delivery t ON t.id=(? || d.id)
  WHERE d.created>=? AND d.created<=? AND d.state='preview' AND (t.id IS NULL OR t.state='retry')
  AND (?=0 OR (d.id NOT LIKE 'brief:%' AND d.id NOT LIKE 'warning:%'))
@@ -202,12 +209,13 @@ export async function deliverTelegram(desk,now=Date.now()){
 // A service-binding callback can beat the next scheduled run. Both paths
 // must take the same per-chat SQL claim before doing any network I/O.
 export async function deliverResearch(desk,now=Date.now()){
- const cut=desk.sql.exec("SELECT v FROM tg_cursor WHERE k='xLeadStart'").toArray()[0]?.v
+ const cutover=linksSince(desk.sql)
+ const cut=cutover||desk.sql.exec("SELECT v FROM tg_cursor WHERE k='xLeadStart'").toArray()[0]?.v
  if(!cut)return
  const pending=await Promise.all(recipients(desk).map(async c=>{
   const prefix=c.group?'group:':''
   const since=Math.max(cut,c.from,now-DAY)
-  const next=()=>nextAlert(desk.sql,c.chat,prefix,since,Date.now())
+  const next=()=>(cutover?nextPublished:nextAlert)(desk.sql,c.chat,prefix,since,Math.max(now,Date.now()))
   const task=next()
   if(!task)return
   const filter=c.group?"id LIKE 'group:%'":"id NOT LIKE 'group:%'"

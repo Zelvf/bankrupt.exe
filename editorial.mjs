@@ -33,13 +33,13 @@ export function editorialStatus(sql){
   LEFT JOIN tg_delivery g ON g.id='group:editorial:'||j.id
   ORDER BY j.created DESC LIMIT 10`).toArray()}
 }
-export function nextEditorial(sql,prefix,since,now){
+export function nextEditorial(sql,prefix,since,now,linksOnly=false){
  const job=one(sql,`SELECT j.id,j.body,j.created FROM editorial_jobs j LEFT JOIN tg_delivery t
  ON t.id=?||'editorial:'||j.id WHERE j.created BETWEEN ? AND ? AND j.state='ready'
- AND (j.kind NOT IN ('hourly','two-hour') OR ?='group:')
+ AND (j.kind NOT IN ('hourly','two-hour') OR (?='group:' AND ?=0))
  AND coalesce(json_extract(j.body,'$.expires'),0)>?
  AND (j.kind!='spike' OR j.created>=?) AND (t.id IS NULL OR t.state='retry')
- ORDER BY CASE WHEN j.kind='spike' THEN 0 ELSE 1 END,j.created LIMIT 1`,prefix,since,now,prefix,now,now-6*hour)
+ ORDER BY CASE WHEN j.kind='spike' THEN 0 ELSE 1 END,j.created LIMIT 1`,prefix,since,now,prefix,Number(linksOnly),now,now-6*hour)
  if(!job)return
  return {id:prefix+'editorial:'+job.id,created:job.created,...JSON.parse(job.body)}
 }

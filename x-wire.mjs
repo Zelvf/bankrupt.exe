@@ -4,6 +4,7 @@ import {DAY,HOUR} from './fresh.mjs'
 import {canonical} from './incident.mjs'
 import {trustedPublisher} from './verification.mjs'
 import {eventKey} from './news-editor.mjs'
+import {linksSince} from './published-links.mjs'
 import {earlyCandidate} from './early-x.mjs'
 import {flag} from './cyber-briefs.mjs'
 import countries from './public/countries.json' with {type:'json'}
@@ -113,12 +114,26 @@ export function moreCandidates(sql,since,now,newsSince=since){
  }
  for(const r of sql.exec('SELECT stamp,body FROM post_headlines WHERE stamp BETWEEN ? AND ? ORDER BY stamp DESC LIMIT 80',lower,now).toArray())
   list.push(headline(JSON.parse(r.body),r.stamp))
- // One candidate per group, only once Telegram has acknowledged at least one delivery.
+ // Links-only delivery starts with the publisher. Never wait for a Telegram
+ // receipt that can only exist after X has issued the post ID.
+ const cutover=linksSince(sql)
+ if(cutover){
+  const early=sql.exec(`SELECT s.body,s.stamp FROM coverage_alerts a JOIN v_signals s ON s.link=json_extract(a.body,'$.link')
+    WHERE a.id LIKE 'early:%' AND a.at BETWEEN ? AND ? AND a.expires>? AND s.matched IS NULL
+    AND NOT EXISTS(SELECT 1 FROM v_cases c WHERE c.identity=s.identity AND c.created>=s.stamp-?)
+    ORDER BY a.at DESC LIMIT 60`,Math.max(cutover,lower),now,now,14*DAY).toArray()
+  for(const row of early){
+   const s=JSON.parse(row.body),link=publicSource(s.article?.link)
+   if(!link||!eligible(row.stamp,newsSince,now)||!s.screened||!s.newDisclosure||!s.publisher||
+      s.stage!=='incident'||s.aggregate||s.article.dateOnly||!label.has(s.cat)||!clean(s.org)||s.org.length>90||!flag(s.country))continue
+   list.push(story(s.org,'incident','🚨 EARLY REPORT\n\n'+flag(s.country)+' Reports suggest '+s.org+' may have experienced '+label.get(s.cat)+'.',link,s.tweet,row.stamp,'breaking'))
+  }
+ }
  for(const r of sql.exec(`SELECT a.gid,a.post,c.body FROM research_alerts a JOIN alert_copy c USING(gid)
-  WHERE a.seen BETWEEN ? AND ? AND EXISTS(SELECT 1 FROM tg_delivery t WHERE t.state='delivered'
-    AND t.id IN ('research:'||a.gid,'group:research:'||a.gid))
+  WHERE a.seen BETWEEN ? AND ? AND (?=1 OR EXISTS(SELECT 1 FROM tg_delivery t WHERE t.state='delivered'
+    AND t.id IN ('research:'||a.gid,'group:research:'||a.gid)))
   AND NOT EXISTS(SELECT 1 FROM news_x n WHERE n.incident='social:'||a.gid OR n.source='post:'||a.post)
-  ORDER BY a.seen DESC LIMIT 150`,lower,now).toArray()){
+  ORDER BY a.seen DESC LIMIT 150`,Math.max(lower,cutover||0),now,Number(!!cutover)).toArray()){
   const {published}=JSON.parse(r.body)
   if(eligible(published,newsSince,now))list.push(earlyCandidate(r,now))
  }

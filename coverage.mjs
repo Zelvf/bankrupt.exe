@@ -83,12 +83,13 @@ export function coverageReview(sql,intel,now=Date.now()){
  }
  return linked
 }
-export function nextCoverage(sql,prefix,since,now){
+export function nextCoverage(sql,prefix,since,now,healthOnly=false){
  const r=one(sql,`SELECT a.id,a.body FROM coverage_alerts a LEFT JOIN tg_delivery t ON t.id=?||a.id
  WHERE a.at>=? AND a.at<=? AND a.expires>? AND (t.id IS NULL OR t.state='retry')
+ AND (?=0 OR a.id LIKE 'health:%')
  AND (a.id LIKE 'health:%' OR EXISTS(SELECT 1 FROM v_signals s WHERE s.link=json_extract(a.body,'$.link') AND s.matched IS NULL
   AND NOT EXISTS(SELECT 1 FROM v_cases c WHERE c.identity=s.identity AND c.created>=s.stamp-?)))
- ORDER BY a.id LIKE 'early:%' DESC,a.at LIMIT 1`,prefix,since,now,now,14*day)
+ ORDER BY a.id LIKE 'early:%' DESC,a.at LIMIT 1`,prefix,since,now,now,Number(healthOnly),14*day)
  if(r)return {id:prefix+r.id,...JSON.parse(r.body)}
 }
 export function coverageStatus(sql){
