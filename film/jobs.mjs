@@ -137,7 +137,8 @@ export async function advanceFilm(desk,now=Date.now(),plan=direct){
  }catch(err){
   if(one(sql,'SELECT state FROM news_x WHERE incident=?',id)?.state!=='rendering')return
   await stop()
-  const reason=/^(?:upload \d+|planner \d+|render timeout|incomplete plan|invalid plan|processing failure|media timeout|renderer unavailable|startup failure|interrupted)$/.test(err.message)?err.message:'video preparation failed'
+  const phase=one(sql,'SELECT state FROM hourly_movies WHERE incident=?',id)?.state
+  const reason=/^(?:upload \d+|planner \d+|render timeout|incomplete plan|invalid plan|processing failure|media timeout|renderer unavailable|startup failure|interrupted)$/.test(err.message)?err.message:String(phase)+' '+(err.name==='TypeError'?'transport':'error')
   if(brief.videoOnly){finish('preparation failed',reason);return}
   // Only failures before X submission can fall back to the source-based post.
   const gate=config()
