@@ -1,4 +1,5 @@
 // Private, one-shot container. No network credentials or external navigation.
+import {compose,sampleRate,cuts} from './score.mjs'
 import http from 'node:http'
 import chromium from '@sparticuz/chromium'
 import {chromium as browser} from 'playwright-core'
@@ -10,21 +11,22 @@ import {resolve} from 'node:path'
 let state='ready',progress=0,video,error='',first
 const local=process.platform==='darwin'
 async function render(job){
- const daily=job.daily===true,fps=daily?24:30,duration=daily?72:19
- const audio=daily?['-filter_complex','[1:a]asplit=4[a][b][c][d];[a][b]acrossfade=d=1[x];[x][c]acrossfade=d=1[y];[y][d]acrossfade=d=1,afade=t=out:st=70:d=2[mix]','-map','0:v:0','-map','[mix]']:['-map','0:v:0','-map','1:a:0']
  state='startup'
+ const daily=job.daily===true,fps=daily?24:30
+ const {pcm,wave,duration}=compose(job)
+ fs.writeFileSync('score.pcm',pcm)
  const context=await browser.launch(local?{channel:'chrome',args:['--allow-file-access-from-files','--use-angle=metal']}:
  {executablePath:await chromium.executablePath(),args:[...chromium.args,'--allow-file-access-from-files','--disable-dev-shm-usage'],headless:true})
  try{
   const p=await context.newPage({viewport:{width:1080,height:1350}})
   p.on('pageerror',e=>{error=e.message.slice(0,160)})
   await p.route(/^https?:/,route=>route.abort())
-  await p.addInitScript(data=>window.INPUT=data,{...job,wave:JSON.parse(fs.readFileSync('wave.json')),cuts:[0,5.5,11,16.6]})
+  await p.addInitScript(data=>window.INPUT=data,{...job,wave,cuts})
   await p.goto(pathToFileURL(resolve('screen.html')).href)
   await p.waitForFunction(()=>window.ready,null,{timeout:35000})
   state='rendering'
   const encoder=spawn(local?'../../ffmpeg':'node_modules/@ffmpeg-installer/linux-x64/ffmpeg',
-   ['-v','error','-y','-f','image2pipe','-framerate',String(fps),'-vcodec','mjpeg','-i','pipe:0','-i','bed.m4a',...audio,'-vf','scale=in_range=full:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p','-c:v','libx264','-preset','veryfast','-crf','17','-threads','3','-maxrate',daily?'1820k':'6300k','-bufsize',daily?'3M':'8M','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-c:a',daily?'aac':'copy',...(daily?['-b:a','128k']:[]),'-t',String(duration),'-movflags','+faststart','clip.mp4'],{stdio:['pipe','ignore','pipe']})
+   ['-v','error','-y','-f','image2pipe','-framerate',String(fps),'-vcodec','mjpeg','-i','pipe:0','-f','s16le','-ar',String(sampleRate),'-ac','2','-i','score.pcm','-map','0:v:0','-map','1:a:0','-vf','scale=in_range=full:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p','-c:v','libx264','-preset','veryfast','-crf','17','-threads','3','-maxrate',daily?'1820k':'6300k','-bufsize',daily?'3M':'8M','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-c:a','aac','-b:a',daily?'128k':'192k','-t',String(duration),'-movflags','+faststart','clip.mp4'],{stdio:['pipe','ignore','pipe']})
   const end=once(encoder,'close')
   encoder.stderr.on('data',b=>error=b.toString().slice(0,160))
   encoder.stdin.on('error',()=>{})
