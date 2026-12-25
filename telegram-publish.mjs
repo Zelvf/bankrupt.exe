@@ -24,6 +24,7 @@ export function purgePublishing(sql,now){
  sql.exec('DELETE FROM posted_topics WHERE stamp<?',now-14*DAY)
  sql.exec('DELETE FROM tg_photos WHERE created<?',now-DAY)
 }
+import {withFlags,postIdentity} from './x-flags.mjs'
 const safeText=s=>typeof s==='string'&&s.trim()&&s.length<=560&&!/[\p{Cc}\p{Cf}]/u.test(s.replaceAll('\n','').replaceAll('\u200d',''))&&
  Array.from(s).reduce((n,c)=>n+(c.codePointAt(0)<=4351?1:2),0)<=280
 const note=(c,text)=>botCall(c,'sendMessage',{chat_id:c.chat,text,allow_paid_broadcast:false,link_preview_options:{is_disabled:true}})
@@ -72,11 +73,12 @@ export async function requestTweet(desk,c,owner,m,now){
   }
  }else if(prior&&prior!==m&&!text)text=(prior.caption||prior.text||'').trim()
  if(!text)return fail(usage)
+ text=withFlags(text)
  if(!safeText(text))return fail('Use a shorter tweet, up to 280 weighted characters, without hidden control characters.')
  if(photo&&(!/^[\w-]{1,512}$/.test(photo.file_id)||photo.file_size>5000000))return fail('Choose a Telegram photo smaller than 5 MB.')
  const grant=await desk.ctx.storage.get('x:grant')
  if(!grant?.owner)return fail('Reconnect @Bankruptexe with image permission before using /tweet. Nothing posted.','Submissions are unavailable right now. Nothing posted.')
- const digest=await fingerprint(text.trim().replace(/\s+/g,' '))
+ const digest=await fingerprint(postIdentity(text))
  if(one(sql,"SELECT 1 FROM news_x WHERE state IN ('sent','uncertain') AND attempted>? AND ? IN (digest,plain,original)",now-DAY,digest))return fail('This story was already submitted automatically. Check @Bankruptexe before trying again.')
  const existing=one(sql,"SELECT state FROM tg_publish WHERE digest=? AND ((state IN ('pending','preparing') AND expires>?) OR (state IN ('uncertain','sent') AND expires>?))",digest,now,now-DAY)
  if(existing)return fail(['pending','preparing'].includes(existing.state)?'That tweet already has a preview. Confirm or cancel it in the original chat.':'That tweet was posted or its result was uncertain. Check @Bankruptexe before trying again.','Duplicate submission. No new preview was sent.')

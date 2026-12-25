@@ -1,0 +1,73 @@
+import {mergeCoverage,liveReports,sourceId,postId} from '../reports.mjs'
+import {feedRows} from '../services.mjs'
+import {countryCodes,withFlags} from '../x-flags.mjs'
+import {flag} from '../cyber-briefs.mjs'
+import countries from '../public/countries.json' with {type:'json'}
+import {HOUR} from '../fresh.mjs'
+// Same all-reports view as the home page. Group first, then take five.
+export function frontPage(intel,updates,now){
+ const records=feedRows(intel).filter(r=>r.coverage==='Feed'&&r.reports.length)
+   .map(item=>({...item.reports[0],id:item.id,item}))
+ const live=liveReports(updates,intel.articles,{},{},{},false,now)
+ return mergeCoverage(records,live).sort((a,b)=>Date.parse(b.date)-Date.parse(a.date)).slice(0,5)
+}
+function lines(text){
+ const words=text.split(/\s+/),out=['']
+ for(const word of words){
+  if(word.length>36)return
+  if(out.at(-1).length+1+word.length>36)out.push(word)
+  else out[out.length-1]=(out.at(-1)+' '+word).trim()
+ }
+ if(out.length>6)return
+ if(out.length%2&&out.length>1&&out.at(-1).length>12){
+  const last=out.pop(),mid=last.indexOf(' ',Math.floor(last.length/3))
+  if(mid>0)out.push(last.slice(0,mid),last.slice(mid+1))
+  else out.push(last)
+ }
+ return out
+}
+const themes=[
+ [/restor|resume|back online/i,'Service update','Check the bank’s','official status page.','Look for any limits that','still apply to your account.','Service'],
+ [/ransomware/i,'Ransomware report','Watch for fake','support messages.','Use the bank’s official app','to check any requests.','Ransomware'],
+ [/transfers?|payment|withdrawal|transaction/i,'Payment update','Before you retry','a payment','Check the transaction history','in your banking app.','Payments'],
+ [/data|leak|breach|records|expos/i,'Data security','Watch for','impersonation.','A caller who knows your name','may still be a scammer.','Data'],
+ [/outage|disrupt|unavailable|online banking/i,'Service disruption','Where to check','for updates','Use the bank’s own website','or verified service notices.','Service'],
+ [/cyber|hack|intrusion|security/i,'Bank security','Stay alert for','fake bank calls.','Call back using the number','on your bank card.','Security']
+]
+export function selectFilm(item,top,now){
+ if(!['social','breaking','verified','update'].includes(item.kind)||item.phase==='outlook'||item.stamp<now-6*HOUR||item.stamp>now)return
+ const social=item.kind==='social',early=item.plain.includes('EARLY REPORT')
+ const row=top.find(r=>[r,...r.also||[]].some(p=>social?'post:'+postId(p.link)===item.source:sourceId(p.link)===sourceId(item.source)))
+ if(!row||!Number.isFinite(Date.parse(row.date))||now-Date.parse(row.date)>6*HOUR||(!row.unconfirmed&&social&&row.item))return
+ const summary=item.plain.replace(/^🚨\s*(?:EARLY REPORT|UPDATE[^\n]*\n)?/u,'').replace(/\p{Regional_Indicator}/gu,'').trim()
+ const cc=row.cc||row.item?.c?.[0]||item.art?.codes?.[0]||countryCodes(summary)[0]
+ if(!flag(cc)||!summary||/\b(?:sponsored|giveaway|unrelated|speculat\w*|betting|predictions?|will be hacked|hypothetical)\b/i.test(summary))return
+ const theme=themes.find(([re])=>re.test(summary)),body=lines(summary)
+ if(!theme||!body)return
+ const [place,,numeric,lat,lon]=countries[cc]
+ const source=social?item.text.match(/\nFrom (\w+) on X$/)?.[1]:new URL(item.source).hostname.replace(/^www\./,'')
+ if(!source)return
+ const date=new Date(item.stamp),dateLabel=date.toUTCString().slice(5,16).toUpperCase()
+ const subject=row.item?.org||row.title.split(' · ')[0]
+ const org=subject.length<=32&&summary.toLowerCase().includes(subject.toLowerCase())?subject:place
+ const chip=org===place?cc:!org.includes(' ')?org.slice(0,7):org.split(/\s+/).map(x=>x[0]).join('').slice(0,5).toUpperCase()
+ const title=early?'Early report':item.kind==='update'?'Update':'Banking news'
+ const [,category,l1,l2,l3,l4,short]=theme
+ const headline=early?'Early report':category
+ const lead=early?category:org===place?'Banking update':place
+ const words=body.slice()
+ const a=words.length>4?words.splice(0,2):[]
+ const details=words.length>2?words.splice(0,2):[]
+ const scenes=[
+  [early?'Early report  /  '+category:'Banking  /  '+place,org,headline,...(a.length?a:[lead,'Reported by '+source])],
+  [early?'Early report  /  '+source:'What was reported',...(details.length?details:['What the','report says']),words[0],words[1]||''],
+  ['Customer guidance',l1,l2,l3,l4]]
+ const credit=social?'\n\nFrom '+source+' on X':'\n\n'+item.source
+ // Keep the public caption short without cutting off a qualification or a source.
+ const shorter=summary.length>126&&org!==place&&!/disput|deni(?:al|ed|es)|no evidence|no sign|correction|false claim/i.test(summary)
+ const headlineCopy=shorter?category+' at '+org+'. What the report says.':summary
+ const caption=withFlags(flag(cc)+' '+(early?'Early report · ':item.phase==='restored'?'Service update · ':'')+headlineCopy+credit)
+ if(Array.from(caption.replace(/https?:\/\/\S+/g,'x'.repeat(23))).reduce((n,c)=>n+(c.codePointAt(0)<=4351?1:2),0)>280)return
+ return {caption,category,art:{source,iso:cc,place,location:[lon,lat],numeric,early,chip,scenes,dateLabel,
+   fields:[place,date.toISOString().slice(5,10).replace('-',' / '),short,title]}}
+}

@@ -1,4 +1,5 @@
 {"name":"bankocalypse","main":"worker.js","compatibility_date":"2026-06-01",
+"services":[{"binding":"STUDIO","service":"bankrupt-studio"}],
 "ai":{"binding":"AI"},
 "assets":{"directory":"public","binding":"ASSETS"},
 "durable_objects":{"bindings":[{"name":"DB","class_name":"Desk"}]},

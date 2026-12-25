@@ -57,7 +57,7 @@ function report(s,matched,stamp){
  const restored=stage==='recovery'&&recovery.test(stem)&&!/\b(?:not|partially|partial|plans?|expects?|working to|aims?|will|yet)\b/i.test(stem)
  const scope=stage==='disclosure'&&/\b(?:expanded|revised|additional|more|increased|updated|newly|raised|lowered|notified|notification|now says|now reports)\b/i.test(stem)
  if(!restored&&!scope)return
- return story(org,restored?'restored':'scope','🚨 UPDATE · '+by+'\n'+stem,link,s.tweet,stamp,'update')
+ return story(org,restored?'restored':'scope','🚨 UPDATE '+tag+' · '+by+'\n'+stem,link,s.tweet,stamp,'update')
 }
 function headline(p,stamp){
  const link=publicSource(p.link)

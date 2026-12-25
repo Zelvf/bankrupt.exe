@@ -1,3 +1,4 @@
+import {advanceFilm} from './film/jobs.mjs'
 import {enablePublishedLinks,publicationReceipts} from './published-links.mjs'
 import wasm from '@resvg/resvg-wasm/index_bg.wasm'
 import {renderImage} from './art/render.mjs'
@@ -117,6 +118,7 @@ export class Desk extends DurableObject{
   try{await runEditorial(this)}catch{console.warn('Editorial unavailable')}
  }
  }
+ async tickFilm(){await advanceFilm(this)}
  async xBegin(){return begin(this)}
  async xComplete(state,code){return complete(this,state,code)}
  async xAuto(enable){return controlPublication(this,enable)}
@@ -226,6 +228,7 @@ export class ResearchRelay extends WorkerEntrypoint {
 }
 export default {async scheduled(c,e){
  const jobs=[desk(e).refresh(new Date(c.scheduledTime).toISOString())]
+ if(e.STUDIO&&e.VIDEO_ASTRA)jobs.push(desk(e).tickFilm().catch(()=>console.warn('Video check deferred')))
  if(configured(e)&&settings(e))jobs.push(desk(e).xMonitor().catch(()=>console.warn('Monitoring paused')))
  await Promise.all(jobs)
 },async fetch(r,e){

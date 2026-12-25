@@ -1,0 +1,15 @@
+# Cloud video production
+
+The existing minute cron runs selection through the news publisher and advances pending work independently. Each candidate must pass the existing source, freshness, activation, owner and story checks. Only a report in the first five grouped home-page stories can claim a video slot. One claim per rolling hour. A quiet interval never creates a backlog. The short caption keeps early attribution or the original news link. A slot replaces the normal image or text post.
+
+The video planner uses only VIDEO_ASTRA and receives the country code, a fixed topic and an early-report boolean. It returns camera settings. The approved summary and country are inserted directly into the film. No model-supplied code, external resources or URLs run in the container.
+
+The studio is a private service binding. It handles a single render with external networking disabled. It receives no publisher credentials. The 19-second 1080 × 1350 H.264 file is returned directly to the publishing Worker. The renderer exits after retrieval or an inactivity timeout. Do not commit audio, private test data or any secrets.
+
+## Release
+
+Use Node 22+ and the repository lockfile. Run npm ci, npm run check and node film/build.cjs with an empty external staging directory as the argument. Copy film/package.json and film/package-lock.json into staging and run npm ci --omit=dev --ignore-scripts on Linux x64 there. Include the authorized soundtrack as bed.m4a and its 60 Hz level array as wave.json from private storage. Build on the AWS Lambda Node 22 Linux x64 base with AWS_EXECUTION_ENV=AWS_Lambda_nodejs22.x, working directory /app, entrypoint /var/lang/bin/node and command /app/render.mjs. Push to the private Cloudflare registry and use the digest in the studio config. The deploy template requires the account ID and digest, which stay outside the repository. Deploy studio before the main Worker, preserving existing variables and secrets.
+
+## Operations
+
+The authenticated owner status endpoint exposes automatic.movies. Look for queued, planning, rendering, uploading and sent. Video preparation failures can use the text fallback. A submission of unknown outcome stays locked for manual inspection. Pausing automatic posting cancels pending video submissions. A successful X post uses the existing two Telegram receipt queues.

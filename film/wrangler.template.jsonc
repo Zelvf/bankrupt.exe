@@ -1,0 +1,10 @@
+{
+ "name":"bankrupt-studio",
+ "main":"studio.mjs",
+ "compatibility_date":"2026-06-01",
+ "workers_dev":false,
+ "preview_urls":false,
+ "containers":[{"class_name":"Studio","image":"registry.cloudflare.com/ACCOUNT_ID/bankrupt-film@sha256:DIGEST","instance_type":"standard-4","max_instances":1}],
+ "durable_objects":{"bindings":[{"name":"STUDIO","class_name":"Studio"}]},
+ "migrations":[{"tag":"studio1","new_sqlite_classes":["Studio"]}]
+}

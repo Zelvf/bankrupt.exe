@@ -1,10 +1,12 @@
 // Only the scheduled Desk calls this publisher. The owner control never takes
 // draft text, an account ID, a source URL, or a backdated activation time.
+import {initFilm,movieStatus,videoMenu,reserveFilm} from './film/jobs.mjs'
 import {accessForPosting,configured,fingerprint} from './x-oauth.mjs'
 import {resolveAuthors,uploadCard} from './early-x.mjs'
 import {DAY,recent} from './fresh.mjs'
 import {storyTopic} from './story-topic.mjs'
 import {covered,recordStory} from './story-ledger.mjs'
+import {withFlags,postIdentity} from './x-flags.mjs'
 import {flag} from './cyber-briefs.mjs'
 import {moreCandidates,verifiedCandidate,publicSource as external} from './x-wire.mjs'
 const one=(sql,q,...args)=>sql.exec(q,...args).toArray()[0]
@@ -12,6 +14,7 @@ const one=(sql,q,...args)=>sql.exec(q,...args).toArray()[0]
 const attemptLimit=env=>env?.X_PUBLICATION_ONGOING==='Bankruptexe:ongoing'?null:100
 const labels=new Map([['Intrusion','a cyber intrusion'],['Data breach','a data breach'],['Data theft','data theft'],['Ransomware','a ransomware attack'],['Disruption','a cyberattack that disrupted services']])
 export function initPublication(sql){
+ initFilm(sql)
  sql.exec(`CREATE TABLE IF NOT EXISTS news_x (
   incident TEXT PRIMARY KEY, source TEXT UNIQUE, digest TEXT UNIQUE,
   plain TEXT, original TEXT, attempted INTEGER, state TEXT, remote TEXT);
@@ -43,7 +46,7 @@ export function publicationStatus(sql,env){
  const slot=one(sql,"SELECT created,state,json_extract(body,'$.style') style,json_extract(body,'$.expires') expires, json_extract(body,'$.topic')=subject sameTopic FROM editorial_jobs WHERE kind='two-hour' ORDER BY created DESC LIMIT 1")
  const byKind=sql.exec("SELECT kind,count(*) n FROM wire_log JOIN news_x USING(incident) WHERE state='sent' GROUP BY kind").toArray()
  const exhausted=maxAttempts!==null&&stats.attempts>=maxAttempts
- return {check,slot,byKind,unlimited:maxAttempts===null,enabled:!!s?.enabled&&!exhausted,since:s?.since||null,reason:exhausted?'Existing credit allowance reached':s?.reason||null,...stats,limit:maxAttempts,last:last||null}
+ return {check,slot,byKind,movies:movieStatus(sql,env),unlimited:maxAttempts===null,enabled:!!s?.enabled&&!exhausted,since:s?.since||null,reason:exhausted?'Existing credit allowance reached':s?.reason||null,...stats,limit:maxAttempts,last:last||null}
 }
 export async function controlPublication(desk,enable,now=Date.now()){
  const {sql}=desk
@@ -119,7 +122,10 @@ export async function dispatchNews(desk,now=Date.now(),render){
   choices.push(...moreCandidates(sql,config.since,now,Math.max(config.since,start)))
   count=choices.length
   const past=sql.exec(`SELECT subject,phase,stamp,terms,attempted,incident,source FROM wire_log JOIN news_x USING(incident) WHERE attempted>?`,now-14*DAY).toArray()
+  const menu=choices.length?videoMenu(desk,now):null
   for(const item of choices){
+   const text=withFlags(item.text,item.art?.codes?.[0])
+   if(Array.from(text.replace(/https?:\/\/\S+/g,'x'.repeat(23))).reduce((n,c)=>n+(c.codePointAt(0)<=4351?1:2),0)>280)continue
    const tokens=terms(item.plain.replace(/^🚨 EARLY REPORT\s+/u,''))
    const window=item.kind==='insight'?20*3600000:14*DAY
    if(past.some(r=>r.source===item.source||r.incident===item.incident||
@@ -128,7 +134,7 @@ export async function dispatchNews(desk,now=Date.now(),render){
      (r.phase==='restored'&&item.phase==='service'&&item.stamp<=r.stamp)))||
     (r.subject===item.subject||item.kind==='insight')&&overlaps(tokens,JSON.parse(r.terms))))continue
    const topic=storyTopic(item.plain+' '+item.original,{bank:item.subject,phase:item.phase,allowNames:true})
-   const hashes=await Promise.all([item.text,item.plain,item.original].map(s=>fingerprint(s.trim().replace(/\s+/g,' '))))
+   const hashes=await Promise.all([item.text,item.plain,item.original].map(s=>fingerprint(postIdentity(s))))
    // Recheck after the last await so Telegram and cron cannot race the claim.
    if(covered(sql,topic,now))continue
    const claim=one(sql,`INSERT OR IGNORE INTO news_x
@@ -142,11 +148,12 @@ export async function dispatchNews(desk,now=Date.now(),render){
    if(!claim)continue
    sql.exec('INSERT INTO wire_log VALUES(?,?,?,?,?,?)',item.incident,item.subject,item.phase,item.kind,item.stamp,JSON.stringify(tokens))
    recordStory(sql,'auto:'+item.incident,topic,now)
+   if(reserveFilm(desk,item,menu,now,config.since))return mark('Video queued')
    mark('Submitting '+item.kind)
    let state='auth failed',remote=null,pause=null,withImage=false
    try{
     const token=await accessForPosting(desk,config.owner)
-    const payload={text:item.text}
+    const payload={text}
     if(item.art&&render){
      try{
       const media=await uploadCard(token,await render(item.art))

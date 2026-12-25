@@ -28,6 +28,10 @@ function institution(t,bank){
  if(bank&&known.has(key(bank)))return known.get(key(bank))
  return financeTarget(t)?.key||''
 }
+export function bankCountry(text){
+ const id=institution(normal(text))
+ return id&&directory.find(([org])=>key(org)===id)?.[1]||undefined
+}
 const channel=/\b(?:transfers?|transactions?|payments?|payees?|beneficiar\w*|banking|digital|electronic|online|internet|mobile|upi|neft|imps|rtgs|withdrawals?|khqr|services?)\b/
 const paused=/\b(?:halt\w*|suspend\w*|suspension|stop(?:s|ped|ping)?|paus\w*|block\w*|freez\w*|froz\w*|restrict\w*|limit\w*|cap(?:s|ped|ping)?|shut\w*|disable\w*|unavailable|offline|disrupt\w*|outage|down|curb\w*|interrupt\w*|barred|temporarily off|unable to|cannot|on hold)\b/
 const resumed=/\b(?:restor(?:es|ed|ation)|resum(?:es|ed|ption)|reopen(?:s|ed)|reinstated|back (?:up|online|to normal)|lifted|re enabled)\b/

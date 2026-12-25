@@ -173,11 +173,12 @@ await dispatch()
 assert.equal(sent.length,7)
 assert.ok(sent.at(-1).includes('Maybank says')&&!sent.at(-1).includes('x.com'))
 assert.deepEqual(media,[{media_ids:['981']}])
-assert.equal(sent.at(-1),'🚨 EARLY REPORT\n\nMaybank says it has temporarily suspended transfers as a precaution.\n\nFrom MyMaybank on X')
+assert.equal(sent.at(-1),'🚨 EARLY REPORT 🇲🇾\n\nMaybank says it has temporarily suspended transfers as a precaution.\n\nFrom MyMaybank on X')
 lead(617,{byline:'spectatorindex',spectator:true,reporter:'spectatorindex',kind:'Sector context',cc:'SG',bank:undefined,lane:'Context',
  copy:{text:'The Spectator Index reports a higher national cyber alert level in Singapore.',label:'alert',reason:'attribution'}})
 await dispatch()
 assert.equal(sent.length,8)
+assert.ok(sent.at(-1).includes('🇸🇬'))
 assert.match(sent.at(-1),/Spectator Index reports a higher national cyber alert level in Singapore/)
 assert.match(sent.at(-1),/\nFrom spectatorindex on X$/)
 assert.equal(uploaded,2)
@@ -337,4 +338,97 @@ slotDb.close()
  assert.equal(sent.length,base+2)
  assert.ok(sent.at(-1).includes('restored'))
  console.log('Bank of India replay passed. Cross-author repeats, restart, extra sources, recovery and related bank names covered.')
+}
+
+{
+ const {advanceFilm,movieStatus,videoMenu}=await import('./film/jobs.mjs')
+ const {withFlags,postIdentity}=await import('./x-flags.mjs')
+ const {frontPage,selectFilm}=await import('./film/plan.mjs')
+ assert.equal(withFlags('Contact us. https://example.com/India\nFrom Singapore on X'),'Contact us. https://example.com/India\nFrom Singapore on X')
+ assert.equal(withFlags('🇬🇧 UK banks'),'🇬🇧 UK banks')
+ assert.equal(withFlags('Greece and India'), '🇬🇷🇮🇳 Greece and India')
+ assert.equal(withFlags('U.S. transfers'), '🇺🇸 U.S. transfers')
+ assert.equal(withFlags('🇮🇳 Indian Bank in India'), '🇮🇳 Indian Bank in India')
+ assert.equal(withFlags('Interbank transfers'),'Interbank transfers')
+ assert.equal(postIdentity('🚨 EARLY REPORT 🇮🇳\n\nIndia'),postIdentity('🚨 EARLY REPORT\n\nIndia'))
+ const item={source:'post:81',stamp:tick,kind:'social',plain:'🚨 EARLY REPORT\n\nMaybank says payments have resumed.',text:'Info\nFrom MyMaybank on X'}
+ const top=frontPage({articles:[],events:[]},[1,2,3,4,5,6].map(n=>({topic:'story'+n,social:true,cc:'MY',title:'Maybank · Payment update',link:'https://x.com/MyMaybank/status/'+(80+n),date:new Date(tick-n*10).toISOString()})),tick)
+ assert.equal(top.length,5)
+ assert.equal(selectFilm({...item,source:'post:86'},top,tick),undefined)
+ assert.equal(selectFilm(item,top,tick+7*hr),undefined)
+ assert.ok(selectFilm(item,top,tick).caption.startsWith('🇲🇾 Early report'))
+ tick+=2*hr
+ const original=globalThis.fetch
+ const posted=[],chunks=[],calls=[]
+ const film=new Uint8Array(5100000)
+ film.set(new TextEncoder().encode('ftyp'),4)
+ let uncertain=false
+ globalThis.fetch=async(url,options)=>{
+  if(url.endsWith('/initialize'))return Response.json({data:{id:'784'}})
+  if(url.endsWith('/append')){chunks.push(options.body.get('media').size);return new Response(null,{status:204})}
+  if(url.endsWith('/finalize'))return Response.json({data:{id:'784',processing_info:{state:'succeeded'}}})
+  if(url.endsWith('/2/tweets')){
+   posted.push(JSON.parse(options.body))
+   if(uncertain)throw Error('No response')
+   return Response.json({data:{id:'8772'}})
+  }
+  return original(url,options)
+ }
+ env.VIDEO_ASTRA='video-test'
+ env.STUDIO={async run(id,action,body){
+  calls.push(action)
+  if(action==='start'){
+   assert.equal(body.iso,'IN')
+   assert.equal(body.early,true)
+   return Response.json({state:'startup'})
+  }
+  if(action==='movie')return new Response(film,{headers:{'Content-Type':'video/mp4'}})
+  return Response.json({state:'complete',progress:570})
+ }}
+ desk.snapshotData=()=>({events:[],articles:[]})
+ const direct=async(key,input)=>{
+  assert.equal(key,'video-test')
+  assert.deepEqual(Object.keys(input).sort(),['category','early','iso'])
+  return {motion:[],usage:[120,650]}
+ }
+ function filmLead(id,bank){
+  lead(id,{byline:'NBCNews',bank,reporter:undefined,lane:'Bank lead',kind:'Data exposure',copy:{text:bank+' reportedly disclosed a data breach affecting customers.',label:'alert',reason:'attribution'}})
+ }
+ filmLead(881,'CSB Bank')
+ await dispatch()
+ assert.equal(movieStatus(sql,env).last.state,'queued')
+ assert.equal(posted.length,0)
+ await Promise.all([advanceFilm(desk,tick,direct),advanceFilm(desk,tick,direct)])
+ assert.equal(movieStatus(sql,env).last.state,'rendering')
+ assert.equal(videoMenu(desk,tick+hr*2),undefined)
+ await Promise.all([advanceFilm(desk,tick+50000,direct),advanceFilm(desk,tick+50000,direct)])
+ assert.deepEqual(calls,['start','status','movie','stop'])
+ assert.equal(posted.length,1)
+ assert.match(posted[0].text,/^🇮🇳 Early report.*CSB Bank.*\n\nFrom NBCNews on X$/)
+ assert.deepEqual(posted[0].media.media_ids,['784'])
+ assert.equal(movieStatus(sql,env).last.state,'sent')
+ assert.deepEqual(chunks,[4194304,905696])
+ assert.equal(videoMenu(desk,tick+hr-1),undefined)
+ assert.ok(videoMenu(desk,tick+hr+1))
+ filmLead(882,'CSB Bank')
+ await dispatch()
+ assert.equal(posted.length,1)
+ tick+=2*hr
+ filmLead(883,'HDFC Bank')
+ await dispatch()
+ uncertain=true
+ await advanceFilm(desk,tick,direct)
+ await advanceFilm(desk,tick+60000,direct)
+ await advanceFilm(desk,tick+120000,direct)
+ assert.equal(movieStatus(sql,env).last.state,'uncertain')
+ assert.equal(posted.length,2)
+ tick+=2*hr
+ filmLead(884,'ICICI Bank')
+ await dispatch()
+ await controlPublication(desk,false,tick)
+ await advanceFilm(desk,tick,direct)
+ assert.equal(movieStatus(sql,env).last.state,'canceled')
+ assert.equal(posted.length,2)
+ globalThis.fetch=original
+ console.log('Hourly videos, top five, flags, X media, no repeats, uncertain responses and pause checks passed.')
 }
