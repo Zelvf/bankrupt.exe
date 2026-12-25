@@ -1,4 +1,3 @@
-import {watchPosts,refreshList} from './inline-posts.mjs'
 import {liveReports,postId,mergeCoverage,socialReports} from './reports.mjs'
 import {profiles} from './profiles.mjs'
 import {historical} from './history.mjs'
@@ -579,11 +578,6 @@ function latestPanel(preserve=false){
   const title=(k?flag(k)+' ':'')+esc(r.title)
   const source=r.social?'X':r.source||'Source'
   const other=r.also?.length||r.references?.length||0
-  if(id&&r.social){
-   const expand=btn(action,icon('Maximize',13)+(other?' +'+other:''),'extraSources','Expand post and sources')
-   return '<article class="wireItem wireSocial" data-key="'+esc(r.link)+'"><div class="wireMeta">'+reportBadge(r)+external(r.link,'X')+expand+time(r.date)+authorBadge(r)+'</div>'+
-    '<div class="xSlot" data-post="'+id+'"><span>Loading post from X…</span></div></article>'
-  }
   return '<article class="wireItem" data-key="'+esc(r.id||r.link)+'">'+btn(action,title,'wireTitle')+
    '<div class="wireMeta">'+reportBadge(r)+(r.link?external(r.link,source):'')+
    (other?btn(action,'+'+other,'extraSources','More sources'):'')+(r.date?time(r.date):'')+'</div></article>'
@@ -594,10 +588,8 @@ function latestPanel(preserve=false){
   (streamMode!=='cases'&&early.some(r=>r.cc)?'<div class="pinLegend">'+icon('Radio',14)+' Amber markers open reports</div>':'')+
   '<div class="streamList" tabindex="0" role="region" aria-label="Latest reports, newest first">'+(rows||(streamMode==='x'?'<p>No matching X reports in the last 24 hours.</p>':empty()))+'</div>'+
   btn(streamMode==='cases'?'allbanks':'fullfeed', (streamMode==='cases'?'All bank incidents':streamMode==='x'?'More social posts':'All news and sources')+' '+icon('ArrowRight',16),'more')
- if(preserve&&before)refreshList(before,markup)
- else html('#latest',markup)
+ html('#latest',markup)
  const list=$('#latest .streamList')
- watchPosts(list)
  list.scrollTop=top
  if(anchor?.dataset.key){
   const row=[...list.children].find(x=>x.dataset.key===anchor.dataset.key)
@@ -605,7 +597,7 @@ function latestPanel(preserve=false){
  }
  if(key&&!active.isConnected){
   const row=[...list.children].find(x=>x.dataset.key===key)
-  row?.querySelector(active.tagName==='A'?'a':'.wireTitle,.extraSources')?.focus({preventScroll:true})
+  row?.querySelector(active.tagName==='A'?'a':active.matches('.extraSources')?'.extraSources':'.wireTitle')?.focus({preventScroll:true})
  }
 }
 function report(p,d,global=false){
