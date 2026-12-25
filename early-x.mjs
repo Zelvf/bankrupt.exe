@@ -73,12 +73,11 @@ export function earlyCandidate(row,now){
  const artwork=/^[\x20-\x7e\u00a0-\u024f‘’“”–—]+$/u.test(text)?text:
   d.cc?'National cyber alert reported':d.sector?'Financial services security report':'Banking security report'
  const plain='🚨 EARLY REPORT\n\n'+text
- const full=plain+'\n\nFrom '+name+' on X'
- if(weight(full)>280)return
+ if(weight(plain)>280)return
  return {incident:'social:'+row.gid,source:'post:'+row.post,subject:key,phase,stamp:d.published,kind:'social',
-  original:draft.tweet,plain,text:full,
+  original:draft.tweet,plain,text:plain,
   art:{label:'Early report',headline:artwork,stamp:new Date(d.published).toISOString().slice(0,16).replace('T',' '),
-   meta:'From '+name+' on X',codes:d.cc?[d.cc]:[],layout:d.cc||d.sector?1:0}}
+   meta:'',codes:d.cc?[d.cc]:[],layout:d.cc||d.sector?1:0}}
 }
 export async function uploadCard(token,bytes){
  if(!(bytes instanceof Uint8Array)||bytes.length>5000000||bytes[0]!==137||bytes[1]!==80||bytes[2]!==78||bytes[3]!==71)throw Error('Invalid image')
