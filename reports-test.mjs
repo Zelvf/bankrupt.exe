@@ -63,3 +63,15 @@ assert.equal(folders[0].collection.length,1)
 assert.equal(folders[0].also.length,0)
 assert.equal(generic[0].collection,undefined)
 console.log('Cross-source aliases, confirmed links, independent cases, updates and generic caption collections passed.')
+
+import {background} from './report-history.mjs'
+const checkAt=Date.parse('2026-12-25T13:50:00Z')
+const lead={...one,cc:'CN',title:'China Merchants Bank · Data exposure',topic:'chinamerchantsbank:exposure',date:new Date(checkAt-1500).toISOString()}
+const archiveNotes=liveReports([lead],[],{},C,{},true,checkAt,background)
+const denied=archiveNotes.filter(p=>p.cc==='CN')
+assert.equal(denied.length,1)
+assert.equal(denied[0].label,'Bank denial')
+assert.equal(denied[0].also[0].link,lead.link)
+assert.equal(liveReports([],[],{q:'Credibom'},C,{},true,checkAt+10*86400000,background).length,1)
+assert.equal(liveReports([],[],{q:'Credibom'},C,{},false,checkAt+10*86400000,background).length,0)
+assert.equal(liveReports([],[],{},C,{},false,checkAt).some(p=>background.some(x=>p.link===x.link)),false)

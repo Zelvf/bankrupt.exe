@@ -6,7 +6,7 @@ import countries from '../public/countries.json' with {type:'json'}
 import {HOUR} from '../fresh.mjs'
 // Same all-reports view as the home page. Group first, then take five.
 export function frontPage(intel,updates,now){
- const records=feedRows(intel).filter(r=>r.coverage==='Feed'&&r.reports.length)
+ const records=feedRows(intel).filter(r=>!r.websiteOnly&&r.coverage==='Feed'&&r.reports.length)
    .map(item=>({...item.reports[0],id:item.id,item}))
  const live=liveReports(updates,intel.articles,{},{},{},false,now)
  return mergeCoverage(records,live).sort((a,b)=>Date.parse(b.date)-Date.parse(a.date)).slice(0,5)

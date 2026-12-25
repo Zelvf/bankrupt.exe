@@ -1,5 +1,5 @@
 // Editorial review of bank disclosures and reporting from 23 Nov through
-// 24 Dec 2026. Store the publication time, never the time of this import.
+// 25 Dec 2026. Store the publication time, never the time of this import.
 // Midnight UTC denotes a date-only document. Keep translated titles concise.
 const source=(date,lang,source,link,title)=>({
  date:new Date(date.length===10?date+'T00:00:00Z':date).toISOString(),
@@ -14,7 +14,7 @@ function entry(id,org,c,cat,confidence,impact,reports,fields={}){
   evidence:confidence==='Disclosed'?'Reviewed bank or regulator disclosure. Dates follow the linked publications.':'Reviewed coverage from multiple publishers. Dates follow the linked publications.',
   ...fields}
 }
-export const reviewVersion='2026-12-24.5'
+export const reviewVersion='2026-12-25.1'
 export const reviewed=[
  entry('indian_bank','Indian Bank','IN','Disruption','Corroborated',
   'Indian Bank took internet banking offline after a surge of malicious bot traffic. It restored access on December 23. Mobile banking remained available.',[
@@ -128,7 +128,46 @@ export const reviewed=[
   'Bank of India detected an attempted cyberattack in its Universal Application. It temporarily paused fund transfers and the addition of new payees across retail internet, mobile and corporate internet banking. The bank was investigating whether a few customers’ login credentials were compromised.',[
   source('2026-12-24T19:48:13+05:30','en','Bank of India via NSE','https://nsearchives.nseindia.in/corporate/BANKINDIA2_24122026194751_SKM_36726122414200.pdf','Bank of India pauses digital transfers after attempted cyberattack'),
   source('2026-12-24T22:12:00+05:30','en','Mint','https://www.livemint.com/industry/banking/bank-of-india-suspends-fund-transfers-qr-payments-after-cyber-threat-which-services-are-affected-11798128011427.html','Bank of India explains temporary restrictions on digital banking')
- ],{aliases:['BOI','बैंक ऑफ इंडिया'],evidence:'The bank disclosed the attempt and the service restrictions on December 24. Its filing did not confirm a successful breach or a financial loss.'})
+ ],{aliases:['BOI','बैंक ऑफ इंडिया'],evidence:'The bank disclosed the attempt and the service restrictions on December 24. Its filing did not confirm a successful breach or a financial loss.'}),
+ // Historical security events. The assessment applies to the bank's documented
+ // action, not to any wider claim about a successful intrusion or losses.
+ entry('csb_20261224','CSB Bank','IN','Unauthorized transactions','Verified',
+  'CSB Bank detected unauthorized transactions in some customer accounts. It temporarily suspended several digital services and restored them before filing its notice. The bank suspected a cyber incident but had not established the cause.',[
+  source('2026-12-24T17:30:12+05:30','en','CSB Bank via NSE','https://nsearchives.nseindia.in/corporate/CSBBANK_24122026173012_BSENSEReg30Intimation24122026f.pdf','CSB Bank reports unauthorized transactions in customer accounts'),
+  source('2026-12-24','en','Business Standard','https://www.business-standard.com/industry/banking/csb-bank-detects-unauthorised-transactions-in-suspected-cyber-incident-126122401112_1.html','CSB Bank reports unauthorized transactions and investigates the cause'),
+  source('2026-12-24','en','Financial Express','https://www.financialexpress.com/business/banking-finance/csb-bank-flags-unauthorised-transactions-after-suspected-cyber-incident-digital-services-restored/4418818/lite/','CSB Bank restores affected digital services'),
+  source('2026-12-25T03:22:49Z','en','News18','https://www.news18.com/business/banking-finance/bank-of-india-suspends-digital-services-after-suspect-cyber-breach-csb-bank-reports-unauthorised-transactions-ws-l-10482680.html','CSB Bank discloses suspicious transactions alongside a separate Bank of India filing'),
+  source('2026-12-25T05:23:57Z','en','NewsBytes','https://www.newsbytesapp.com/news/science/csb-bank-reports-suspicious-transactions-in-customer-accounts-amid-cyberattack/story','CSB Bank investigates transactions in customer accounts'),
+  source('2026-12-25T07:55:52Z','te','Eenadu','https://www.eenadu.net/telugu-news/business/csb-bank-reports-unauthorised-transactions/0101/126235403','CSB Bank reports unauthorized transactions')
+ ],{verified:true,websiteOnly:true,aliases:['Catholic Syrian Bank','CSB Bank Limited','CSBBank'],evidence:'The bank confirmed unauthorized transactions and a temporary suspension of services. Its filing left the cause open.'}),
+ entry('kotak_20261214','Kotak Mahindra Bank','IN','Disruption','Verified',
+  'Kotak Mahindra Bank detected suspicious activity in its cloud infrastructure on December 13. It temporarily suspended some services, then restored mobile banking, net banking and UPI. The bank said it had found no customer data compromise or financial loss at the time of disclosure.',[
+  source('2026-12-14','en','Kotak Mahindra Bank','https://www.kotak.bank.in/content/dam/Kotak/investor-relation/governance/governance-sebi-tab/2026/media-statement-15dec-2026/kmbl-security-instance-14122026.pdf','Kotak Mahindra Bank restores services following a cloud security alert'),
+  source('2026-12-14','en','Reuters via MarketScreener','https://in.marketscreener.com/news/india-s-kotak-mahindra-bank-restores-services-after-suspicious-activity-in-cloud-infra-ce7850dedb8ff021','Kotak resumes banking services after detecting suspicious cloud activity'),
+  source('2026-12-14','en','The Week · PTI','https://www.theweek.in/wire-updates/business/2026/12/14/suspicious-cloud-activity-leads-to-19-hour-outage-for-kotak-mahindra-bank-customers.html','Kotak customers regain access after disruption'),
+  source('2026-12-14T13:56:11Z','en','NDTV Profit','https://www.ndtvprofit.com/business/kotak-bank-restores-upi-net-banking-services-says-suspicious-cloud-activity-forced-shutdown-12462866','Kotak restores UPI and online banking'),
+  source('2026-12-14T14:59:00Z','en','Times of India','https://timesofindia.indiatimes.com/business/india-business/kotak-mahindra-bank-says-no-customer-data-breach-or-financial-loss-after-service-disruption-services-restored/articleshow/136732311.cms','Kotak reports no evidence of customer data compromise'),
+  source('2026-12-14T15:08:49Z','en','ScanX','https://scanx.trade/stock-market-news/companies/kotak-mahindra-bank-restores-services-cloud-security-incident/58806115','Kotak Mahindra Bank restores services after cloud security incident')
+ ],{verified:true,websiteOnly:true,aliases:['Kotak Bank'],attackDate:'2026-12-13',evidence:'The bank reported suspicious cloud activity and a service interruption. Its statement did not establish a successful breach.'}),
+ entry('boi_ke_20261219','Bank of India Kenya','KE','Disruption','Verified',
+  'Bank of India reported an unauthorized access attempt against its Kenya mobile app. It suspended the app while investigating. The bank said the application used separate infrastructure in Kenya.',[
+  source('2026-12-19','en','Bank of India via NSE','https://nsearchives.nseindia.in/corporate/BANKINDIA6_19122026192250_SKM_36726121913540.pdf','Bank of India suspends Kenya mobile app after access attempt'),
+  source('2026-12-19','en','ETLegalWorld','https://legal.economictimes.indiatimes.com/news/corporate-business/bank-of-india-suspends-kenya-mobile-app-after-unauthorised-access-attempt/136881430','Bank of India investigates an attempt to access its Kenya app'),
+  source('2026-12-19','en','PSU Connect','https://www.psuconnect.in/bank-news/bank-of-india-suspends-kenya-mobile-app-after-unauthorized-access-attempt','Mobile banking in Kenya paused during investigation'),
+  source('2026-12-19','en','HelloBanker','https://hellobanker.in/bank-of-india-suspends-kenya-mobile-app-after-unauthorized-access-attempts-puts-cbs-operations-on-hold/','Bank of India reports attempted access in Kenya'),
+  source('2026-12-22','en','ITWeb Africa','https://itweb.africa/article/bank-of-india-halts-kenya-app-after-access-attempt/dgp45MaBeGOqX9l8','Kenya mobile app suspended after attempted access'),
+  source('2026-12-22','en','TechTrendsKE','https://techtrendske.co.ke/2026/12/22/bank-of-india-kenya-mobile-banking-suspension/','Bank of India Kenya suspends mobile banking'),
+  source('2026-12-23','en','The News Booth','https://www.thenewsbooth.co.ke/article/bank-of-india-suspends-kenya-banking-app-after-cyber-attempt','Bank of India pauses its Kenya app after an access attempt')
+ ],{verified:true,websiteOnly:true,aliases:['BOI Kenya','Bank of India (Kenya)'],evidence:'The December 19 filing concerns the Kenya app. The bank reported an attempt and did not establish that access succeeded.'}),
+ entry('boi_ug_20261221','Bank of India (Uganda) Limited','UG','Disruption','Verified',
+  'Bank of India reported an unauthorized access attempt against its Ugandan subsidiary’s mobile app. The subsidiary suspended the mobile banking gateway while investigators examined logs. This was a separate disclosure from the Kenya app incident.',[
+  source('2026-12-21','en','Bank of India via NSE','https://nsearchives.nseindia.in/corporate/BANKINDIA2_21122026191715_Uganda.pdf','Bank of India reports attempted access to Uganda mobile app'),
+  source('2026-12-21','en','Business Today','https://www.businesstoday.in/amp/industry/banks/story/bank-of-india-flags-another-security-incident-suspends-uganda-mobile-banking-dmz-574842-2026-12-21','Bank of India suspends the Uganda mobile gateway'),
+  source('2026-12-21','en','Rediff Money','https://money.rediff.com/news/market/bank-of-india-uganda-app-suspended-after-cyber-attempt/60527620261221','Mobile banking suspended in Uganda after attempted access'),
+  source('2026-12-21','en','NewsBytes','https://www.newsbytesapp.com/news/business/bank-of-india-faces-2nd-overseas-cyber-incident-in-uganda/tldr','Bank of India discloses a separate incident in Uganda'),
+  source('2026-12-21T14:51:00Z','en','CNBC-TV18','https://www.cnbctv18.com/business/companies/bank-of-india-reports-second-cyber-incident-in-overseas-operations-in-three-days-20058384.htm','Bank of India reports another overseas security incident'),
+  source('2026-12-22','en','HelloBanker','https://hellobanker.in/after-kenya-bank-of-india-suspends-mobile-app-in-uganda/','Bank of India pauses Uganda mobile banking following the Kenya disclosure')
+ ],{verified:true,websiteOnly:true,aliases:['BOI Uganda','Bank of India Uganda','Bank of India (Uganda)'],evidence:'The December 21 filing identifies the Ugandan subsidiary. It confirms an attempt and a precautionary interruption.'}),
 ]
 
 // Follow-ups only attach to the original record. They cannot create a case.
@@ -142,4 +181,30 @@ export const followups=[
  {id:'B_arkea',reports:[
    source('2026-12-23','en','ITPro','https://www.itpro.com/cyber-resilience/cyber-attacks/credit-mutuel-arkea-attack-nine-arrested-following-eur100-million-cyber-bank-heist','Nine arrests reported in the Crédit Mutuel Arkéa investigation')
  ]}
+]
+
+// Apply additional reporting to its existing incident, preserving the original ID and date.
+export const archiveReviews=[
+ {id:'B_maha',evidence:'The bank disclosed a security incident. Investigators later reported action to trace and freeze funds.',reports:[
+  source('2026-12-20T15:08:25.000Z','en','Financial Express','https://www.financialexpress.com/india-news/1113-transactions-57-accounts-how-rs-92-5-crore-was-siphoned-off-from-bank-of-maharashtra/4415359','Bank of Maharashtra investigation traces transfers between accounts'),
+  source('2026-12-21T14:04:30Z','en','Deccan Herald','https://www.deccanherald.com/india/maharashtra/pune-cyber-fraud-how-hackers-bypassed-banking-safeguards-to-siphon-off-rs-9254-crore-4262601','Investigators examine unauthorized transfers at Bank of Maharashtra'),
+  source('2026-12-20T04:15:40Z','en','Mint','https://www.livemint.com/industry/banking/bank-of-maharashtra-s-rs-92-crore-fraud-two-major-accounts-one-linked-to-govt-scheme-targeted-what-we-know-so-far-11797738241128.html','Two accounts affected by the Bank of Maharashtra incident'),
+  source('2026-12-22T01:34:43Z','en','India TV','https://www.indiatvnews.com/maharashtra/bank-of-maharashtra-cyberattack-six-detained-rs-15-crore-frozen-in-rs-92-crore-fraud-probe-2026-12-22-1062501','Investigators report frozen funds in Bank of Maharashtra case')
+ ]},
+ {id:'B_psb',evidence:'Punjab & Sind Bank disclosed an attempted intrusion. The filing did not establish financial loss.',reports:[
+  source('2026-12-23T05:06:07Z','en','Business Today','https://www.businesstoday.in/markets/stocks/story/punjab-sind-bank-shares-lender-flags-cyber-incident-says-operations-unlikely-to-be-affected-575190-2026-12-23','Punjab & Sind Bank reports a security incident'),
+  source('2026-12-23T07:26:15Z','en','Financial Express','https://www.financialexpress.com/business/industry-4th-bank-cyber-alert-in-december-punjab-sind-bank-reports-attempt-no-loss-found-4417570','Punjab & Sind Bank reports an attempted attack and no loss'),
+  source('2026-12-23T03:27:38Z','en','Economic Times','https://economictimes.indiatimes.com/markets/stocks/news/cyber-attack-alert-punjab-sind-bank-shares-in-focus-after-becoming-latest-lender-to-report-cyber-security-incident/articleshow/136968070.cms','Punjab & Sind Bank discloses a cyber incident'),
+  source('2026-12-22T18:39:38Z','en','NewsBytes','https://www.newsbytesapp.com/news/business/punjab-and-sind-bank-flags-attempted-cyber-attack-no-losses/tldr','Punjab & Sind Bank identifies an attempted attack')
+ ]},
+ {id:'B_cgd',evidence:'Caixa Geral de Depósitos confirmed disruption to digital banking and reported a gradual return to service.',reports:[
+  source('2026-12-21T20:27:17Z','pt','ECO','https://eco.sapo.pt/2026/12/21/caixa-geral-de-depositos-anuncia-reposicao-gradual-dos-servicos-apos-ciberataque','Caixa Geral de Depósitos reports gradual restoration of services'),
+  source('2026-12-24T10:13:00Z','pt','Jornal de Notícias','https://www.jn.pt/nacional/artigo/app-e-homebanking-da-caixa-geral-ja-funcionam/18162398','Caixa Geral de Depósitos restores app and web banking')
+ ]},
+ {id:'B_interbank_pe',evidence:'The bank confirmed a precautionary shutdown after detecting a cyberattack. The assessment does not establish the role of AI.',reports:[
+  source('2026-12-23T17:00:19Z','es','Gestión','https://gestion.pe/tu-dinero/finanzas-personales/interbank-revela-que-apago-sus-canales-tras-detectar-ciberataque-potenciado-por-ia-noticia','Interbank explains why it took digital channels offline'),
+  source('2026-12-23T17:19:33Z','es','Diario Correo','https://diariocorreo.pe/economia/interbank-reconoce-ciberataque-potenciado-por-inteligencia-artificial-y-anuncia-reembolsos-noticia','Interbank acknowledges the incident and addresses customers'),
+  source('2026-12-23T14:15:47Z','es','RPP','https://rpp.pe/economia/economia/interbank-admite-que-detecto-una-amenaza-digital-potenciada-por-ia-y-pide-disculpas-por-fallas-en-la-comunicacion-a-sus-clientes-noticia-1724059','Interbank describes its response to the digital threat'),
+  source('2026-12-23T13:24:07Z','es','Caretas','https://caretas.pe/home_web/home_principal_secundario/interbank-revela-que-desconecto-sus-servicios-para-contener-una-amenaza-digital-potenciada-por-inteligencia-artificial','Interbank reports a precautionary shutdown')
+ ]},
 ]

@@ -24,11 +24,13 @@ export function sourceId(url){
 }
 // Groups are topics, not incident assertions. Preserve the URLs of every
 // distinct source. Exact URL matches in the incident library take priority.
-export function liveReports(updates,news,f,C,fields,archive=false,now=Date.now()){
+export function liveReports(updates,news,f,C,fields,archive=false,now=Date.now(),background=[]){
  const used=new Set(news.map(x=>sourceId(x.link)))
  const limit=now-dayMs
  const reportTime=Date.parse(diasReport.date)
- const rows=[...updates]
+ const context=new Set(background.filter(p=>!used.has(sourceId(p.link))&&Date.parse(p.date)<=now&&(archive||Date.parse(p.date)>limit)))
+ const rows=[...context,...updates]
+ for(const r of context)for(const x of r.references||[])used.add(sourceId(x.link))
  if(reportTime<=now&&(archive||reportTime>limit)){
   rows.unshift(diasReport)
   for(const x of diasReport.references)used.add(sourceId(x.link))
@@ -36,7 +38,7 @@ export function liveReports(updates,news,f,C,fields,archive=false,now=Date.now()
  const byTopic=new Map()
  for(const p of rows.sort((a,b)=>Date.parse(b.date)-Date.parse(a.date))){
   const id=sourceId(p.link),t=Date.parse(p.date)
-  if(!id||used.has(id)||!Number.isFinite(t)||t>now||t<=limit&&p!==diasReport)continue
+  if(!id||used.has(id)||!Number.isFinite(t)||t>now||t<=limit&&p!==diasReport&&!context.has(p))continue
   if((f.start&&p.date.slice(0,10)<f.start)||(f.end&&p.date.slice(0,10)>f.end))continue
   if(f.country&&f.country!==p.cc||f.region&&f.region!==C[p.cc]?.[1]||f.banks&&!p.bank)continue
   if(Object.keys(fields).some(k=>k!=='country'&&k!=='region'&&f[k]))continue
@@ -46,7 +48,10 @@ export function liveReports(updates,news,f,C,fields,archive=false,now=Date.now()
   used.add(id)
   const key=(p===diasReport&&t<=limit?p.topic:coverageKey(p))||(p.social&&(!p.cc||p.verifiedSource||/^Banking ·/.test(title))?id:null)||[p.cc,p.social?'x':'news',title.toLowerCase().replace(/[^\p{L}\d]/gu,'')].join('|')
   const prev=byTopic.get(key)
-  if(prev&&p===diasReport){
+  if(prev&&context.has(p)){
+   byTopic.set(key,{...p,supplement:true,also:[{...prev,also:undefined},...prev.also]})
+  }
+  else if(prev&&p===diasReport){
    byTopic.set(key,{...p,also:[{...prev,also:undefined},...prev.also],unconfirmed:false})
   }
   else if(prev)prev.also.push(p)

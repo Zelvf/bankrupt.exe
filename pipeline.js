@@ -3,7 +3,7 @@ import seed from './public/seed.json'
 import C from './public/countries.json'
 import {isBank,bankAlerts} from './bank-targets.mjs'
 import {trends,warnings} from './signals.mjs'
-import {reviewed,reviewVersion,followups} from './reviewed.mjs'
+import {reviewed,reviewVersion,followups,archiveReviews} from './reviewed.mjs'
 import {eventKey} from './news-editor.mjs'
 import {canonical} from './incident.mjs'
 export {reviewVersion}
@@ -62,6 +62,22 @@ export function snapshot(rows,withdrawn=[],verified=[],previous=null){
    if(prior)Object.assign(prior,{item:row,id:row.id})
    else news.push({...report,id:row.id,item:row})
   }
+ }
+ // Retroactive reviews can attach sources but cannot create a second event.
+ const assigned=new Set(news.map(p=>canonical(p.link)))
+ for(const review of archiveReviews){
+  const row=all.find(r=>r.id===review.id)
+  if(!row)continue
+  for(const p of review.reports){
+   if(withdrawn.includes(p.link)||assigned.has(canonical(p.link)))continue
+   assigned.add(canonical(p.link))
+   row.reports.push(p)
+   news.push({...p,id:row.id,item:row})
+  }
+  row.reports.sort((a,b)=>b.date.localeCompare(a.date))
+  row.publishers=new Set(row.reports.map(p=>p.source)).size
+  if(['Reported','Corroborated'].includes(row.confidence))
+   Object.assign(row,{verified:true,confidence:'Verified',evidence:review.evidence,websiteOnly:true})
  }
  news.sort((a,b)=>b.date.localeCompare(a.date))
  const banks=all.filter(isBank)

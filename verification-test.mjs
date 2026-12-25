@@ -33,12 +33,13 @@ globalThis.fetch=async(url,opts)=>{
 }
 const rows=[]
 let intel=snapshot([])
+const initial=new Set(feedRows(intel).filter(r=>r.verified).map(r=>r.id))
 async function run(minute){
  const at=now+minute*60000
  reconcile(sql,intel,at)
  intel=snapshot(rows,[],publicCases(sql),intel)
  await deliverTelegram(desk,at)
- return feedRows(intel).filter(r=>r.verified)
+ return feedRows(intel).filter(r=>r.verified&&!initial.has(r.id))
 }
 const probe={title:'HSBC confirms cyberattack',source:'One',link:'https://one.example/1',lang:'en',date,summary:'The attack affected 45 customers. The bank lost USD 100,000.'}
 const ai={run:async(_,req)=>{

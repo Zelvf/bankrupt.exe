@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {build} from 'esbuild'
-import {reviewed,reviewVersion} from './reviewed.mjs'
+import {reviewed,reviewVersion,archiveReviews} from './reviewed.mjs'
 import {feedRows} from './services.mjs'
 import {canonical} from './incident.mjs'
 import {compareFeed} from './x-outbox.mjs'
@@ -31,7 +31,7 @@ for(let n=0;n<4;n++)repeat=snapshot([],[],[],repeat)
 assert.deepEqual(feedRows(repeat),feedRows(next))
 for(const row of reviewed){
  const [entry]=feedRows(repeat).filter(r=>r.id===row.id)
- assert.equal(entry.reports.length,row.reports.length)
+ assert.equal(entry.reports.length,row.reports.length+(archiveReviews.find(x=>x.id===row.id)?.reports.length||0))
 }
 const sample=reviewed[0]
 for(const [org,link] of [['Another Bank',sample.reports[0].link+'?utm_source=test'],[sample.org,'https://example.org/another-source']]){
@@ -56,15 +56,20 @@ assert.ok(boi.reports.some(p=>p.link.includes('/corporate/BANKINDIA2_')))
 assert.equal(india.filter(r=>r.org==='Bank of India'&&r.date==='2026-12-24').length,1)
 assert.ok(india.some(r=>r.org==='Indian Bank'&&r.id==='B_indian_bank'))
 assert.equal(social(boi).filter(p=>p.context&&p.url.includes('BSCNews')).length,1)
-assert.equal(india.some(r=>r.org==='CSB Bank'),false)
+const csb=india.find(r=>r.org==='CSB Bank')
+assert.ok(csb.verified&&csb.websiteOnly&&csb.backfill)
+assert.equal(csb.confidence,'Verified')
+assert.match(csb.impact,/suspected/)
+assert.equal(showCSB(india),false)
+const beforeCSB=india.filter(x=>x!==csb)
 const watch=rows=>contextView(rows,String,(_,label)=>label,String)
-assert.equal(watch(india).match(/id="csb-disclosure"/g)?.length,1)
-assert.match(watch(india),/CSBBANK_24122026/)
-assert.match(watch(india),/suspected a cyber incident/)
+assert.equal(watch(beforeCSB).match(/id="csb-disclosure"/g)?.length,1)
+assert.match(watch(beforeCSB),/CSBBANK_24122026/)
+assert.match(watch(beforeCSB),/suspected a cyber incident/)
 for(const org of ['CSB Bank','Catholic Syrian Bank','CSB Bank Limited']){
  const later={org,c:['IN'],date:'2026-12-25',reports:[]}
- assert.equal(showCSB([...india,later]),false)
- assert.equal(showCSB([...india,{...later,date:'2025-12-25'}]),true)
+ assert.equal(showCSB([...beforeCSB,later]),false)
+ assert.equal(showCSB([...beforeCSB,{...later,date:'2025-12-25'}]),true)
 }
 assert.equal(showCSB([{reports:[{link:'https://nsearchives.nseindia.in/corporate/CSBBANK_24122026173012_BSENSEReg30Intimation24122026f.pdf?ref=example'}]}]),false)
 for(const org of ['BOI','Bank of India','बैंक ऑफ इंडिया']){
@@ -72,7 +77,7 @@ for(const org of ['BOI','Bank of India','बैंक ऑफ इंडिया'
  const imported=feedRows(snapshot([],[],[live],previous))
  assert.ok(imported.some(r=>r.id===live.id)&&!imported.some(r=>r.id===boi.id))
 }
-console.log('India disclosures passed. One attempted attack, CSB excluded from counts, aliases and follow-up suppression checked.')
+console.log('India disclosures passed. Separate bank disclosures, aliases and service watch checked.')
 
 // Regional-language reports about the same event must not generate fresh pins.
 for(const id of ['B_interbank_pe','B_easybank_at','B_cajamar_es','B_resona_jp','B_delubac_fr','B_hana_savings','B_korea_investment']){
@@ -92,3 +97,18 @@ assert.equal(bd[0].date,'2026-12-23')
 assert.equal(bd[0].reports.length,3)
 assert.ok(bd[0].impact.includes('NRB Bank'))
 assert.ok(!feedRows(updated).some(r=>r.org==='NRB Bank'))
+
+const {frontPage}=await import('./film/plan.mjs')
+const catalog=feedRows(next).filter(r=>r.websiteOnly)
+assert.ok(['B_csb_20261224','B_kotak_20261214','B_boi_ke_20261219','B_boi_ug_20261221'].every(id=>catalog.some(r=>r.id===id)))
+const historic=new Set(catalog.map(r=>r.id))
+const beforeReview={...next,created:'2026-12-24T12:00:00Z',
+ events:next.events.filter(r=>!r.websiteOnly||!r.backfill).map(r=>r.websiteOnly?{...r,confidence:'Reported',websiteOnly:false}:r),
+ articles:next.articles.filter(r=>!historic.has(r.id)||r.id==='B_interbank_pe'&&!archiveReviews.some(a=>a.reports.some(p=>p.link===r.link)))}
+const asOf=Date.parse('2026-12-25T13:00:00Z')
+assert.equal(compareFeed(beforeReview,next,asOf).filter(d=>historic.has(d.incident)).length,0)
+assert.ok(!frontPage(next,[],asOf).some(r=>historic.has(r.id)))
+for(const row of catalog){
+ assert.equal(new Set(row.reports.map(p=>canonical(p.link))).size,row.reports.length)
+ assert.equal(row.reviewedAlert,undefined)
+}

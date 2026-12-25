@@ -1,3 +1,4 @@
+import {background} from './report-history.mjs'
 import {observatoryUI} from './observatory-ui.mjs'
 import {countryOutlook} from './observatory.mjs'
 import {liveReports,postId,mergeCoverage,socialReports,foldHeadlines} from './reports.mjs'
@@ -575,7 +576,7 @@ function render(sync=true){
  }else showPage()
 }
 let streamMode='all'
-const currentReports=(archive=false)=>liveReports(data.updates||[],news,f,C,fields,archive)
+const currentReports=(archive=false)=>liveReports(data.updates||[],news,f,C,fields,archive,Date.now(),background)
 const authorBadge=r=>r?.verifiedSource?'<span class="wireBadge byline" title="Author matched by Bankrupt.exe. The report is assessed separately.">Verified source · @'+esc(r.verifiedSource)+'</span>':''
 const reportBadge=r=>r.unconfirmed?'<span class="wireBadge" title="Awaiting independent confirmation">Early report</span>':'<span class="wireBadge known">'+esc(r.label||r.item?.confidence||'Report')+'</span>'
 const sourceLinks=r=>(r.references||[]).map(x=>external(x.link,x.source)).join(' ')
@@ -611,7 +612,7 @@ function caseReports(){
  .map(r=>({...r.reports[0],label:r.confidence==='Verified'?r.confidence:r.reports[0].date!==all.find(x=>x.id===r.id)?.reports.at(-1)?.date?'Update':r.confidence,item:r,id:r.id}))
 }
 function standaloneReports(){
- return mergeCoverage(caseReports(),currentReports()).filter(r=>!r.item)
+ return mergeCoverage(caseReports(),currentReports(true)).filter(r=>!r.item)
 }
 let tickerStopped=reduced,tickerKey=''
 function ticker(records,early){
@@ -974,7 +975,7 @@ document.onclick=e=>{
   return
  }
  if(a==='wire'){
-  const r=currentReports().find(x=>x.link===decodeURIComponent(v))
+  const r=currentReports(true).find(x=>x.link===decodeURIComponent(v))
   if(r)modal('Source report',liveStory(r))
   return
  }
