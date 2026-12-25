@@ -1,3 +1,4 @@
+import {observation} from '../report-evidence.mjs'
 import {marketFacts,marketSummary} from '../market-brief.mjs'
 import {alertPlace,spectator} from './spectator.mjs'
 import {researchBanks} from '../bank-coverage.mjs'
@@ -195,6 +196,9 @@ export function ingest(sql,item,now,decision,copy){
   return
  }
  if(worthy(decision)&&!lead.sector&&!lead.market)lead.event=cluster(lead,d.note_tweet?.text||d.text||'')
+ const evidence=observation(d,lead)
+ if(evidence)lead.observation=evidence
+ else if(old)lead.observation=null
  const prior=sql.exec('SELECT group_id,body,seen FROM x_leads WHERE seen>? AND root<>? ORDER BY seen DESC LIMIT 1000',now-2*DAY,root).toArray()
  const related=prior.find(row=>{
   const other=JSON.parse(row.body)
@@ -211,7 +215,8 @@ export function privateGroups(sql,now=Date.now()){
   const lead=JSON.parse(row.body)
   let group=groups.get(row.group_id)
   if(!group){
-   group={...lead,seen:row.seen,links:[],claims:[]}
+   const {observation,...details}=lead
+   group={...details,seen:row.seen,links:[],claims:[]}
    groups.set(row.group_id,group)
   }
   if(worthy(lead.review))group.review=lead.review

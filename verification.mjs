@@ -1,3 +1,5 @@
+import {initSources,receiveSources,saveArticle,corroborate} from './corroboration.mjs'
+import {researchBanks} from './bank-coverage.mjs'
 import {quoteComment} from './quote-comment.mjs'
 import {currentReports} from './fresh.mjs'
 import {banks} from './signals.mjs'
@@ -33,7 +35,14 @@ function publisher(item){
  const outlet=domain.replace(/^(www|m|amp)\./,'')
  return hostGroups.get(outlet)||outlet
 }
+export function receiveReports(sql,batch,now){
+ return receiveSources(sql,batch,[...directory,...researchBanks],now)
+}
+export function recordArticle(sql,item,brief){
+ if(brief)saveArticle(sql,item,brief,publisher(item))
+}
 export function initVerification(sql){
+ initSources(sql)
  sql.exec(`CREATE TABLE IF NOT EXISTS v_signals(link TEXT PRIMARY KEY,identity TEXT,stamp INTEGER,body TEXT,matched TEXT);
  CREATE INDEX IF NOT EXISTS v_open ON v_signals(matched,stamp);
  CREATE TABLE IF NOT EXISTS v_context(post TEXT PRIMARY KEY,identity TEXT,cat TEXT,stamp INTEGER);
@@ -150,11 +159,10 @@ export function newsSignal(sql,item,answer,language){
 // Only service-binding traffic can reach this boundary. Never accept publisher
 // names, URLs, coordinates or public prose from a social post.
 export function xSignal(sql,item,now=Date.now()){
- // Nonbank research alerts cannot vote, create incidents or add context links.
+ // The notification path accepts only bank context or direct bank disclosures.
  if(item.lane==='Financial services'||item.sector)return false
  const d=item.disclosure
- // Other X leads can add a context link to a corroborated story.
- // They never cast a publisher vote, provide a location or create a case.
+ // Social evidence is processed separately from notification groups.
  if(!d&&item.lane==='Bank lead'&&typeof item.bank==='string'&&item.bank&&/^[1-9]\d{0,21}$/.test(item.post)){
   const cat=new Map([['Data exposure','Data breach'],['Ransomware','Ransomware'],['Disruption','Disruption'],['Cyber incident','Intrusion']]).get(item.kind)
   if(cat&&Number.isSafeInteger(item.seen))sql.exec('INSERT OR IGNORE INTO v_context VALUES(?,?,?,?)',item.post,key(item.bank),cat,item.seen)
@@ -178,6 +186,7 @@ function summary(group){
  const best=group.find(s=>s.official)||group[0]
  const reports=group.map(s=>s.article).sort((a,b)=>b.date.localeCompare(a.date))
  const evidence=best.document?'The bank published a disclosure on its own website.':best.official?'The monitored bank account explicitly disclosed an attack on its own systems.':
+  best.matchedReports?'Reporting about this bank and incident was cross-checked across sources. Details may change.':
   'Two distinct publishers reported the same bank, country and attack category within 72 hours. Automated corroboration cannot rule out shared sourcing.'
  const facts={}
  for(const field of ['money','customers']){
@@ -186,7 +195,7 @@ function summary(group){
  }
  if(facts.money)facts.loss=facts.money[0]+' '+facts.money[1].toLocaleString('en-US')
  return {org:best.org,c:[best.country],cat:best.cat,sector:'Finance',coverage:'Feed',actor:'Unknown',motive:'Unknown',
-  aggregate:!!best.aggregate,attackDate:group.find(s=>s.attackDate)?.attackDate,verified:true,confidence:best.official?'Bank disclosure':'Corroborated',evidence,publishers:new Set(group.map(s=>s.publisher)).size,
+  aggregate:!!best.aggregate,attackDate:group.find(s=>s.attackDate)?.attackDate,verified:true,confidence:best.official?'Bank disclosure':best.matchedReports?'Verified':'Corroborated',evidence,publishers:new Set(group.map(s=>s.publisher)).size,
   title:best.org+' · '+best.cat,date:reports.at(-1).date.slice(0,10),reports,
   impact:best.org+' · '+best.cat+'. '+evidence,...facts}
 }
@@ -200,7 +209,7 @@ function notice(group,id,post){
 }
 // Executed in the same synchronous database transaction as the snapshot.
 // Evidence remains private until it reaches a publication threshold.
-export function reconcile(sql,previous,now=Date.now()){
+export function reconcile(sql,previous,now=Date.now(),minimum){
  sql.exec('DELETE FROM v_context WHERE stamp<?',now-day)
  sql.exec('DELETE FROM v_signals WHERE matched IS NULL AND stamp<?',now-31*day)
  const waiting=sql.exec('SELECT * FROM v_signals WHERE matched IS NULL ORDER BY stamp DESC').toArray()
@@ -249,6 +258,7 @@ export function reconcile(sql,previous,now=Date.now()){
   }
   changed=true
  }
+ if(corroborate(sql,index,now,minimum))changed=true
  // Match later posts as well as those that arrived before the second article.
  // A post is context only. Require a unique, already verified named-bank match.
  const context=sql.exec('SELECT * FROM v_context WHERE post NOT IN (SELECT post FROM v_case_social)').toArray()

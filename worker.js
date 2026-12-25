@@ -9,7 +9,7 @@ import {queueScheduled} from './post-drafts.mjs'
 import {researchResponse} from './library.mjs'
 import {runEditorial,editorialStatus} from './editorial.mjs'
 import {ingestGNews,recoverMarkets,startRecovery,gnewsStatus,serviceWatch} from './gnews.mjs'
-import {activate,reconcile,publicCases,xSignal,verificationStatus} from './verification.mjs'
+import {activate,reconcile,receiveReports,publicCases,xSignal,verificationStatus} from './verification.mjs'
 import {startNews,stageNews,editNews,newsStatus} from './news.mjs'
 import {initTelegram,deliverResearch,deliverTelegram,deliverImages,telegramStatus,pairBankrupt} from './telegram.mjs'
 import {initLeads,purge} from './x-leads.mjs'
@@ -69,7 +69,7 @@ export class Desk extends DurableObject{
  const at=new Date().toISOString()
  let added=0,count=0,revised=0,changed=false,events=[],prior
  this.ctx.storage.transactionSync(()=>{
- const promoted=reconcile(this.sql,this.snapshotData())
+ const promoted=reconcile(this.sql,this.snapshotData(),Date.now(),Number(this.env.REPORT_QUORUM))
  for(const row of rows){
  count++
  const data=JSON.stringify(row),old=this.sql.exec('select * from reports where url=?',row.link).toArray()[0]
@@ -143,9 +143,11 @@ export class Desk extends DurableObject{
    if(!existing||existing>due)await this.ctx.storage.setAlarm(due)
   }
  }
- async researchBatch(items){
+ async researchBatch(items,evidence=[]){
+  let received=false
   const ack=this.ctx.storage.transactionSync(()=>{
    activate(this.sql)
+   received=receiveReports(this.sql,evidence)
    const ids=queueAlerts(this.sql,items)
    for(const item of items)if(item&&ids.includes(item.gid))xSignal(this.sql,item)
    return ids
@@ -155,7 +157,7 @@ export class Desk extends DurableObject{
    // Telegram only receives the resulting public link after X confirms the post.
   }
   const status=telegramStatus(this)
-  return {ack,privateReady:!!status.configured,groupReady:!!status.group}
+  return {ack,received,privateReady:!!status.configured,groupReady:!!status.group}
  }
  async pairTelegramGroup(){return pairBankrupt(this)}
  async xMonitor(){return tick(this)}
@@ -234,7 +236,7 @@ const desk=e=>e.DB.getByName('news')
 // Only available to explicitly bound Cloudflare services. No public HTTP route.
 export class ResearchRelay extends WorkerEntrypoint {
  async excludedAuthor(){return desk(this.env).excludedAuthor()}
- async accept(items){return desk(this.env).researchBatch(items)}
+ async accept(items,evidence=[]){return desk(this.env).researchBatch(items,evidence)}
 }
 export default {async scheduled(c,e){
  const jobs=[desk(e).refresh(new Date(c.scheduledTime).toISOString())]

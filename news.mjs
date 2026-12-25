@@ -2,7 +2,7 @@ import {keepEarly} from './early-reports.mjs'
 import {initCoverage,monitorFeeds} from './coverage.mjs'
 import {readPDF} from './direct.mjs'
 import {keepHeadline} from './post-headlines.mjs'
-import {enabled,newsSignal,earlyArticle} from './verification.mjs'
+import {enabled,newsSignal,earlyArticle,recordArticle} from './verification.mjs'
 import {model,request,review} from './news-editor.mjs'
 
 const hour=3600000
@@ -64,9 +64,10 @@ async function edit(sql,ai,row,now){
   const item=await readPDF(JSON.parse(row.body),ai)
   const out=await ai.run(model,request(item))
   answer=review(out,item,now)
-  // This is an outbound-only result, never evidence or a verified case.
+  // Keep the original item only when it passes the stricter cross-source checks.
   if(answer?.stage==='early'){
    const brief=enabled(sql)&&earlyArticle(item,answer.facts)
+   recordArticle(sql,item,brief)
    sql.exec('INSERT OR REPLACE INTO coverage_history VALUES(?,?,?)',item.link,now,brief?'early article':'editor hold')
    sql.exec('UPDATE news_queue SET state=?,body=NULL,draft=? WHERE id=?',brief?'early':'held',brief?JSON.stringify(brief):null,row.id)
    return
