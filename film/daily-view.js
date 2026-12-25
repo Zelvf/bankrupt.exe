@@ -64,7 +64,6 @@ export function makeDailyView({c,story,earth,badge,images,rect,line,disc,textfit
    const fade=ease(u/.45)*ease((10-u)/.43)
    group(fade,()=>{
     at('0'+(index+1)+'   /   '+current.label.toUpperCase(),62,208,31,color,780,'left',true)
-    at(current.time||'WAT',1018,208,28,dim,224,'right',true)
     at(current.place||'Worldwide',62,314,88,paper,948)
     let dy=42*(1-ease(u/.7))
     rect(53,747+dy,974,426,25,'#041612f7','#539b786b',2)
@@ -78,7 +77,7 @@ export function makeDailyView({c,story,earth,badge,images,rect,line,disc,textfit
    if(ratio)rect(60+162*j,1224,148*ratio,5,2,green)
   }
   at('FINANCIAL SECURITY',60,1281,25,dim,565,'left',true)
-  at('00:00 – 23:59  WAT',1020,1281,25,dim,450,'right',true)
+  at('DAILY RECAP',1020,1281,25,dim,450,'right',true)
   const cut=Math.min(Math.abs(t-5),Math.abs(t-65))
   rect(0,0,1080,1350,0,'rgba(0,5,4,'+Math.max(ease((t-71.3)/.7),ease(1-cut/.31))+')')
  }
