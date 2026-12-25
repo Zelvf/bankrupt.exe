@@ -161,6 +161,20 @@ export function ingest(sql,item,now,decision,copy){
    if(lead.sector&&copy&&!copy.firm)copy=null
    lead.copy=formatDraft(copy)?{label:copy.label,reason:copy.reason,text:copy.text}:fallback(lead)
    lead.backup=!formatDraft(copy)
+   // Metadata from the matching stream rule only. Never take a byline
+   // from a mention in the post, a quoted account, or generated text.
+   const tags=item.matching_rules?.map(x=>x.tag)||[]
+   const sender=tags.find(t=>t.startsWith('k2t.notice.'))?.slice(11)
+   if(!lead.backup&&!d.referenced_tweets?.length&&!lead.sector&&lead.published){
+    const reporter=bankAccounts.get(sender)===lead.bank?sender:lead.spectator?'spectatorindex':''
+    if(reporter)lead.reporter=reporter
+    if(tags.some(t=>['k2t.news','k2t.press','k2t.bankwire','k2t.spectator'].includes(t))){
+     // Only a reference to public reporting crosses the binding, never raw content.
+     const urls=(d.note_tweet?.entities?.urls||d.entities?.urls||[])
+     const u=urls.map(e=>e.expanded_url).find(v=>/^https:\/\/(?:www\.)?(?:reuters\.com|apnews\.com|bbc\.com|bloomberg\.com|cnbc\.com|therecord\.media|securityweek\.com|bleepingcomputer\.com|databreaches\.net|ft\.com)\/[a-z0-9_-]+\//i.test(v)&&v.length<512)
+     if(u)lead.citation=u.split(/[?#]/)[0]
+    }
+   }
    lead.draft=formatDraft(lead.copy)?.tweet||''
   }
  }
