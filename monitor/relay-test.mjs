@@ -25,3 +25,15 @@ ingest(sql,packet,now,'NOTICE',copy)
 await flush(d)
 assert.equal(relayed.find(i=>i.post==='111').reporter,'MyMaybank')
 assert.ok(!JSON.stringify(relayed).includes('untrusted'))
+import {rules} from './x-rules.mjs'
+import {trustedHandles} from '../source-identity.mjs'
+for(const [i,name] of [...trustedHandles,null].entries()){
+ const rule=rules('pilot').find(r=>r.tag===(name?'k2t.by.'+name:'k2t.networks'))
+ if(name)assert.ok(rule.value.startsWith('from:'+name+' '))
+ const id=String(201+i)
+ ingest(sql,{data:{id,text:'Banking cyberattack mentioned by @MarioNawfal',created_at:packet.data.created_at},matching_rules:[rule]},now,'INCIDENT',copy)
+ await flush(d)
+ const row=relayed.find(r=>r.post===id)
+ assert.equal(row.byline,name||undefined)
+ assert.equal(row.edited,true)
+}

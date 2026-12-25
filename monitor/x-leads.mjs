@@ -7,6 +7,7 @@ import {formatDraft} from '../draft-format.mjs'
 import {worthy} from './screen.mjs'
 import {banks} from '../signals.mjs'
 import {bankAccounts} from './x-rules.mjs'
+import {exactByline} from '../source-identity.mjs'
 const norm=value=>String(value||'').normalize('NFKD').toLowerCase().replace(/(\p{Script=Latin})\p{M}+/gu,'$1').normalize('NFC').replace(/\p{Cf}/gu,'').replace(/[αа]/g,'a').replace(/[^\p{L}\p{N}]+/gu,' ').trim()
 const aliases=[...banks,...researchBanks,['Crédit Mutuel Arkéa','FR','Arkéa'],['Maybank','MY','Maybank2u'],['Commonwealth Bank','AU','CommBank'],['Westpac','AU'],['Nationwide','GB','Nationwide Building Society']]
  .flatMap(([bank,,...names])=>[bank,...names].map(a=>[norm(a),bank])).sort(([a],[b])=>b.length-a.length)
@@ -166,6 +167,8 @@ export function ingest(sql,item,now,decision,copy){
    // from a mention in the post, a quoted account, or generated text.
    const tags=item.matching_rules?.map(x=>x.tag)||[]
    const sender=tags.find(t=>t.startsWith('k2t.notice.'))?.slice(11)
+   const byline=exactByline(tags)|| (bankAccounts.has(sender)?sender:lead.spectator?'spectatorindex':undefined)
+   if(byline)lead.byline=byline
    if(!lead.backup&&!d.referenced_tweets?.length&&!lead.sector&&lead.published){
     const reporter=bankAccounts.get(sender)===lead.bank?sender:lead.spectator?'spectatorindex':''
     if(reporter)lead.reporter=reporter

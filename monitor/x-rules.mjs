@@ -10,6 +10,8 @@ const officials=[
  ['TheOfficialSBI','State Bank of India'],['ZenithBank','Zenith Bank']
 ]
 export const bankAccounts=new Map(officials)
+import {trustedHandles} from '../source-identity.mjs'
+const bylines=trustedHandles.map(name=>['by.'+name,'from:'+name+' (cyberattack OR cyberattacks OR "cyber attack" OR "data breach" OR ransomware OR hacked OR "data leak" OR "security incident" OR "bank transfers" OR "bank hack" OR "bank outage" OR "banking outage" OR "interbank payments" OR "cyber incident" OR "payment disruption" OR "unauthorized transfers")'])
 const networks=['networks','(from:MarioNawfal OR "interbank payment" OR "interbank payments" OR "payment network" OR "payments network" OR "payment switch" OR "interbank network" OR "clearing house" OR "ΔΙΑΣ") (cyberattack OR cyberattacks OR "cyber attack" OR ransomware OR hacked OR "data breach" OR "data leak" OR "security incident" OR κυβερνοεπίθεση)']
 const primary=officials.map(([handle])=>['notice.'+handle,'from:'+handle+' ("security incident" OR "cyber incidents" OR cyberattack OR precautionary OR "temporary unavailability" OR "security precaution" OR gangguan OR keselamatan OR #MBBAlert)'])
 const local=[
@@ -28,7 +30,7 @@ const extra=[
 ]
 export function rules(profile){
  if(!['pilot','extended'].includes(profile))throw Error('Unknown rule profile')
- return [...primary,...local,...financeRules,...bankRules,spectatorRule,networks,...(profile==='extended'?extra:[])].map(([tag,value])=>({tag:'k2t.'+tag,value:value+exclude+' -is:retweet -is:reply'}))
+ return [...primary,...local,...financeRules,...bankRules,spectatorRule,networks,...bylines,...(profile==='extended'?extra:[])].map(([tag,value])=>({tag:'k2t.'+tag,value:value+exclude+' -is:retweet -is:reply'}))
 }
 export function credentialReady(env){
  return typeof env.X_STREAM_BEARER==='string'&&/^[A-Za-z0-9%_.~+\/=-]{45,768}$/.test(env.X_STREAM_BEARER)
