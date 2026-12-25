@@ -950,9 +950,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()}
 
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{})
 
-document.addEventListener('fullscreenchange',()=>{const root=document.fullscreenElement||document.body;root.append(notice,$('#chatBubble'),$('#contract'));if(!document.fullscreenElement)for(const d of document.querySelectorAll('#hero dialog'))document.body.append(d)})
-const ca=$('#address').textContent
-$('.caShort').textContent=ca.slice(0,4)+'…'+ca.slice(-4)
+document.addEventListener('fullscreenchange',()=>{const root=document.fullscreenElement||document.body;root.append(notice,$('#chatBubble'));if(!document.fullscreenElement)for(const d of document.querySelectorAll('#hero dialog'))document.body.append(d)})
 let copyTimer
 $('#copyAddress').onclick=async()=>{
  const el=$('#address'),button=$('#copyAddress'),text=el.textContent
