@@ -118,7 +118,7 @@ export class Desk extends DurableObject{
   try{await runEditorial(this)}catch{console.warn('Editorial unavailable')}
  }
  }
- async tickFilm(){await advanceFilm(this)}
+ async tickFilm(){await requestRoadFilm(this);await advanceFilm(this)}
  async xBegin(){return begin(this)}
  async xComplete(state,code){return complete(this,state,code)}
  async xAuto(enable){return controlPublication(this,enable)}
