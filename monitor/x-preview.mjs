@@ -9,8 +9,8 @@ function inbox(m){
  const label=code=>({MARKET:'Selected · Market Watch',NATIONAL:'Selected · National alert',FINANCE:'Selected · financial services',FINANCE_UPDATE:'Selected · financial update',INCIDENT:'Selected · incident',NOTICE:'Selected · bank notice',UPDATE:'Selected · update',OTHER:'Held · different target',OPINION:'Held · opinion',UNCLEAR:'Held · uncertain',UNAVAILABLE:'Held · review unavailable'})[code]||'Before AI review'
  const fresh=m.groups.filter(g=>Date.now()-g.seen<300000).length
  const badge=m.active&&m.heartbeat&&Date.now()-m.heartbeat>35000?'Awaiting heartbeat':m.state
- const usage=Math.min(100,100*m.received/m.cap).toFixed(1)
- const metrics=[['X posts',m.received+' / '+m.cap],['Dashboard groups',m.leads??m.groups.length],['Forwarded for publishing',m.forwarded??0],['Est. X reads','$'+cost]]
+ const usage=m.unlimited?null:Math.min(100,100*m.received/m.cap).toFixed(1)
+ const metrics=[['X posts',m.unlimited?m.received:m.received+' / '+m.cap],['Dashboard groups',m.leads??m.groups.length],['Forwarded for publishing',m.forwarded??0],['Est. X reads','$'+cost]]
  const entries=m.groups.map(g=>{
   const editorial=formatDraft(g.copy)
   const recommendation=editorial?'<div class="meta">'+(editorial.mode==='quote'?'Quote the original':'Post standalone')+' · '+esc(editorial.why)+(g.backup?' · Template fallback':'')+'</div>':''
@@ -19,11 +19,11 @@ function inbox(m){
  })
  return '<aside><div class="top"><b>Private alerts'+(fresh?' · '+fresh+' new in 5 min':'')+'</b><small>'+esc(badge)+'</small></div>'+
   '<div class="metrics">'+metrics.map(([label,value])=>'<div><small>'+esc(label)+'</small><strong>'+esc(value)+'</strong></div>').join('')+'</div>'+
-  '<div class="meter"><div style="width:'+usage+'%"></div></div>'+
+  (m.unlimited?'':'<div class="meter"><div style="width:'+usage+'%"></div></div>')+
   '<div class="meta">'+m.rules+' filters · Originals and quotes · '+(m.heartbeat?'Last signal '+when(m.heartbeat):'Checking connection')+' · Telegram '+esc(m.relay||'waiting')+'</div>'+
-  (m.recovery?'<div class="meta">Catch-up '+esc(m.recovery.state)+' · '+m.recovery.used+' / '+m.recovery.limit+' reads · '+m.recovery.matched+' new candidates · '+m.recovery.windows+' intervals queued · '+m.recovery.blocked+' excluded · Account ID check '+(m.ownerGuard?'ready':'waiting')+'</div>':'')+
+  (m.recovery?'<div class="meta">Catch-up '+esc(m.recovery.state)+' · '+m.recovery.used+(m.unlimited?'':' / '+m.recovery.limit)+' reads · '+m.recovery.matched+' new candidates · '+m.recovery.windows+' intervals queued · '+m.recovery.blocked+' excluded · Account ID check '+(m.ownerGuard?'ready':'waiting')+'</div>':'')+
   (ai?'<div class="meta">GPT-OSS-120B · '+ai.reviewed+' checked · '+ai.selected+' selected · '+ai.held+' held · '+ai.failures+' unavailable · '+ai.pending+' pending</div>':'')+
-  (m.locked?'Live reads locked. '+(m.credentialReady?'App credential stored. ':'')+'Monitoring stopped.':m.continuous?'No time limit · Stops at '+m.cap+' total deliveries.':m.cap?'Stop after '+m.cap+' deliveries or '+when(m.until):'No active monitoring window.')+
+  (m.locked?'Live reads locked. '+(m.credentialReady?'App credential stored. ':'')+'Monitoring stopped.':m.unlimited?'Continuous monitoring · No app read limit.':m.continuous?'No time limit · Stops at '+m.cap+' total deliveries.':m.cap?'Stop after '+m.cap+' deliveries or '+when(m.until):'No active monitoring window.')+
   ' Similar reports are grouped. X bills delivered posts before local filtering.</aside>'+
   (entries.length?'<section>'+entries.join('')+'</section>':'<p class="intro">No qualifying leads yet. New findings will appear here automatically while monitoring is active.</p>')
 }

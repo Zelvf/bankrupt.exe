@@ -70,7 +70,7 @@ export function monitorStatus(desk,now=Date.now()){
   row?'Stopped':pending&&now-pending.issued<900000?'Approved · awaiting cron':'Off'
  return {credentialReady:credentialReady(desk.env),locked:!opts||n>=cap,claimed:!!row,
   active:!!opts&&n<cap&&desk.streamState==='Listening'&&!!desk.streamJob,
-  state,continuous:!!opts&&until===null,profile:'pilot',cap,from:row?.started||null,until,received:n,
+  state,continuous:!!opts&&until===null,profile:'pilot',cap:cap===Infinity?null:cap,unlimited:cap===Infinity,from:row?.started||null,until,received:n,
   rules:rules('pilot').length,groups:privateGroups(desk.sql,now)}
 }
 // A delivery is metered before deduplication or relevance filtering.

@@ -254,6 +254,19 @@ assert.equal(publicationStatus(sql).enabled,false)
 assert.equal(publicationStatus(sql).attempts,100)
 console.log('Breaking, social, updates, quiet slots, linked evidence, cross-channel collisions and actual 100-attempt ceiling passed.')
 
+env.X_PUBLICATION_ONGOING='Bankruptexe:ongoing'
+assert.equal(publicationStatus(sql,env).limit,null)
+assert.equal(publicationStatus(sql,env).enabled,true)
+await dispatch()
+assert.equal(sent.length,13)
+assert.ok(sent.at(-1).endsWith('https://reuters.com/banking/overbudget'))
+await dispatch()
+assert.equal(sent.length,13)
+assert.equal(publicationStatus(sql,env).attempts,101)
+await controlPublication(desk,false,tick)
+assert.equal(publicationStatus(sql,env).enabled,false)
+console.log('Ongoing publishing passes 100 attempts, preserves deduplication and honors owner pause.')
+
 // The replacement path is available only after a local preflight failure.
 const slotDb=new DatabaseSync(':memory:')
 const slotSql={exec(q,...args){

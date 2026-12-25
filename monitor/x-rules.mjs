@@ -43,7 +43,9 @@ export function deliveryLimit(env){
  // The approved extension belongs to this continuous run only. Reapplying
  // the setting cannot increment the ceiling or restart the cumulative meter.
  const start=env.KRATOS_CONTINUOUS_FROM
- return /^[1-9]\d{12}$/.test(start)&&env.KRATOS_EXTENSION==='33775359:USD25:5000:'+start?6000:1000
+ if(!/^[1-9]\d{12}$/.test(start)||env.KRATOS_EXTENSION!=='33775359:USD25:5000:'+start)return 1000
+ // Ongoing billing requires a separate opt-in for this continuous run.
+ return env.KRATOS_ONGOING==='33775359:ongoing:'+start?Infinity:6000
 }
 export function settings(env,now=Date.now()){
  if(!credentialReady(env)||!env.X_OWNER_KEY||!env.X_PILOT_APPROVAL)return null

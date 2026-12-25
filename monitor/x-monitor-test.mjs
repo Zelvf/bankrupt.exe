@@ -178,6 +178,20 @@ assert.equal(monitorStatus(live).from,from)
 assert.equal(monitorStatus(live).locked,true)
 assert.equal(streams,9)
 console.log('Scoped extension preserves usage and stops at 6000 across restarts.')
+live.env.KRATOS_ONGOING='33775359:ongoing:'+(from-1)
+assert.equal(monitorStatus(live).locked,true)
+live.env.KRATOS_ONGOING='33775359:ongoing:'+from
+await tick({env:live.env,sql:live.sql})
+const ongoing=monitorStatus(live)
+assert.equal(ongoing.received,6201)
+assert.equal(ongoing.locked,false)
+assert.equal(ongoing.unlimited,true)
+assert.equal(ongoing.cap,null)
+assert.match(preview({mode:'Read only',monitor:ongoing}),/No app read limit/)
+assert.equal(monitorStatus({...live,env:{...live.env,X_STREAM_BEARER:''}}).locked,true)
+delete live.env.KRATOS_ONGOING
+assert.equal(monitorStatus(live).locked,true)
+console.log('Ongoing monitoring passes 6000, preserves the meter and still requires the original authorization.')
 streams=1
 rate=true
 const limited=allowed()
