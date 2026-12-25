@@ -1,6 +1,6 @@
 # Cloud video production
 
-The existing minute cron runs selection through the news publisher and advances pending work independently. Each candidate must pass the existing source, freshness, activation, owner and story checks. Only a report in the first five grouped home-page stories can claim a video slot. One claim per rolling hour. A quiet interval never creates a backlog. The short caption keeps early attribution or the original news link. A slot replaces the normal image or text post.
+The existing minute cron runs selection through the news publisher and advances pending work independently. Each candidate must pass the existing source, freshness, activation, owner and story checks. Only a report in the first five grouped home-page stories can claim a video slot. When a slot is due, candidates are ordered by the grouped home-page feed, newest first. Verified reporting takes priority over an X lead on the same row. One claim per rolling hour. A quiet interval never creates a backlog. The short caption keeps early attribution or the original news link. A slot replaces the normal image or text post.
 
 The video planner uses only VIDEO_ASTRA and receives the country code, a fixed topic and an early-report boolean. It returns camera settings. The approved summary and country are inserted directly into the film. No model-supplied code, external resources or URLs run in the container.
 

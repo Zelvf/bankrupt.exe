@@ -1,5 +1,6 @@
 // Only the scheduled Desk calls this publisher. The owner control never takes
 // draft text, an account ID, a source URL, or a backdated activation time.
+import {prioritizeFilms} from './film/plan.mjs'
 import {initFilm,movieStatus,videoMenu,reserveFilm} from './film/jobs.mjs'
 import {accessForPosting,configured,fingerprint} from './x-oauth.mjs'
 import {resolveAuthors,uploadCard} from './early-x.mjs'
@@ -123,6 +124,7 @@ export async function dispatchNews(desk,now=Date.now(),render){
   count=choices.length
   const past=sql.exec(`SELECT subject,phase,stamp,terms,attempted,incident,source FROM wire_log JOIN news_x USING(incident) WHERE attempted>?`,now-14*DAY).toArray()
   const menu=choices.length?videoMenu(desk,now):null
+  if(menu?.length)prioritizeFilms(choices,menu)
   for(const item of choices){
    const text=withFlags(item.text,item.art?.codes?.[0])
    if(Array.from(text.replace(/https?:\/\/\S+/g,'x'.repeat(23))).reduce((n,c)=>n+(c.codePointAt(0)<=4351?1:2),0)>280)continue

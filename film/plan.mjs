@@ -1,4 +1,4 @@
-import {mergeCoverage,liveReports,sourceId,postId} from '../reports.mjs'
+import {mergeCoverage,liveReports,sourceId} from '../reports.mjs'
 import {feedRows} from '../services.mjs'
 import {countryCodes,withFlags} from '../x-flags.mjs'
 import {flag} from '../cyber-briefs.mjs'
@@ -34,11 +34,25 @@ const themes=[
  [/outage|disrupt|unavailable|online banking/i,'Service disruption','Where to check','for updates','Use the bank’s own website','or verified service notices.','Service'],
  [/cyber|hack|intrusion|security/i,'Bank security','Stay alert for','fake bank calls.','Call back using the number','on your bank card.','Security']
 ]
+function rank(item,top){
+ const id=item.kind==='social'?'x:'+item.source.slice(5):sourceId(item.source)
+ if(!id)return -1
+ return top.findIndex(r=>[r,...r.also||[]].some(p=>sourceId(p.link)===id))
+}
+// Prefer the newest front-page story across both queues. A verified story
+// keeps priority over a social lead for the same grouped event.
+export function prioritizeFilms(choices,top){
+ const order=new Map(choices.map(item=>{
+  const i=rank(item,top)
+  return [item,i<0?top.length:i]
+ }))
+ return choices.sort((a,b)=>order.get(a)-order.get(b))
+}
 export function selectFilm(item,top,now){
  if(!['social','breaking','verified','update'].includes(item.kind)||item.phase==='outlook'||item.stamp<now-6*HOUR||item.stamp>now)return
  const social=item.kind==='social',early=item.plain.includes('EARLY REPORT')
- const row=top.find(r=>[r,...r.also||[]].some(p=>social?'post:'+postId(p.link)===item.source:sourceId(p.link)===sourceId(item.source)))
- if(!row||!Number.isFinite(Date.parse(row.date))||now-Date.parse(row.date)>6*HOUR||(!row.unconfirmed&&social&&row.item))return
+ const row=top[rank(item,top)]
+ if(!row||!Number.isFinite(item.stamp)||Date.parse(row.date)>now||!Number.isFinite(Date.parse(row.date))||now-Date.parse(row.date)>6*HOUR||(!row.unconfirmed&&social&&row.item))return
  const summary=item.plain.replace(/^🚨\s*(?:EARLY REPORT|UPDATE[^\n]*\n)?/u,'').replace(/\p{Regional_Indicator}/gu,'').trim()
  const cc=row.cc||row.item?.c?.[0]||item.art?.codes?.[0]||countryCodes(summary)[0]
  if(!flag(cc)||!summary||/\b(?:sponsored|giveaway|unrelated|speculat\w*|betting|predictions?|will be hacked|hypothetical)\b/i.test(summary))return
@@ -48,7 +62,7 @@ export function selectFilm(item,top,now){
  const source=social?item.text.match(/\nFrom (\w+) on X$/)?.[1]:new URL(item.source).hostname.replace(/^www\./,'')
  if(!source)return
  const date=new Date(item.stamp),dateLabel=date.toUTCString().slice(5,16).toUpperCase()
- const subject=row.item?.org||row.title.split(' · ')[0]
+ const subject=row.item?.org||row.title?.split(' · ')[0]||place
  const org=subject.length<=32&&summary.toLowerCase().includes(subject.toLowerCase())?subject:place
  const chip=org===place?cc:!org.includes(' ')?org.slice(0,7):org.split(/\s+/).map(x=>x[0]).join('').slice(0,5).toUpperCase()
  const title=early?'Early report':item.kind==='update'?'Update':'Banking news'
