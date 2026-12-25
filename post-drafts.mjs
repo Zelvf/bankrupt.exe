@@ -1,3 +1,4 @@
+import {replacesDraft} from './discussions.mjs'
 import {flag} from './cyber-briefs.mjs'
 import {generate} from './editorial.mjs'
 import {caseArt,history,rowsFor,service} from './bulletins.mjs'
@@ -227,6 +228,7 @@ export function recordPick(sql,room,item,now){
 export async function queueScheduled(desk,now=Date.now()){
  const {sql}=desk
  if(!desk.env.TELEGRAM_DRAFTS||!one(sql,'SELECT 1 FROM tg_group WHERE singleton=1'))return
+ if(replacesDraft(sql,desk.env,now))return
  // Include the last one-hour release on migration. Claim before model I/O.
  if(one(sql,"SELECT 1 FROM editorial_jobs WHERE kind IN ('hourly','two-hour') AND created>? LIMIT 1",now-period))return
  const id='two-hour:'+Math.floor(now/period)

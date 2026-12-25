@@ -1,3 +1,4 @@
+import {initDiscussions,discussionStatus,discussionCandidates,scheduledDiscussions} from './discussions.mjs'
 import {remember,dailyStatus} from './film/daily.mjs'
 // Only the scheduled Desk calls this publisher. The owner control never takes
 // draft text, an account ID, a source URL, or a backdated activation time.
@@ -17,6 +18,7 @@ const attemptLimit=env=>env?.X_PUBLICATION_ONGOING==='Bankruptexe:ongoing'?null:
 const labels=new Map([['Intrusion','a cyber intrusion'],['Data breach','a data breach'],['Data theft','data theft'],['Ransomware','a ransomware attack'],['Disruption','a cyberattack that disrupted services']])
 export function initPublication(sql){
  initFilm(sql)
+ initDiscussions(sql)
  sql.exec(`CREATE TABLE IF NOT EXISTS news_x (
   incident TEXT PRIMARY KEY, source TEXT UNIQUE, digest TEXT UNIQUE,
   plain TEXT, original TEXT, attempted INTEGER, state TEXT, remote TEXT);
@@ -50,7 +52,7 @@ export function publicationStatus(sql,env){
  const exhausted=maxAttempts!==null&&stats.attempts>=maxAttempts
  const earlyArticles=one(sql,`SELECT count(*) attempted,coalesce(sum(state='sent'),0) sent
   FROM news_x WHERE incident LIKE 'article:%'`)
- return {check,slot,byKind,earlyArticles,daily:dailyStatus(sql,env||{}),movies:movieStatus(sql,env),unlimited:maxAttempts===null,enabled:!!s?.enabled&&!exhausted,since:s?.since||null,reason:exhausted?'Existing credit allowance reached':s?.reason||null,...stats,limit:maxAttempts,last:last||null}
+ return {discussions:discussionStatus(sql,env,!!s?.enabled&&!exhausted),check,slot,byKind,earlyArticles,daily:dailyStatus(sql,env||{}),movies:movieStatus(sql,env),unlimited:maxAttempts===null,enabled:!!s?.enabled&&!exhausted,since:s?.since||null,reason:exhausted?'Existing credit allowance reached':s?.reason||null,...stats,limit:maxAttempts,last:last||null}
 }
 export async function controlPublication(desk,enable,now=Date.now()){
  const {sql}=desk
@@ -136,7 +138,7 @@ export async function dispatchNews(desk,now=Date.now(),render){
    const linked=linkedStory(row,events,config.since,now)
    if(linked)choices.push(verifiedCandidate(linked,events.get(row.id).org,row.created))
   }
-  choices.push(...moreCandidates(sql,config.since,now,Math.max(config.since,start)))
+  choices.push(...moreCandidates(sql,config.since,now,Math.max(config.since,start),scheduledDiscussions(desk.env)))
   count=choices.length
   const past=sql.exec(`SELECT subject,phase,stamp,terms,attempted,incident,source FROM wire_log JOIN news_x USING(incident) WHERE attempted>?`,now-14*DAY).toArray()
   const headlines=new Set()
@@ -150,7 +152,13 @@ export async function dispatchNews(desk,now=Date.now(),render){
   // of the social lead. Do not delay social reporting to wait for news.
   const articles=new Map()
   for(const item of choices)if(item.kind==='article'&&!articles.has(item.subject))articles.set(item.subject,item)
+  // Put the reserved slot first even during a busy news cycle. The next
+  // cron can still publish the pending story through the normal checks.
   const ordered=new Set()
+  try{
+   for(const item of await discussionCandidates(desk,config.since,now))ordered.add(item)
+  }catch{console.warn('Discussion unavailable. News publishing continues.')}
+  count+=ordered.size
   for(const item of choices){
    if(item.kind==='social'&&['service','incident'].includes(item.phase)&&articles.has(item.subject))
     ordered.add(articles.get(item.subject))
@@ -194,6 +202,7 @@ export async function dispatchNews(desk,now=Date.now(),render){
    try{
     const token=await accessForPosting(desk,config.owner)
     const payload={text}
+    if(item.phase==='discussion'&&item.poll)payload.poll=item.poll
     if(item.art&&render){
      try{
       const media=await uploadCard(token,await render(item.art))

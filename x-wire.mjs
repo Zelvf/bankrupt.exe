@@ -97,10 +97,12 @@ function reserve(sql,job){
  const invalid=one(sql,"SELECT 1 FROM news_x WHERE source=? AND state='invalid request' AND remote IS NULL",slot)
  return story('question:'+key,'discussion',plain,invalid?slot+':replacement':slot,plain,job.created,'insight','note:'+key)
 }
-function quiet(sql,since,now){
+function quiet(sql,since,now,scheduled){
  const job=one(sql,"SELECT id,subject,created,body FROM editorial_jobs WHERE kind='two-hour' AND state='ready' AND created>=? AND created<=? ORDER BY created DESC LIMIT 1",Math.max(since,now-2*HOUR),now)
  if(!job)return
  const item=JSON.parse(job.body),plain=item.buttons?.[0]?.[0]?.copy_text?.text
+ // In scheduled mode only actual headlines may use this older path.
+ if(scheduled&&(item.style==='source'||item.topic?.startsWith('question:')))return
  // The evergreen note only uses the two-hour slot. It never quotes a
  // private draft or inherits the expiry of that draft's news source.
  if(item.style==='source'&&job.created>now-2*HOUR)return reserve(sql,job)
@@ -120,7 +122,7 @@ function quiet(sql,since,now){
  if(base&&base.phase!=='restored'&&plain.includes(h.source)&&clean(plain.replace(/\n/g,' '))&&weight(plain)<=250)
   return {...base,kind:'insight',plain,text:plain+'\n\n'+link,original:plain}
 }
-export function moreCandidates(sql,since,now,newsSince=since){
+export function moreCandidates(sql,since,now,newsSince=since,scheduled=false){
  const lower=Math.max(newsSince,now-6*HOUR)
  const list=[]
  for(const r of sql.exec(`SELECT link,published,draft FROM news_queue
@@ -160,7 +162,7 @@ export function moreCandidates(sql,since,now,newsSince=since){
  }
  const fresh=list.filter(Boolean).sort((a,b)=>b.stamp-a.stamp)
  if(!one(sql,"SELECT 1 FROM news_x WHERE attempted>? AND state IS NOT 'invalid request'",now-2*HOUR)){
-  const insight=quiet(sql,since,now)
+  const insight=quiet(sql,since,now,scheduled)
   if(insight)fresh.push(insight)
  }
  return fresh
