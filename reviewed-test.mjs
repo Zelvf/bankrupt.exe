@@ -112,3 +112,15 @@ for(const row of catalog){
  assert.equal(new Set(row.reports.map(p=>canonical(p.link))).size,row.reports.length)
  assert.equal(row.reviewedAlert,undefined)
 }
+
+const {isBank,isTracked}=await import('./bank-targets.mjs')
+const {ledger}=await import('./research.mjs')
+const exchange=feedRows(repeat).filter(r=>r.org==='Coinbase')
+assert.equal(exchange.length,1)
+assert.equal(isBank(exchange[0]),false)
+assert.equal(isTracked(exchange[0]),true)
+assert.equal(isTracked({...exchange[0],id:'other'}),false)
+assert.equal(exchange[0].reports.length,3)
+assert.equal(ledger(exchange).reported.USD,80000000)
+assert.equal(ledger(exchange).stolen.USD,undefined)
+assert.equal(compareFeed(previous,repeat,Date.parse('2026-12-25T23:35Z')).some(d=>d.incident===exchange[0].id),false)

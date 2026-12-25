@@ -1,8 +1,8 @@
-import {isBank} from './bank-targets.mjs'
+import {isTracked} from './bank-targets.mjs'
 import {actor,byDate,first,indexFor} from './research.mjs'
 export function feedRows(intel){
  if(!intel)return []
- const rows=intel.events.filter(isBank).map(r=>({...r,reports:[]}))
+ const rows=intel.events.filter(isTracked).map(r=>({...r,reports:[]}))
  const map=new Map(rows.map(r=>[r.id,r]))
  for(const p of intel.articles)map.get(p.id)?.reports.push(p)
  return rows.sort(byDate)

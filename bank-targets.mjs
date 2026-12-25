@@ -7,8 +7,13 @@ const location={E4092:['UG'],E2433:['RU'],E911:['PL']}
 const institution=/\b(?:banks?|banco|banca|banque|banking institutions?|hsbc|barclays|citigroup|citibank|santander|jpmorgan(?: chase)?|jp morgan|wells fargo|capital one|bnp paribas|societe generale|unicredit|natwest|lloyds|standard chartered|scotiabank|gtbank|intesa sanpaolo|icbc|rabobank|raiffeisenbank|commerzbank)\b/i
 const unrelated=/\b(?:food|blood|power|river|memory|gene|seed|organ|sperm|cell|tissue|word|question|subject|data|milk|eye|land|water|fuel|battery|bone marrow|community food)\s+banks?\b|\b(?:bank|banking)\s+(?:accounts?|cards?|details|information|credentials|software|vendors?|providers?|malware|trojans?|consultants?|suppliers?|partners?|regulators?|customers?|users?|technology|apps?|insurance)\b/i
 const indirect=/\b(?:supplier|vendor|third[- ]party|service provider|contractor|food bank|blood bank|banking trojan|phishing (?:targets?|campaign)|impersonat\w*)\b/i
+// Only explicitly reviewed exchange cases enter the expanded incident count.
+// Keep bank-only eligibility separate, including other reports on the same firm.
+export function isTracked(r){
+ return isBank(r)||!!(r?.id==='F_coinbase_20261225'&&r.org==='Coinbase'&&r.sector==='Crypto exchange'&&r.verified&&r.websiteOnly)
+}
 export function isBank(r){
- if(!r)return false
+ if(!r||r.sector==='Crypto exchange')return false
  if(r.verified===true&&r.coverage==='Feed')return true
  if(r.coverage==='Archive')return reviewed.has(r.id)||r.id.startsWith('H_')
  if(r.id.startsWith('B_')||r.id==='L27')return true // DataBreaches explicitly identifies targeted banks.
@@ -22,7 +27,7 @@ export function bankTarget(r){
  return {...r,org:named[r.id]||r.org,c:location[r.id]||r.c}
 }
 export function bankAlerts(all,limit=3){
- return all.filter(r=>isBank(r)&&r.date).map(item=>{
+ return all.filter(r=>isTracked(r)&&r.date).map(item=>{
  const first=item.coverage==='Feed'?item.reports.at(-1):null
  return {item,id:item.id,title:first?.title||item.title,date:first?.date,sortDate:first?.date||item.date}
  }).sort((a,b)=>b.sortDate.localeCompare(a.sortDate)||a.id.localeCompare(b.id)).slice(0,limit)
