@@ -36,25 +36,61 @@ const channel=/\b(?:transfers?|transactions?|payments?|payees?|beneficiar\w*|ban
 const paused=/\b(?:halt\w*|suspend\w*|suspension|stop(?:s|ped|ping)?|paus\w*|block\w*|freez\w*|froz\w*|restrict\w*|limit\w*|cap(?:s|ped|ping)?|shut\w*|disable\w*|unavailable|offline|disrupt\w*|outage|down|curb\w*|interrupt\w*|barred|temporarily off|unable to|cannot|on hold)\b/
 const resumed=/\b(?:restor(?:es|ed|ation)|resum(?:es|ed|ption)|reopen(?:s|ed)|reinstated|back (?:up|online|to normal)|lifted|re enabled)\b/
 const denied=/\b(?:denies|denied|refutes|retracted|correction|debunked|disputed account)\b/
+// Publishing hints only. These do not identify victims for the globe, assign
+// a country to a post, or turn a short name into a public assertion.
+function publicationTarget(text,t,bank){
+ if(/インド銀行/.test(t))return 'bankofindia'
+ if(/\bbank of baroda\b/.test(t)||(/\b(?:BOB|BoB)\b/.test(text)&&/\b(?:leak\w*|breach\w*|expos\w*|data|accounts?|banking|cyber\w*)\b/.test(t)))return 'bankofbaroda'
+ if(/\b(?:credit mutuel arkea|arkea|credit akea bank)\b/.test(t))return 'creditmutuelarkea'
+ if(/\b(?:p and s|p s|psb) bank\b/.test(t)&&/\b(?:punjab|sind|kotak|india|indian)\b/.test(t))return 'punjabsindbank'
+ if(/\b(?:third|another|unnamed|an|major|large) indian bank\b/.test(t)&&!t.includes('indian bank ltd'))return 'sectorin'
+ const name=institution(t,bank)
+ if(name)return name
+ if(/\bfidelity international\b/.test(t)||/\bfidelity (?:email|reportedly|warned|clients|customers|disclosed|says|said|was|has)\b/.test(t)&&!t.includes('fidelity bank'))return 'fidelityinternational'
+ if(/\bcoinbase\b/.test(t)&&/\b(?:withdraw\w*|outflows?|pull\w*|moved|drain\w*|eth|usdc)\b/.test(t))return 'coinbaseflows'
+ if(/\b(?:my number portal|mynaportal)\b/.test(t))return 'mynaportal'
+ if(/\b(?:portugal s largest bank|largest bank in portugal|largest portuguese bank)\b/.test(t))return 'ptlargest'
+ // Only group broad roundups if a named institution wasn't identified.
+ if(/\b(?:indian banks|banks (?:in|across) india|india s banks|india s banking (?:sector|system))\b/.test(t)&&
+   !/\b(?:[A-Z][a-z]+ ){1,3}Bank\b/.test(text))return 'sectorin'
+ if(/\b(?:asian banks|banks (?:in|across) asia)\b/.test(t))return 'sectorasia'
+ if(/\b(?:bangladeshi banks|banks in bangladesh)\b/.test(t))return 'sectorbd'
+ // Preserve unfamiliar names when a financial firm leads the sentence.
+ // Require an explicit reporting verb. Do not key on a generic noun or an outlet.
+ const lead=text.replace(/^🚨\s*(?:EARLY REPORT|BREAKING|ALERT|UPDATE)?/u,'')
+  .replace(/\p{Regional_Indicator}/gu,'').trim().replace(/^(?:Reportedly,? |The |A )/i,'')
+ const firm=lead.match(/^([\p{Lu}][\p{L}\d-]*(?: [\p{Lu}][\p{L}\d-]*){0,3})(?:['’]s)? (?:reportedly|says it|was hacked|suffered|disclosed|warned|has suspended|has halted|has resumed)\b/u)?.[1]
+ if(firm&&key(firm).length>=3&&!/\b(?:a|an|the|bank|banks|customers|hackers|reports|attacks|authorities|police|users|investors|funds|services|group|government|regulator|data)\b/i.test(firm))
+  return key(firm)
+ return ''
+}
 export function storyTopic(text,{bank,phase,lane,kind,allowNames=false}={}){
  if(['outlook','discussion','national'].includes(phase))return
  const t=normal(String(text||'').replace(/https?:\/\/\S+/ig,'').replace(/\nFrom \w+ on X\s*$/i,''))
- let org=institution(t,bank)
+ let org=allowNames?publicationTarget(String(text),t,bank):institution(t,bank)
  if(/\bcambodia(?:n)?\b/.test(t)&&/\b(?:khqr|interbank|cross bank|multiple banks|several banks|cambodian banks|banks in cambodia|central bank|national bank)\b/.test(t)&&!org)org='banksinkh'
  if(!org&&allowNames){
   // Unlisted institutions are private matching hints, never public labels.
-  const name=String(text).match(/\b(?:[A-Z][\w’-]+ ){1,4}(?:Bank|Bancorp|Credit Union)\b|\bBank of (?:[A-Z][a-z]+ ?){1,3}\b/u)?.[0]
+  const name=String(text).replace(/^🚨\s*(?:EARLY REPORT|UPDATE|BREAKING|ALERT)?\s*/u,'').match(/\b(?:[A-Z][\w’-]+ ){1,4}(?:Bank|Bancorp|Credit Union)\b|\bBank of (?:[A-Z][a-z]+ ?){1,3}\b|\b(?:Banco|Banque|Banca) (?:\p{Lu}[\p{L}’-]+ ?){1,3}\b/u)?.[0]
   if(name&&!/^(?:The |A |Reports |Central |National |Major |One )?(?:Central |National |Major |Unnamed )?Bank$/i.test(name))org=key(name.replace(/^(?:The|Reportedly|Reports|At) /,''))
  }
  if(!org)return
  const topic=fact=>org+':'+fact
  if(lane==='Check claim'||phase==='correction'||denied.test(t))return topic('response')
- if((phase==='restored'||resumed.test(t))&&!/\b(?:not|partial\w*|plan\w*|yet|expect\w*|working to|will|aims? to|hopes? to)\b/.test(t))return topic('restored')
+ if((phase==='restored'||resumed.test(t))&&!/\b(?:not|being restored|being resumed|currently restoring|partial\w*|plan\w*|yet|expect\w*|working to|will|aims? to|hopes? to)\b/.test(t))return topic('restored')
  if(/\b(?:arrested|arrests|indicted|charged with)\b/.test(t))return topic('arrest')
  if(/\b(?:expanded|revised|additional|increased|newly|raised|lowered)\b/.test(t)&&/\b(?:customers?|records?|accounts?|victims?|clients?|losses)\b/.test(t)&&/\d|additional (?:customers|victims|records)|revised (?:toll|estimate|losses)/.test(t))return topic('scope')
  if(channel.test(t)&&(paused.test(t)||/\b(?:security measures|service notice)\b/.test(t)))return topic('restriction')
  if(/\bransomware\b/.test(t))return topic('ransomware')
  if(/\b(?:breach|leak\w*|expos\w*|data theft|stolen data|data security)\b/.test(t)||kind==='Data exposure')return topic('exposure')
  if(/\b(?:unauthori[sz]ed|suspicious|fraudulent) (?:transfers?|transactions?)\b/.test(t))return topic('transactions')
- if(/\b(?:cyber ?attacks?|cyber incident|security incident|intrusion|hacked)\b/.test(t)||kind==='Cyber incident')return topic('incident')
+ if(/\b(?:cyber ?attacks?|cyber incident|security incident|intrusion|hacked)\b/.test(t)||kind==='Cyber incident'||(allowNames&&['incident','scope','service','restored'].includes(phase)))return topic('incident')
+}
+
+// Different descriptions of the opening event share a publication slot.
+// Retain separate slots for a correction, completed recovery or changed scope.
+const initial=/:(?:restriction|transactions|exposure|ransomware|incident)$/
+export function publicationTopic(text,options={}){
+ const topic=storyTopic(text,{...options,allowNames:true})
+ return topic?.replace(initial,':incident')
 }

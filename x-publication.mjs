@@ -6,7 +6,7 @@ import {initFilm,movieStatus,videoMenu,reserveFilm} from './film/jobs.mjs'
 import {accessForPosting,configured,fingerprint} from './x-oauth.mjs'
 import {resolveAuthors,uploadCard,postReference} from './early-x.mjs'
 import {DAY,recent} from './fresh.mjs'
-import {storyTopic} from './story-topic.mjs'
+import {publicationTopic} from './story-topic.mjs'
 import {covered,recordStory} from './story-ledger.mjs'
 import {withFlags,postIdentity} from './x-flags.mjs'
 import {flag} from './cyber-briefs.mjs'
@@ -91,6 +91,19 @@ function terms(text){
  return [...new Set((text.normalize('NFKD').toLowerCase().match(/[\p{L}\d]+/gu)||[])
   .filter(s=>s.length>2&&!/^(?:and|that|for|the|you|your|what|would|which|should|bank|from|with|reports?|reported|according|breaking|update)$/.test(s)))].sort()
 }
+// Last line of defense for paraphrases without a recognized target. Compare
+// all remaining words, so changing an organization, number or location matters.
+const filler=/^(?:early|reportedly|reporting|said|says|say|has|have|had|was|were|been|after|amid|following|allegedly|alleged|possible|suspected|source|sources|claims|claimed|main)$/
+const variants=new Map([
+ ['suspended','halted'],['paused','halted'],['stopped','halted'],['suspends','halted'],['halts','halted'],
+ ['attacks','attack'],['cyberattacks','attack'],['cyberattack','attack'],['transactions','transfers'],
+ ['clients','customers'],['exposed','leaked'],['compromised','leaked']
+])
+export function coreTerms(list){
+ const words=list.filter(w=>!filler.test(w)&&w!=='cyber').map(w=>variants.get(w)||w)
+ const core=[...new Set(words)].sort()
+ return core.length>=5?core.join(' '):''
+}
 function overlaps(a,b){
  if(!a.length||!b.length)return false
  const n=a.filter(x=>b.includes(x)).length
@@ -126,6 +139,11 @@ export async function dispatchNews(desk,now=Date.now(),render){
   choices.push(...moreCandidates(sql,config.since,now,Math.max(config.since,start)))
   count=choices.length
   const past=sql.exec(`SELECT subject,phase,stamp,terms,attempted,incident,source FROM wire_log JOIN news_x USING(incident) WHERE attempted>?`,now-14*DAY).toArray()
+  const headlines=new Set()
+  for(const r of past){
+   r.words=JSON.parse(r.terms)
+   if(!['outlook','discussion','national','recap'].includes(r.phase))headlines.add(coreTerms(r.words))
+  }
   const menu=choices.length?videoMenu(desk,now):null
   if(menu?.length)prioritizeFilms(choices,menu)
   // If both sources are waiting, give the original article the slot
@@ -149,11 +167,15 @@ export async function dispatchNews(desk,now=Date.now(),render){
      ((item.kind==='article'||r.incident.startsWith('article:'))&&['incident','service'].includes(item.phase)&&['incident','service','scope','restored'].includes(r.phase))||
      (item.phase==='incident'&&['scope','restored'].includes(r.phase))||
      (r.phase==='restored'&&item.phase==='service'&&item.stamp<=r.stamp)))||
-    (r.subject===item.subject||item.kind==='insight')&&overlaps(tokens,JSON.parse(r.terms))))continue
-   const topic=storyTopic(item.plain+' '+item.original,{bank:item.subject,phase:item.phase,allowNames:true})
+    (r.subject===item.subject||item.kind==='insight')&&overlaps(tokens,r.words)))continue
+   const topic=publicationTopic(item.plain,{bank:item.bank||item.subject,phase:item.phase})
+   if(!topic&&!['discussion','outlook','national'].includes(item.phase)){
+    const core=coreTerms(tokens)
+    if(core&&headlines.has(core))continue
+   }
    const hashes=await Promise.all([item.text,item.plain,item.original].map(s=>fingerprint(postIdentity(s))))
    // Recheck after the last await so Telegram and cron cannot race the claim.
-   if(covered(sql,topic,now,item.kind))continue
+   if(covered(sql,topic,now))continue
    const claim=one(sql,`INSERT OR IGNORE INTO news_x
     SELECT ?,?,?,?,?,?,'uncertain',NULL WHERE EXISTS(SELECT 1 FROM news_x_setting WHERE enabled=1 AND owner=? AND since=?)
     AND (? IS NULL OR (SELECT count(*) FROM news_x)<?)
@@ -164,7 +186,7 @@ export async function dispatchNews(desk,now=Date.now(),render){
     RETURNING incident`,item.incident,item.source,...hashes,now,config.owner,config.since,maxAttempts,maxAttempts,now-60000,hashes[0],hashes[1],item.subject,item.phase,now-window,...hashes,now)
    if(!claim)continue
    sql.exec('INSERT INTO wire_log VALUES(?,?,?,?,?,?)',item.incident,item.subject,item.phase,item.kind,item.stamp,JSON.stringify(tokens))
-   recordStory(sql,'auto:'+item.incident,topic,now)
+   recordStory(sql,'event:'+item.incident,topic,now)
    remember(sql,item,now)
    if(reserveFilm(desk,item,menu,now,config.since))return mark('Video queued')
    mark('Submitting '+item.kind)

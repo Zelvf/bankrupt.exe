@@ -5,7 +5,7 @@ import {fingerprint} from '../x-oauth.mjs'
 import {countryCodes} from '../x-flags.mjs'
 import {flag} from '../cyber-briefs.mjs'
 import {earlyCandidate,postReference} from '../early-x.mjs'
-import {storyTopic} from '../story-topic.mjs'
+import {publicationTopic} from '../story-topic.mjs'
 import countries from '../public/countries.json' with {type:'json'}
 const one=(sql,q,...args)=>sql.exec(q,...args).toArray()[0]
 const midnight=t=>Math.floor((t+HOUR)/DAY)*DAY-HOUR
@@ -23,8 +23,7 @@ export function remember(sql,item,now){
    .replace(/\p{Regional_Indicator}/gu,'').replace(/\s+/g,' ').trim()
  if(!text||text.length>300||postReference.test(text)||/https?:|@|[<>]/i.test(text))return
  const cc=Object.keys(countries).find(k=>flag(k)&&item.plain.includes(flag(k)))||countryCodes(text,item.art?.codes?.[0])[0]
- const topic=storyTopic(text,{bank:item.subject,phase:item.phase,allowNames:true})
- const key=/\b(?:BOB|Bank of Baroda)\b/.test(text)&&/leak|breach|expos/i.test(text)?'bankofbaroda:exposure':topic||item.subject+':'+item.phase
+ const key=publicationTopic(text,{bank:item.bank||item.subject,phase:item.phase})||item.subject+':'+item.phase
  sql.exec('INSERT OR IGNORE INTO daily_copy VALUES(?,?,?)',item.incident,now,JSON.stringify({text,cc,early,key}))
 }
 function bootstrap(sql,now){
@@ -57,13 +56,14 @@ function card(r){
   location:geo?[geo[4],geo[3]]:null}
 }
 export function dailyBrief(sql,end){
- const rows=sql.exec(`SELECT n.attempted,n.source,c.body,w.kind FROM daily_copy c
+ const rows=sql.exec(`SELECT n.attempted,n.source,c.body,w.kind,w.phase,w.subject FROM daily_copy c
   JOIN news_x n USING(incident) JOIN wire_log w USING(incident)
   WHERE n.state='sent' AND n.remote IS NOT NULL AND n.attempted>=? AND n.attempted<?
   ORDER BY n.attempted DESC`,end-DAY,end).toArray()
  const byKey=new Map(),seen=new Set()
  for(const row of rows){
   const link=sourceFor(row),r=JSON.parse(row.body)
+  r.key=publicationTopic(r.text,{phase:row.phase,bank:row.subject})||r.key
   const normalized=r.text.toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')
   if(!link||byKey.has(r.key)||seen.has(normalized))continue
   byKey.set(r.key,{...r,...row,link});seen.add(normalized)

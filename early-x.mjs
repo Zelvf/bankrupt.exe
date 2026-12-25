@@ -92,13 +92,13 @@ export function earlyCandidate(row,now){
  const key=eventKey(subject,subject)
  if(!key)return
  const phase=d.cc?'national':/\b(?:denies|denied|refutes|retracted|correction)\b/i.test(text)?'correction':
-  /\b(?:restored|resumed|reopened|back online)\b/i.test(text)&&!/(?:not|partially|planned|yet|expected)\b/i.test(text)?'restored':
+  /\b(?:restored|resumed|reopened|back online)\b/i.test(text)&&!/(?:not|being|partially|planned|yet|expected)\b/i.test(text)?'restored':
   d.lane==='Service notice'?'service':d.label==='update'?'scope':'incident'
  const artwork=/^[\x20-\x7e\u00a0-\u024f‘’“”–—]+$/u.test(text)?text:
   d.cc?'National cyber alert reported':d.sector?'Financial services security report':'Banking security report'
  const plain='🚨 EARLY REPORT\n\n'+text
  if(weight(plain)>280)return
- return {incident:'social:'+row.gid,source:'post:'+row.post,subject:key,phase,stamp:d.published,kind:'social',
+ return {incident:'social:'+row.gid,source:'post:'+row.post,subject:key,bank:d.bank,phase,stamp:d.published,kind:'social',
   original:draft.tweet,plain,text:plain,
   art:{label:'Early report',headline:artwork,stamp:new Date(d.published).toISOString().slice(0,16).replace('T',' '),
    meta:'',codes:d.cc?[d.cc]:[],layout:d.cc||d.sector?1:0}}
