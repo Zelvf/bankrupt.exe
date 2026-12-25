@@ -145,7 +145,8 @@ export async function globe(el,C,choose,tip){
   document.addEventListener('wheel',finishEntry,{capture:true,passive:true})
  }
  const pins=new Map()
- function updatePins({only,pins:labels}){
+ function updatePins({only,pins:labels,reports=new Map()}){
+ for(const [cc,label] of reports)labels.set('@'+cc,label)
  banks=only
  for(const [key,node] of pins)if(!labels.has(key)){node.remove();pins.delete(key)}
  for(const [key,label] of labels){
@@ -154,7 +155,13 @@ export async function globe(el,C,choose,tip){
  node=document.createElement('button')
  node.className='bankPin';node.dataset.country=key;node.hidden=true
  node.innerHTML='<svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2 1 8v1h22V8zM4 10h3v8H4zm6.5 0h3v8h-3zm6.5 0h3v8h-3zM3 19h18v1H3zm-2 2h22v2H1z"/></svg>'
- node.onclick=e=>{e.stopPropagation();tip();choose(key,true)}
+ const early=key.startsWith('@')
+ if(early){
+  node.dataset.country=key.slice(1)
+  node.classList.add('reportPin')
+  node.innerHTML='<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="2" fill="currentColor"/><path d="M6 6a6 6 0 0 0 0 8m8-8a6 6 0 0 1 0 8M3.5 3.5a9 9 0 0 0 0 13m13-13a9 9 0 0 1 0 13"/></svg>'
+ }
+ node.onclick=e=>{e.stopPropagation();tip();choose(early?key.slice(1):key,early?'reports':true)}
  for(const evt of ['pointerdown','pointermove','pointerup','keydown'])node.addEventListener(evt,e=>{e.stopPropagation();tip()})
  el.append(node);pins.set(key,node)
  }
@@ -168,7 +175,12 @@ export async function globe(el,C,choose,tip){
  function positionPins(){
  const occupied=[],visible=new Set()
  const radius=w<450?12:14
- for(const [x,y,k] of marks.filter(m=>pins.has(m[2])).reverse()){
+ const locations=marks.filter(m=>pins.has(m[2])).reverse()
+ for(const key of pins.keys())if(key.startsWith('@')){
+  const p=point(key.slice(1)).applyQuaternion(sphere.quaternion)
+  if(p.z>=.04)locations.push([w/2+p.x*R*z,H/2-p.y*R*z,key])
+ }
+ for(const [x,y,k] of locations){
  if(x<0||x>w||y<0||y>H)continue
  const node=pins.get(k)
  let best=Infinity,px,py
@@ -195,7 +207,7 @@ export async function globe(el,C,choose,tip){
  occupied.push([px,py]);visible.add(k)
  node.hidden=false;node.style.transform='translate3d('+Math.round(px)+'px,'+Math.round(py)+'px,0) translate(-50%,-50%)'
  if(Math.hypot(px-x,py-y)>radius){
- g.beginPath();g.moveTo(x,y);g.lineTo(px,py);g.strokeStyle='#87ffb4b5';g.stroke()
+ g.beginPath();g.moveTo(x,y);g.lineTo(px,py);g.strokeStyle=k.startsWith('@')?'#ffc966a8':'#87ffb4b5';g.stroke()
  }
  }
  for(const [key,node] of pins)if(!visible.has(key))node.hidden=true
