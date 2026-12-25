@@ -98,7 +98,7 @@ export class Desk extends DurableObject{
  coverageReview(this.sql,this.snapshotData())
  this.sql.exec('insert or replace into runs values(?,?)',at,JSON.stringify({slot,at,errors,count,added,revised,events,total:this.sql.exec('select count(*) n from reports').one().n}))
  })
- try{await dispatchNews(this)}catch{wireFailure(this.sql);console.warn('Publishing check deferred')}
+ try{await dispatchNews(this,Date.now(),d=>renderImage(wasm,d))}catch{wireFailure(this.sql);console.warn('Publishing check deferred')}
  this.forecast()
  await publishEdition(this)
  if(configured(this.env)||this.env.TELEGRAM_DRAFTS){

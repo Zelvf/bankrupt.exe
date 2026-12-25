@@ -4,8 +4,7 @@ import {DAY,HOUR} from './fresh.mjs'
 import {canonical} from './incident.mjs'
 import {trustedPublisher} from './verification.mjs'
 import {eventKey} from './news-editor.mjs'
-import {formatDraft} from './draft-format.mjs'
-import {bankAccounts} from './x-rules.mjs'
+import {earlyCandidate} from './early-x.mjs'
 import {flag} from './cyber-briefs.mjs'
 import countries from './public/countries.json' with {type:'json'}
 const one=(sql,q,...args)=>sql.exec(q,...args).toArray()[0]
@@ -58,27 +57,6 @@ function report(s,matched,stamp){
  const scope=stage==='disclosure'&&/\b(?:expanded|revised|additional|more|increased|updated|newly|raised|lowered|notified|notification|now says|now reports)\b/i.test(stem)
  if(!restored&&!scope)return
  return story(org,restored?'restored':'scope','🚨 UPDATE · '+by+'\n'+stem,link,s.tweet,stamp,'update')
-}
-function social(row,stamp){
- const d=JSON.parse(row.body),draft=formatDraft(d)
- if(!draft||d.sector||d.lane==='Check claim'||unsafe.test(d.text)||/\b(?:AI|deepfake|millions?|billions?)\b|\d/i.test(d.text))return
- const source='post:'+row.post
- if(d.cc&&d.spectator&&d.reporter==='spectatorindex'&&countries[d.cc]&&flag(d.cc)){
-  const place=countries[d.cc][0]
-  if(!d.text.includes(place)||!/alert|threat level/i.test(d.text))return
-  return story('country '+d.cc,'national',flag(d.cc)+' The Spectator Index reports that '+place+' has raised its national cyber alert level.',source,draft.tweet,stamp,'social')
- }
- if(!d.bank||!d.text.includes(d.bank)||!clean(d.bank)||/\b(?:no|never|not|denied|denies|rumor|unfounded|retracted|false|mistaken)\b/i.test(d.text))return
- const official=bankAccounts.get(d.reporter)===d.bank
- const publisher=newsroom(d.citation)
- const by=d.reporter==='spectatorindex'?'The Spectator Index':publisher
- if(!official&&!by)return
- if(d.lane==='Service notice'&&/breach|attack|stolen|hacked|theft/i.test(d.text))return
- if(official&&!d.text.startsWith(d.bank+' says'))return
- const phase=recovery.test(d.text)?'restored':d.lane==='Service notice'?'service':'incident'
- if(d.label==='update'&&phase==='incident')return
- const line=official?d.text:publisher?'Source · '+by+'\n'+d.text:'Reported by '+by+' on X\n'+d.text
- return story(d.bank,phase,'🚨 '+line,publisher?publicSource(d.citation):source,draft.tweet,stamp,'social','social:'+row.gid)
 }
 function headline(p,stamp){
  const link=publicSource(p.link)
@@ -135,9 +113,14 @@ export function moreCandidates(sql,since,now,newsSince=since){
  }
  for(const r of sql.exec('SELECT stamp,body FROM post_headlines WHERE stamp BETWEEN ? AND ? ORDER BY stamp DESC LIMIT 80',lower,now).toArray())
   list.push(headline(JSON.parse(r.body),r.stamp))
- for(const r of sql.exec('SELECT a.gid,a.post,c.body FROM research_alerts a JOIN alert_copy c USING(gid) WHERE a.seen BETWEEN ? AND ? ORDER BY a.seen DESC LIMIT 150',lower,now).toArray()){
+ // One candidate per group, only once Telegram has acknowledged at least one delivery.
+ for(const r of sql.exec(`SELECT a.gid,a.post,c.body FROM research_alerts a JOIN alert_copy c USING(gid)
+  WHERE a.seen BETWEEN ? AND ? AND EXISTS(SELECT 1 FROM tg_delivery t WHERE t.state='delivered'
+    AND t.id IN ('research:'||a.gid,'group:research:'||a.gid))
+  AND NOT EXISTS(SELECT 1 FROM news_x n WHERE n.incident='social:'||a.gid OR n.source='post:'||a.post)
+  ORDER BY a.seen DESC LIMIT 150`,lower,now).toArray()){
   const {published}=JSON.parse(r.body)
-  if(eligible(published,newsSince,now))list.push(social(r,published))
+  if(eligible(published,newsSince,now))list.push(earlyCandidate(r,now))
  }
  const fresh=list.filter(Boolean).sort((a,b)=>b.stamp-a.stamp)
  if(!one(sql,"SELECT 1 FROM news_x WHERE attempted>? AND state IS NOT 'invalid request'",now-2*HOUR)){

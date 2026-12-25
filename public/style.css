@@ -630,3 +630,19 @@ dialog::backdrop{background:#00090870;backdrop-filter:blur(2px)}
 .pinLegend{display:flex;gap:7px;align-items:center;color:#eed29c;font:500 11px Space;padding:8px 16px;background:#bb8a1910;border-bottom:1px solid var(--line)}
 .pinLegend svg{color:#ffc36a}
 @media(max-width:460px){#page .sectionTitle{flex-wrap:wrap;gap:8px}#page .sectionTitle .controls{flex-wrap:wrap}}
+
+/* Latest reports keeps the original, interactive X attribution and wording. */
+@media(min-width:941px){#latest:has(.xSlot){min-width:282px}}
+#latest .streamList:has(.xSlot){padding-inline:10px;max-height:clamp(310px,46svh,490px)}
+.wireSocial{padding:10px 0 12px}
+.wireSocial .wireMeta{margin:0 2px 8px;flex-wrap:wrap}
+.wireSocial .extraSources{gap:4px;min-height:24px;justify-content:center;padding:4px 7px}
+.wireBadge.byline{color:#9bffca;background:#123b2b}
+.wireSocial .byline{flex-basis:100%;background:none;padding:0 2px}
+.xSlot{position:relative;height:312px;border-radius:15px;background:#071c16;overflow:hidden}
+.xSlot span{position:absolute;inset:0;display:grid;place-items:center;color:#aedccb;font:13px Space;text-align:center;padding:14px}
+.inlinePost{position:absolute;inset:0;border:0;width:100%;height:100%;opacity:0;pointer-events:none}
+.xSlot.loaded{background:transparent}
+.xSlot.loaded span{display:none}
+.xSlot.loaded iframe{opacity:1;pointer-events:auto}
+.xSlot.failed{height:72px!important}

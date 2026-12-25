@@ -6,7 +6,7 @@ An interactive globe of publicly reported attacks targeting banks. The Three.js 
 
 ## Telegram draft delivery
 
-The scheduled job sends new editorial drafts to the paired private Telegram chat and, when paired, the Bankrupt group. Posting to X requires a manual confirmation. Any current member of the paired Bankrupt group can submit text or a photo with `/tweet` and approve a group preview, including their own. Private previews require the owner. Previews expire within ten minutes. X posting uses account credits. The bot accepts no commands that change the recipient and exposes no webhook. Other users starting the bot cannot subscribe.
+The scheduled job sends new editorial drafts to the paired private Telegram chat and, when paired, the Bankrupt group. Manual submissions to X require confirmation. Scheduled publishing uses the separate owner switch described below. Any current member of the paired Bankrupt group can submit text or a photo with `/tweet` and approve a group preview, including their own. Private previews require the owner. Previews expire within ten minutes. X posting uses account credits. The bot accepts no commands that change the recipient and exposes no webhook. Other users starting the bot cannot subscribe.
 
 The TELEGRAM_DRAFTS Worker secret holds the bot credential, bot username, verified positive private chat ID and pairing timestamp in milliseconds. Pair using a random one-time message from the intended chat, verify the bot identity and match the sender to the chat. Keep the secret outside Git. Delete this secret to stop deliveries. Revoke the credential through BotFather if compromised.
 
@@ -180,3 +180,12 @@ Copy wrangler.example.jsonc to wrangler.jsonc for a separate deployment and chan
 The adapted [EuRepoC Global Dataset of Cyber Incidents](https://zenodo.org/records/14965395) by Kerstin Zettl-Schabath and colleagues is licensed [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Only noncommercial use is covered. The extract selects fields, abbreviates descriptions, normalizes names and dates, groups sectors and preserves up to four HTTPS references. Additional material comes from the FBI, Marks & Spencer and attributed news sources. Check publisher permissions before redistribution.
 
 Country metadata is derived from [world-countries](https://github.com/mledoze/countries) under [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). The derived data is public/countries.json under the same terms. Map geometry is Natural Earth via world-atlas. [Earth image](https://threejs.org/examples/textures/planets/earth_atmos_2048.jpg) and [relief map](https://github.com/turban/webgl-earth/blob/master/images/elev_bump_4k.jpg) are visual references with exaggerated shading. They do not show real-time conditions. Check texture rights before commercial use.
+
+
+### Latest reports and early posts
+
+The All and X posts tabs render original posts in X-hosted frames as they enter view. The panel retains a direct link when embedding is blocked. A Verified source label identifies MarioNawfal, NBCNews and WatcherGuru using an exact stream author rule or matching public oEmbed author and post URLs. This never establishes an attack or increments the incident count.
+
+The scheduled publisher uses the existing owner switch and the same cumulative 100-attempt allowance. A new Kratos summary needs an acknowledged Telegram delivery, a reliable byline, original editorial wording and a source time within six hours. Missing or unsafe drafts stay private. One source ID and one group can be claimed once across both chats. The caption credits the username without an unsolicited mention. The renderer makes one 1600 × 640 graphic. Upload failure allows a text-only attempt. An ambiguous post response stays locked. Do not blindly retry it.
+
+Run `npm run check`, `npm run test:monitor` and `EMBED=1 node latest-test.cjs` before deployment. The browser check reads the public site and X frames. The publishing tests use mocked services.

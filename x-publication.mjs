@@ -1,6 +1,7 @@
 // Only the scheduled Desk calls this publisher. The owner control never takes
 // draft text, an account ID, a source URL, or a backdated activation time.
 import {accessForPosting,configured,fingerprint} from './x-oauth.mjs'
+import {resolveAuthors,uploadCard} from './early-x.mjs'
 import {DAY,recent} from './fresh.mjs'
 import {flag} from './cyber-briefs.mjs'
 import {moreCandidates,verifiedCandidate,publicSource as external} from './x-wire.mjs'
@@ -86,7 +87,7 @@ function overlaps(a,b){
 export function wireFailure(sql,now=Date.now()){
  sql.exec("UPDATE wire_health SET checked=?,result='Publisher check failed' WHERE id=1",now)
 }
-export async function dispatchNews(desk,now=Date.now()){
+export async function dispatchNews(desk,now=Date.now(),render){
  if(!configured(desk.env)||desk.postingNews)return
  const {sql}=desk
  const config=settings(sql)
@@ -100,6 +101,7 @@ export async function dispatchNews(desk,now=Date.now()){
   const total=one(sql,'SELECT count(*) n,max(attempted) last FROM news_x')
   if(total.n>=maxAttempts)return mark('Existing credit allowance reached')
   if(total.last>now-60000)return mark('Spacing posts')
+  await resolveAuthors(desk,now)
   const pending=sql.exec(`SELECT c.* FROM v_cases c WHERE c.created>=? AND c.notice IS NOT NULL
    AND NOT EXISTS(SELECT 1 FROM news_x x WHERE x.incident=c.id) ORDER BY c.created`,Math.max(config.since,now-DAY)).toArray()
   const events=new Map((desk.snapshotData()?.events||[]).map(r=>[r.id,r]))
@@ -112,7 +114,7 @@ export async function dispatchNews(desk,now=Date.now()){
   count=choices.length
   const past=sql.exec(`SELECT subject,phase,stamp,terms,attempted,incident,source FROM wire_log JOIN news_x USING(incident)`).toArray()
   for(const item of choices){
-   const tokens=terms(item.plain)
+   const tokens=terms(item.plain.replace(/^🚨 EARLY REPORT\s+/u,''))
    const window=item.kind==='insight'?20*3600000:14*DAY
    if(past.some(r=>r.source===item.source||r.incident===item.incident||
     (r.subject===item.subject&&r.attempted>now-window&&(r.phase===item.phase||
@@ -131,15 +133,23 @@ export async function dispatchNews(desk,now=Date.now()){
    if(!claim)continue
    sql.exec('INSERT INTO wire_log VALUES(?,?,?,?,?,?)',item.incident,item.subject,item.phase,item.kind,item.stamp,JSON.stringify(tokens))
    mark('Submitting '+item.kind)
-   let state='auth failed',remote=null,pause=null
+   let state='auth failed',remote=null,pause=null,withImage=false
    try{
     const token=await accessForPosting(desk,config.owner)
+    const payload={text:item.text}
+    if(item.art&&render){
+     try{
+      const media=await uploadCard(token,await render(item.art))
+      payload.media={media_ids:[media]}
+      withImage=true
+     }catch{console.warn('Early report image unavailable. Using text only.')}
+    }
     const gate=settings(sql)
     if(!gate?.enabled||gate.since!==config.since||gate.owner!==config.owner)return
     state='uncertain'
     const res=await fetch('https://api.x.com/2/tweets',{method:'POST',redirect:'manual',
       headers:{Authorization:'Bearer '+token,'Content-Type':'application/json','Idempotency-Key':hashes[0]},
-      body:JSON.stringify({text:item.text}),signal:AbortSignal.timeout(15000)})
+      body:JSON.stringify(payload),signal:AbortSignal.timeout(15000)})
     if(res.ok){
      const id=(await res.json())?.data?.id
      if(typeof id==='string'&&/^\d{1,22}$/.test(id)){state='sent';remote=id}
@@ -149,7 +159,7 @@ export async function dispatchNews(desk,now=Date.now()){
     }
    }catch{if(state==='auth failed')pause='Reconnect @Bankruptexe'}
    sql.exec('UPDATE news_x SET state=?,remote=? WHERE incident=?',state,remote,item.incident)
-   mark(item.kind+' · '+state)
+   mark(item.kind+(item.art?(withImage?' + image':' text only'):'')+' · '+state)
    if(pause)sql.exec('UPDATE news_x_setting SET enabled=0,reason=? WHERE since=?',pause,config.since)
    return
   }

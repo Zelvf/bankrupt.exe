@@ -17,16 +17,38 @@ initX(sql);initTelegram(sql)
 const t=Date.now(),env={X_CLIENT_ID:'test',X_CLIENT_SECRET:'test',X_OWNER_KEY:'f'.repeat(64)}
 const storage={get:async k=>data.get(k),delete:async k=>data.delete(k),put:async(k,v)=>data.set(k,v)}
 const desk={sql,env,ctx:{storage},snapshotData:()=>({events:publicCases(sql)}),xAuto:on=>controlPublication(desk,on,t)}
-const sent=[]
+const sent=[],media=[]
+let uploaded=0
+let withImage=false
+let author='WatcherGuru'
+import {updatesForNews} from './live-news.mjs'
+import {authorFor} from './early-x.mjs'
+import {renderImage} from './art/render.mjs'
+import {readFileSync} from 'node:fs'
+const wasm=await WebAssembly.compile(readFileSync('node_modules/@resvg/resvg-wasm/index_bg.wasm'))
 let mode='ok'
 globalThis.fetch=async(url,opts)=>{
+ if(url.startsWith('https://publish.x.com/oembed?')){
+  const id=new URL(url).searchParams.get('url').split('/').pop()
+  return Response.json({url:'https://x.com/'+author+'/status/'+id,author_url:'https://x.com/'+(id==='906'?'Other':author),html:'untrusted'})
+ }
+ if(url.endsWith('/media/upload')){
+  uploaded++
+  const picture=opts.body.get('media')
+  assert.equal(picture.type,'image/png')
+  assert.ok(picture.size>10000)
+  assert.equal(opts.body.get('media_category'),'tweet_image')
+  if(uploaded===2)return new Response(null,{status:503})
+  return Response.json({data:{id:'981'}})
+ }
  if(url.endsWith('/oauth2/token'))return Response.json({access_token:'access',refresh_token:'refresh',expires_in:7200,scope:'offline.access tweet.read tweet.write media users.read'})
  if(url.endsWith('/users/me'))return Response.json({data:{id:'1234',username:'Bankruptexe'}})
  assert.equal(url,'https://api.x.com/2/tweets')
  assert.equal(opts.redirect,'manual')
  assert.equal(opts.headers.Authorization,'Bearer access')
  const body=JSON.parse(opts.body)
- assert.deepEqual(Object.keys(body),['text'])
+ if(body.media)media.push(body.media)
+ assert.deepEqual(Object.keys(body),body.media?['text','media']:['text'])
  sent.push(body.text)
  if(mode==='timeout')throw Error('Uncertain response')
  if(mode==='credits')return Response.json({}, {status:402})
@@ -104,7 +126,7 @@ const ingestReport=(org,domain,path,stage='incident',text='',matched=null,stamp=
  s.tweet=text;s.stage=stage
  sql.exec('INSERT INTO v_signals VALUES(?,?,?,?,?)',s.article.link,org,stamp,JSON.stringify(s),matched)
 }
-const dispatch=async()=>{tick+=65000;await Promise.all([dispatchNews(desk,tick),dispatchNews(desk,tick)])}
+const dispatch=async()=>{tick+=65000;await Promise.all([dispatchNews(desk,tick,withImage?d=>renderImage(wasm,d):null),dispatchNews(desk,tick)])}
 ingestReport('River Bank','reuters.com','old','incident','',null,tick-1000)
 ingestReport('False Bank','reuters.com.attacker.example','rumour')
 ingestReport('North Bank','reuters.com','reprint')
@@ -131,23 +153,54 @@ await dispatch()
 assert.equal(sent.length,6)
 const bank={bank:'Maybank',lane:'Service notice',kind:'Service notice',reporter:'MyMaybank',
  copy:{text:'Maybank says it has temporarily suspended transfers as a precaution.',label:'alert',reason:'notice'}}
-function lead(id,extra){
- queueAlerts(sql,[{...bank,gid:String(id),post:String(id),seen:tick,published:tick,...extra}],tick)
+function lead(id,extra,delivered=true){
+ queueAlerts(sql,[{...bank,gid:String(id),post:String(id),seen:tick,published:tick,edited:true,byline:'MyMaybank',...extra}],tick)
+ if(delivered)for(const prefix of ['','group:'])sql.exec("INSERT INTO tg_delivery VALUES(?,?,'delivered',0,1)",prefix+'research:'+id,tick)
 }
-lead(613,{reporter:'Fake'})
+lead(613,{reporter:'Fake',edited:false})
+lead(612,{},false)
+assert.equal(await authorFor('906'),undefined)
+author='Bankruptexe'
+assert.equal(await authorFor('907'),undefined)
+author='WatcherGuru'
 lead(614,{lane:'Check claim'})
 lead(615,{published:tick-86400000})
 await dispatch()
 assert.equal(sent.length,6)
+withImage=true
 lead(616,{})
 await dispatch()
 assert.equal(sent.length,7)
 assert.ok(sent.at(-1).includes('Maybank says')&&!sent.at(-1).includes('x.com'))
-lead(617,{spectator:true,reporter:'spectatorindex',kind:'Sector context',cc:'SG',bank:undefined,lane:'Context',
+assert.deepEqual(media,[{media_ids:['981']}])
+assert.equal(sent.at(-1),'🚨 EARLY REPORT\n\nMaybank says it has temporarily suspended transfers as a precaution.\n\nFrom MyMaybank on X')
+lead(617,{byline:'spectatorindex',spectator:true,reporter:'spectatorindex',kind:'Sector context',cc:'SG',bank:undefined,lane:'Context',
  copy:{text:'The Spectator Index reports a higher national cyber alert level in Singapore.',label:'alert',reason:'attribution'}})
 await dispatch()
 assert.equal(sent.length,8)
-assert.match(sent.at(-1),/Spectator Index reports that Singapore/)
+assert.match(sent.at(-1),/Spectator Index reports a higher national cyber alert level in Singapore/)
+assert.match(sent.at(-1),/From spectatorindex on X$/)
+assert.equal(uploaded,2)
+assert.equal(media.length,1)
+lead(618,{byline:undefined,reporter:undefined,bank:undefined,lane:'Unverified lead',kind:'Data exposure',
+ copy:{text:'Customer details at Example Bank were reportedly exposed.',label:'alert',reason:'attribution'}})
+lead(619,{byline:'NBCNews',reporter:undefined,bank:undefined,lane:'Unverified lead',kind:'Data exposure',
+ copy:{text:'Example Bank reportedly had customer data exposed.',label:'alert',reason:'attribution'}})
+await dispatch()
+await dispatch()
+assert.equal(sent.length,9)
+assert.match(sent.at(-1),/^🚨 EARLY REPORT.*From (WatcherGuru|NBCNews) on X$/s)
+assert.doesNotMatch(sent.at(-1),/@|https|quote|unconfirmed/i)
+const feed=updatesForNews(sql,tick)
+for(const name of ['WatcherGuru','NBCNews']){
+ const row=feed.find(x=>x.verifiedSource===name)
+ assert.equal(row.unconfirmed,true)
+ assert.ok(row.link.startsWith('https://x.com/'+name+'/status/'))
+ assert.ok(!JSON.stringify(row).includes('reportedly'))
+}
+assert.equal(media.length,2)
+assert.equal(uploaded,3)
+console.log('Attribution, dual delivery, no quote, image, fallback and same-bank deduplication passed.')
 const hr=3600000
 const quiet=(topic,text,checked=true)=>{
  const item={topic:'question:'+topic,expires:tick+2*hr,style:'checked',autoChecked:checked,buttons:[[{copy_text:{text}}]]}
@@ -155,25 +208,25 @@ const quiet=(topic,text,checked=true)=>{
 }
 quiet('Card security','Would you trust a card freeze that showed no timestamp?')
 await dispatch()
-assert.equal(sent.length,8)
+assert.equal(sent.length,9)
 tick+=2*hr
 quiet('Card controls','Would you freeze a card if the app could not tell you which payments it would block?',false)
 await dispatch()
-assert.equal(sent.length,8)
+assert.equal(sent.length,9)
 const insight='A fraud alert arrives on a locked phone. How much information should the screen reveal?'
 quiet('Privacy',insight)
 await dispatch()
-assert.equal(sent.length,9)
+assert.equal(sent.length,10)
 assert.equal(sent.at(-1),insight)
 tick+=2*hr
 quiet('Other',insight)
 await dispatch()
-assert.equal(sent.length,9)
+assert.equal(sent.length,10)
 const manual='Which details should a bank show when warning you about an unfamiliar device?'
 quiet('Device alerts',manual)
 sql.exec("INSERT INTO tg_publish(id,digest,state,expires) VALUES('manual',?,'pending',?)",await fingerprint(manual),tick+2*hr)
 await dispatch()
-assert.equal(sent.length,9)
+assert.equal(sent.length,10)
 assert.equal(publicationStatus(sql).check.result,'Already covered or pending')
 assert.ok(moreCandidates(sql,t,tick).some(x=>x.kind==='insight'))
 tick+=2*hr
@@ -181,21 +234,21 @@ quiet('Private fallback','This private draft must never be published, even if th
 sql.exec("UPDATE editorial_jobs SET body=json_set(body,'$.style','source') WHERE created=?",tick)
 sql.exec("UPDATE editorial_jobs SET body=json_set(body,'$.expires',?) WHERE created=?",tick-1,tick)
 await dispatch()
-assert.equal(sent.length,10)
+assert.equal(sent.length,11)
 assert.match(sent.at(-1),/useful status page/)
 assert.ok(!sent.at(-1).includes('private draft'))
 await dispatch()
-assert.equal(sent.length,10)
+assert.equal(sent.length,11)
 tick+=2*hr
 quiet('Other private fallback','Do not publish this either.',false)
 sql.exec("UPDATE editorial_jobs SET body=json_set(body,'$.style','source') WHERE created=?",tick)
 await dispatch()
-assert.equal(sent.length,11)
+assert.equal(sent.length,12)
 assert.match(sent.at(-1),/losing your phone abroad/)
-for(let i=0;i<89;i++)sql.exec("INSERT INTO news_x(incident,attempted,state) VALUES(?,?,'sent')",'prior:'+i,t)
+for(let i=0;i<88;i++)sql.exec("INSERT INTO news_x(incident,attempted,state) VALUES(?,?,'sent')",'prior:'+i,t)
 ingestReport('Off Bank','reuters.com','overbudget')
 await dispatch()
-assert.equal(sent.length,11)
+assert.equal(sent.length,12)
 assert.equal(publicationStatus(sql).enabled,false)
 assert.equal(publicationStatus(sql).attempts,100)
 console.log('Breaking, social, updates, quiet slots, linked evidence, cross-channel collisions and actual 100-attempt ceiling passed.')

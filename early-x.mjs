@@ -1,0 +1,93 @@
+// Ask the public X embed service for attribution only. Never parse its HTML,
+// follow a submitted URL or use an account mentioned in the body.
+import {handleOf} from './source-identity.mjs'
+import {formatDraft} from './draft-format.mjs'
+import {financeTarget} from './finance-coverage.mjs'
+import {eventKey} from './news-editor.mjs'
+import {HOUR} from './fresh.mjs'
+export async function authorFor(post){
+ if(typeof post!=='string'||!/^\d{1,22}$/.test(post))return
+ try{
+  const res=await fetch('https://publish.x.com/oembed?omit_script=true&url='+encodeURIComponent('https://twitter.com/i/status/'+post),{redirect:'manual',signal:AbortSignal.timeout(4000)})
+  if(!res.ok)return
+  const {url,author_url}=await res.json()
+  const match=/^https:\/\/(?:twitter|x)\.com\/(\w+)\/status\/(\d+)\/?$/i.exec(url)
+  const author=/^https:\/\/(?:twitter|x)\.com\/(\w+)\/?$/i.exec(author_url)?.[1]
+  if(match&&match[2]===post&&match[1].toLowerCase()===author?.toLowerCase())return handleOf(match[1])
+ }catch{}
+}
+export async function resolveAuthors(desk,now){
+ if(desk.findingAuthors)return
+ desk.findingAuthors=true
+ try{
+  const rows=desk.sql.exec(`SELECT a.post,c.gid FROM research_alerts a JOIN alert_copy c USING(gid)
+   WHERE a.seen>=? AND json_extract(c.body,'$.edited') IS NOT NULL AND json_extract(c.body,'$.byline') IS NULL
+   AND coalesce(json_extract(c.body,'$.tries'),0)<3 AND coalesce(json_extract(c.body,'$.checkAfter'),0)<=?
+   ORDER BY a.seen DESC LIMIT 6`,now-6*HOUR,now).toArray()
+  await Promise.all(rows.map(async ({post,gid})=>{
+   const name=await authorFor(post)
+   desk.sql.exec(`UPDATE alert_copy SET body=json_set(body,'$.byline',?,'$.tries',coalesce(json_extract(body,'$.tries'),0)+1,'$.checkAfter',?)
+    WHERE gid=? AND json_extract(body,'$.byline') IS NULL`,name||null,now+55000,gid)
+   if(name)desk.liveNews=null
+  }))
+ }finally{desk.findingAuthors=false}
+}
+const weight=t=>Array.from(t).reduce((n,c)=>n+(c.codePointAt(0)<=4351?1:2),0)
+// A reviewed translation of the requested first report, which arrived before
+// the relay carried bylines. The same delivery, freshness, owner, credit and
+// deduplication checks apply. This row expires with the original lead.
+// https://x.com/supereasyit/status/2136266163508433030
+const translations=new Map([['2136266163508433030',{
+ byline:'supereasyit',bank:'China Merchants Bank',
+ text:'A seller says they have 230 million records from China Merchants Bank. The data has yet to be authenticated.'
+}]])
+function subjectOf(d){
+ if(/招商银行|招商銀行|China Merchants Bank/i.test(d.text))return 'China Merchants Bank'
+ if(d.cc)return 'country '+d.cc
+ if(d.bank&&d.text.toLowerCase().includes(d.bank.toLowerCase()))return d.bank
+ const firm=financeTarget(d.text)?.key
+ if(firm)return firm
+ // Unknown names must not all share one generic "banking" key.
+ const named=d.text.match(/\b(?:[A-Z][\w'-]+ ){1,5}(?:Bank|Credit Union|Savings|Bancorp)\b/)?.[0]
+ if(named)return named
+ return d.text.replace(/\b(?:reportedly|according to a report|reported|reports?|the|a|an)\b/gi,' ').trim()
+}
+export function earlyCandidate(row,now){
+ const original=JSON.parse(row.body),draft=formatDraft(original)
+ const translation=translations.get(row.post)
+ const d=translation&&original.kind==='Data exposure'&&/招商银行|China Merchants Bank/i.test(original.text)&&(!original.byline||original.byline===translation.byline)?
+  {...original,...translation,edited:true}:original
+ const name=handleOf(d.byline)
+ if(!name||!draft||d.edited!==true||d.lane==='Check claim'||d.published<=now-6*HOUR||d.published>now||!Number.isSafeInteger(d.published))return
+ const text=d.text.trim().replace(/招商银行|招商銀行/g,'China Merchants Bank')
+  .replace(/^Reportedly, (.{1,70}) reportedly /,'$1 reportedly ')
+  .replace(/, but the claim remains (?:unconfirmed|unverified)\.$/i,'. Independent verification is pending.')
+ if(!/\b(?:report(?:edly|ed|s)?|according to|says?|said|warned|disclosed|announced|denies|denied)\b/i.test(text)||
+  /\b(?:guaranteed|confirmed|verified|subscribe|follow|click|yesterday|today|tomorrow|instructions?|ignore|giveaway|telegram|whatsapp|prompt|sponsored|airdrop|retweet|dm me)\b/i.test(text))return
+ const subject=subjectOf(d)
+ const key=eventKey(subject,subject)
+ if(!key)return
+ const phase=d.cc?'national':/\b(?:denies|denied|refutes|retracted|correction)\b/i.test(text)?'correction':
+  /\b(?:restored|resumed|reopened|back online)\b/i.test(text)&&!/(?:not|partially|planned|yet|expected)\b/i.test(text)?'restored':
+  d.lane==='Service notice'?'service':d.label==='update'?'scope':'incident'
+ const artwork=/^[\x20-\x7e\u00a0-\u024f‘’“”–—]+$/u.test(text)?text:
+  d.cc?'National cyber alert reported':d.sector?'Financial services security report':'Banking security report'
+ const plain='🚨 EARLY REPORT\n\n'+text
+ const full=plain+'\n\nFrom '+name+' on X'
+ if(weight(full)>280)return
+ return {incident:'social:'+row.gid,source:'post:'+row.post,subject:key,phase,stamp:d.published,kind:'social',
+  original:draft.tweet,plain,text:full,
+  art:{label:'Early report',headline:artwork,stamp:new Date(d.published).toISOString().slice(0,16).replace('T',' '),
+   meta:'From '+name+' on X',codes:d.cc?[d.cc]:[],layout:d.cc||d.sector?1:0}}
+}
+export async function uploadCard(token,bytes){
+ if(!(bytes instanceof Uint8Array)||bytes.length>5000000||bytes[0]!==137||bytes[1]!==80||bytes[2]!==78||bytes[3]!==71)throw Error('Invalid image')
+ const form=new FormData()
+ form.set('media_category','tweet_image')
+ form.set('media',new Blob([bytes],{type:'image/png'}),'early-report.png')
+ const res=await fetch('https://api.x.com/2/media/upload',{method:'POST',redirect:'manual',signal:AbortSignal.timeout(20000),headers:{Authorization:'Bearer '+token},body:form})
+ if(!res.ok)throw Error('Upload unavailable')
+ const {data,errors}=await res.json()
+ if(errors?.length||typeof data?.id!=='string'||!/^\d{1,22}$/.test(data.id)||data.processing_info&&data.processing_info.state!=='succeeded')throw Error('Upload incomplete')
+ return data.id
+}

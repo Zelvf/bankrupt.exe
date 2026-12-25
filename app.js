@@ -1,3 +1,4 @@
+import {watchPosts,refreshList} from './inline-posts.mjs'
 import {liveReports,postId} from './reports.mjs'
 import {profiles} from './profiles.mjs'
 import {historical} from './history.mjs'
@@ -532,7 +533,8 @@ function render(sync=true){
 }
 let streamMode='all'
 const currentReports=(archive=false)=>liveReports(data.updates||[],news,f,C,fields,archive)
-const reportBadge=r=>r.unconfirmed?'<span class="wireBadge">Unconfirmed</span>':'<span class="wireBadge known">'+esc(r.label||r.item?.confidence||'Report')+'</span>'
+const authorBadge=r=>r?.verifiedSource?'<span class="wireBadge byline" title="Author matched by Bankrupt.exe. The report is assessed separately.">Verified source · @'+esc(r.verifiedSource)+'</span>':''
+const reportBadge=r=>r.unconfirmed?'<span class="wireBadge" title="Awaiting independent confirmation">Early report</span>':'<span class="wireBadge known">'+esc(r.label||r.item?.confidence||'Report')+'</span>'
 const sourceLinks=r=>(r.references||[]).map(x=>external(x.link,x.source)).join(' ')
 const embedButton=r=>postId(r.link)?btn('readx:'+postId(r.link),'Read post','link'):''
 function storyLinks(r){
@@ -541,16 +543,14 @@ function storyLinks(r){
   (rest?'<details class="moreSources"><summary>'+r.also.length+' more on this topic</summary>'+rest+'</details>':'')
 }
 function liveStory(r){
- return '<article class="story liveStory"><div class="meta">'+esc(r.source)+' · '+time(r.date)+' '+reportBadge(r)+'</div><h2>'+(r.cc?flag(r.cc)+' ':'')+esc(r.title)+'</h2>'+(r.detail?'<p>'+esc(r.detail)+'</p>':'')+storyLinks(r)+'</article>'
+ return '<article class="story liveStory"><div class="meta">'+esc(r.source)+' · '+time(r.date)+' '+reportBadge(r)+' '+authorBadge(r)+'</div><h2>'+(r.cc?flag(r.cc)+' ':'')+esc(r.title)+'</h2>'+(r.detail?'<p>'+esc(r.detail)+'</p>':'')+storyLinks(r)+'</article>'
 }
 function readPost(id){
  if(!/^\d{1,22}$/.test(id))return
  const r=currentReports(true).find(p=>[p,...p.also,...p.references||[]].some(x=>postId(x.link)===id))
  if(!r)return
  const src=[r,...r.also,...r.references||[]].find(x=>postId(x.link)===id)
- // Load X only after an explicit request. Keep a direct link even when
- // the source has disabled embeds or the reader blocks third-party content.
- modal(r.title,reportBadge(r)+' '+external(src.link,'Open original on X')+
+ modal(r.title,reportBadge(r)+' '+authorBadge(src)+' '+external(src.link,'Open original on X')+
   '<iframe title="Original X post" class="wireEmbed" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" src="https://platform.twitter.com/embed/Tweet.html?theme=dark&amp;dnt=true&amp;id='+id+'"></iframe>'+
   (r.detail?'<p>'+esc(r.detail)+'</p>':'')+storyLinks(r))
 }
@@ -577,25 +577,33 @@ function latestPanel(preserve=false){
   const title=(k?flag(k)+' ':'')+esc(r.title)
   const source=r.social?'X':r.source||'Source'
   const other=r.also?.length||r.references?.length||0
+  if(id&&r.social){
+   const expand=btn(action,icon('Maximize',13)+(other?' +'+other:''),'extraSources','Expand post and sources')
+   return '<article class="wireItem wireSocial" data-key="'+esc(r.link)+'"><div class="wireMeta">'+reportBadge(r)+external(r.link,'X')+expand+time(r.date)+authorBadge(r)+'</div>'+
+    '<div class="xSlot" data-post="'+id+'"><span>Loading post from X…</span></div></article>'
+  }
   return '<article class="wireItem" data-key="'+esc(r.id||r.link)+'">'+btn(action,title,'wireTitle')+
    '<div class="wireMeta">'+reportBadge(r)+(r.link?external(r.link,source):'')+
    (other?btn(action,'+'+other,'extraSources','More sources'):'')+(r.date?time(r.date):'')+'</div></article>'
  }).join('')
  const tabs=[['all','All'],['x','X posts'],['cases','Incidents']].map(([k,v])=>'<button data-a="stream:'+k+'" aria-pressed="'+(streamMode===k)+'">'+v+'</button>').join('')
- html('#latest','<div class="line"><h2>Latest reports</h2><div class="row">'+tool('banklist','Search','Find a bank')+tool('desk:brief','Newspaper','Daily briefing')+'</div></div>'+
+ const markup='<div class="line"><h2>Latest reports</h2><div class="row">'+tool('banklist','Search','Find a bank')+tool('desk:brief','Newspaper','Daily briefing')+'</div></div>'+
   '<div class="streamTabs" role="group" aria-label="Report sources">'+tabs+'</div>'+
   (streamMode!=='cases'&&early.some(r=>r.cc)?'<div class="pinLegend">'+icon('Radio',14)+' Amber markers open reports</div>':'')+
   '<div class="streamList" tabindex="0" role="region" aria-label="Latest reports, newest first">'+(rows||(streamMode==='x'?'<p>No matching X reports in the last 24 hours.</p>':empty()))+'</div>'+
-  btn(streamMode==='cases'?'allbanks':'fullfeed', (streamMode==='cases'?'All bank incidents':streamMode==='x'?'More social posts':'All news and sources')+' '+icon('ArrowRight',16),'more'))
+  btn(streamMode==='cases'?'allbanks':'fullfeed', (streamMode==='cases'?'All bank incidents':streamMode==='x'?'More social posts':'All news and sources')+' '+icon('ArrowRight',16),'more')
+ if(preserve&&before)refreshList(before,markup)
+ else html('#latest',markup)
  const list=$('#latest .streamList')
+ watchPosts(list)
  list.scrollTop=top
  if(anchor?.dataset.key){
   const row=[...list.children].find(x=>x.dataset.key===anchor.dataset.key)
   if(row)list.scrollTop+=row.getBoundingClientRect().top-list.getBoundingClientRect().top-offset
  }
- if(key){
+ if(key&&!active.isConnected){
   const row=[...list.children].find(x=>x.dataset.key===key)
-  row?.querySelector(active.tagName==='A'?'a':'.wireTitle')?.focus({preventScroll:true})
+  row?.querySelector(active.tagName==='A'?'a':'.wireTitle,.extraSources')?.focus({preventScroll:true})
  }
 }
 function report(p,d,global=false){

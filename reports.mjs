@@ -1,6 +1,6 @@
 // One manually checked cross-reference, with the original publication times.
 // It remains searchable in News after leaving the rolling 24-hour panel.
-export const diasReport={social:true,cc:'GR',source:'X · @MarioNawfal',date:'2026-12-24T22:30:02.209Z',
+export const diasReport={verifiedSource:'MarioNawfal',social:true,cc:'GR',source:'X · @MarioNawfal',date:'2026-12-24T22:30:02.209Z',
  link:'https://x.com/MarioNawfal/status/2136227929348620729',label:'Payment network',topic:'GR-DIAS-20261221',
  title:'Greece’s DIAS payment network reported a data leak. Payments continued.',
  detail:'DIAS said names, phone numbers, tax IDs and IBANs were exposed. It reported no loss of funds or change to account balances.',
@@ -43,7 +43,7 @@ export function liveReports(updates,news,f,C,fields,archive=false,now=Date.now()
   const search=[title,p.title,p.source,p.label,p.link,C[p.cc]?.[0],...(p.references||[]).map(x=>x.source)].join(' ').toLowerCase()
   if(f.q&&!search.includes(f.q.toLowerCase().trim()))continue
   used.add(id)
-  const key=p.topic||[p.cc,p.social?'x':'news',title.toLowerCase().replace(/[^\p{L}\d]/gu,'')].join('|')
+  const key=p.topic||(p.social&&(!p.cc||p.verifiedSource||/^Banking ·/.test(title))?id:null)||[p.cc,p.social?'x':'news',title.toLowerCase().replace(/[^\p{L}\d]/gu,'')].join('|')
   if(byTopic.has(key))byTopic.get(key).also.push(p)
   else byTopic.set(key,{...p,title,also:[],supplement:!p.social,unconfirmed:p.unconfirmed??(p.social&&!p.label)})
  }

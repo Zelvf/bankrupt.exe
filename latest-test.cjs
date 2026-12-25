@@ -28,6 +28,16 @@ const root='https://bankruptdotexe.xyz'
  await p.waitForSelector('.reportPin[data-country="GR"]',{state:'attached'})
  const total=await p.innerText('#summary .big')
  console.log('Counts',total,await p.locator('.reportPin').count(),await p.locator('.wireItem').count(),(await p.innerText('#latest')).slice(0,310))
+ if(live||process.env.EMBED){
+  const first=p.locator('.xSlot.loaded').first()
+  await first.waitFor({timeout:16000})
+  assert.ok(await p.locator('.inlinePost').count()<=5)
+  const post=first.frameLocator('iframe').locator('article').first()
+  assert.ok((await post.innerText()).length>40)
+  assert.ok((await first.boundingBox()).height>130)
+  if(process.env.SHOT)await p.locator('#latest').screenshot({path:process.env.SHOT+'auto.png'})
+  console.log('Original post displayed without a click')
+ }
  const links=await p.locator('.wireMeta a').evaluateAll(el=>el.map(a=>a.href))
  assert.equal(links.length,new Set(links).size)
  assert.ok(links.every(x=>x.startsWith('https://')))
@@ -51,6 +61,14 @@ const root='https://bankruptdotexe.xyz'
  assert.match(await p.innerText('#detail'),/DIAS/)
  await outside('#detail')
  await p.click('[data-a="stream:x"]')
+ const mario=p.locator('.wireItem[data-key*="2136227929348620729"]')
+ await mario.scrollIntoViewIfNeeded()
+ assert.match(await mario.innerText(),/Verified source · @MarioNawfal/)
+ if(live||process.env.EMBED){
+  await mario.locator('.xSlot.loaded').waitFor({timeout:16000})
+  await mario.frameLocator('.inlinePost').getByText(/GREECE|DIAS/i).first().waitFor()
+  if(process.env.SHOT)await p.locator('#latest').screenshot({path:process.env.SHOT+'mario.png'})
+ }
  await p.click('[data-a="readx:2136227929348620729"]')
  assert.equal(await p.locator('#detail a[href*="MarioNawfal"]').count()>0,true)
  assert.match(await p.innerText('#detail'),/Kathimerini/)
@@ -69,7 +87,7 @@ const root='https://bankruptdotexe.xyz'
  if(!live){
   await p.evaluate(()=>window.dispatchEvent(new Event('online')))
   await p.waitForSelector('[data-a="readx:12345678"]')
-  assert.match(await p.innerText('.wireItem:first-child'),/Unconfirmed/)
+  assert.match(await p.innerText('.wireItem:first-child'),/Early report/)
   assert.equal(await p.innerText('#summary .big'),total)
  }
  for(const width of [1556,1280,960,768,390,320]){
