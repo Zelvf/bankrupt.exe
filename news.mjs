@@ -1,3 +1,4 @@
+import {keepEarly} from './early-reports.mjs'
 import {initCoverage,monitorFeeds} from './coverage.mjs'
 import {readPDF} from './direct.mjs'
 import {keepHeadline} from './post-headlines.mjs'
@@ -15,6 +16,7 @@ export function initNews(sql){
  CREATE INDEX IF NOT EXISTS news_state ON news_queue(state,resume);
  CREATE INDEX IF NOT EXISTS news_titles ON news_queue(titlekey);
  CREATE INDEX IF NOT EXISTS news_events ON news_queue(event,ready);
+ CREATE TABLE IF NOT EXISTS early_reports(link TEXT PRIMARY KEY,stamp INTEGER,body TEXT);
  CREATE TABLE IF NOT EXISTS post_headlines(link TEXT PRIMARY KEY,stamp INTEGER,body TEXT);
  CREATE INDEX IF NOT EXISTS post_stamp ON post_headlines(stamp);
  CREATE TABLE IF NOT EXISTS post_picks(room TEXT,topic TEXT,seen INTEGER,turn INTEGER,style TEXT,PRIMARY KEY(room,topic));
@@ -31,7 +33,8 @@ export function stageNews(sql,world,now=Date.now()){
  sql.exec("UPDATE news_queue SET state='failed',body=NULL WHERE state='pending' AND tries>=3 AND resume<=?",now)
  sql.exec("DELETE FROM post_headlines WHERE stamp<=? AND (link NOT LIKE 'national-alert:%' OR stamp<=?)",now-24*hour,now-48*hour)
  sql.exec('DELETE FROM post_picks WHERE seen<=?',now-48*hour)
- for(const item of world.headlines||[])keepHeadline(sql,item,now)
+ sql.exec('DELETE FROM early_reports WHERE stamp<=?',now-24*hour)
+ for(const item of world.headlines||[]){keepHeadline(sql,item,now);keepEarly(sql,item,now)}
  monitorFeeds(sql,world.checks,now)
  for(const c of world.checks){
   sql.exec(`INSERT INTO news_feeds VALUES(?,?,?,?,?) ON CONFLICT(source) DO UPDATE SET
@@ -45,6 +48,7 @@ export function stageNews(sql,world,now=Date.now()){
   const oldest=item.direct||item.recovered?now-30*24*hour:world.since
   if(!(published>=oldest&&published<=now))continue
   keepHeadline(sql,item,now)
+  keepEarly(sql,item,now)
   const key=item.title.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')
   if(!key||one(sql,'SELECT 1 FROM news_queue WHERE link=?',item.link)||one(sql,'SELECT 1 FROM coverage_history WHERE link=?',item.link))continue
   const duplicate=one(sql,'SELECT 1 FROM news_queue WHERE titlekey=?',key)

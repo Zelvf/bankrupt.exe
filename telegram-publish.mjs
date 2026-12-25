@@ -101,14 +101,14 @@ async function upload(c,token,file){
  const r=await botCall(c,'getFile',{file_id:file})
  const path=r.result?.file_path
  if(!r.ok||!/^photos\/[\w-]+\.jpe?g$/i.test(path)||r.result.file_size>5000000)throw Error()
- const response=await fetch('https://api.telegram.org/file/bot'+c.token+'/'+path,{redirect:'error',signal:AbortSignal.timeout(15000)})
+ const response=await fetch('https://api.telegram.org/file/bot'+c.token+'/'+path,{redirect:'manual',signal:AbortSignal.timeout(15000)})
  if(!response.ok||Number(response.headers.get('content-length'))>5000000)throw Error()
  const bytes=new Uint8Array(await response.arrayBuffer())
  if(bytes.length>5000000||bytes[0]!==255||bytes[1]!==216||bytes[2]!==255)throw Error()
  const form=new FormData()
  form.set('media_category','tweet_image')
  form.set('media',new Blob([bytes],{type:'image/jpeg'}),'image.jpg')
- const res=await fetch(url+'media/upload',{method:'POST',redirect:'error',signal:AbortSignal.timeout(25000),headers:{Authorization:'Bearer '+token},body:form})
+ const res=await fetch(url+'media/upload',{method:'POST',redirect:'manual',signal:AbortSignal.timeout(25000),headers:{Authorization:'Bearer '+token},body:form})
  const data=await res.json()
  if(!res.ok||!/^\d+$/.test(data?.data?.id)||data.errors?.length||data.data.processing_info&&data.data.processing_info.state!=='succeeded')throw Error()
  return data.data.id
@@ -170,7 +170,7 @@ export async function confirmTweet(desk,owner,q,now){
    const payload={text}
    if(photo)payload.media={media_ids:[await upload(owner,token,photo)]}
    attempted=true
-   const response=await fetch(url+'tweets',{method:'POST',redirect:'error',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(15000)})
+   const response=await fetch(url+'tweets',{method:'POST',redirect:'manual',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(15000)})
    if(response.status>=400&&response.status<500&&response.status!==408)attempted=false
    if(!response.ok)throw Error()
    const data=await response.json()

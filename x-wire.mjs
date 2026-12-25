@@ -136,7 +136,7 @@ export function moreCandidates(sql,since,now,newsSince=since){
   if(eligible(published,newsSince,now))list.push(social(r,published))
  }
  const fresh=list.filter(Boolean).sort((a,b)=>b.stamp-a.stamp)
- if(!one(sql,'SELECT 1 FROM news_x WHERE attempted>?',now-2*HOUR)){
+ if(!one(sql,"SELECT 1 FROM news_x WHERE attempted>? AND state IS NOT 'invalid request'",now-2*HOUR)){
   const insight=quiet(sql,since,now)
   if(insight)fresh.push(insight)
  }

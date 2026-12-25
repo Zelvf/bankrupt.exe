@@ -1,3 +1,4 @@
+import {appendEarly} from './early-reports.mjs'
 import {banks} from './signals.mjs'
 import {researchBanks} from './bank-coverage.mjs'
 import countries from './public/countries.json' with {type:'json'}
@@ -12,6 +13,7 @@ function topic(r){
  if(countries[r.cc])return [countries[r.cc][0],r.cc]
  const text=r.summary||''
  if(/\bcambodia(?:n)?\b/i.test(text)&&/\b(?:banks?|khqr)\b/i.test(text))return ['Cambodian banks','KH',true]
+ if(/\bDIAS\b/.test(text)&&/IBAN|Greece|Greek|interbank|IRIS/i.test(text))return ['DIAS','GR']
  if(r.bank)return [r.bank,institutions.find(([name])=>name===r.bank)?.[1],true]
  if(!r.sector){
   const match=institutions.find(([name])=>text.includes(name))
@@ -46,11 +48,11 @@ export function updatesForNews(sql,now=Date.now()){
   json_extract(c.body,'$.text') AS summary,json_extract(c.body,'$.kind') AS kind,json_extract(c.body,'$.lane') AS lane,
   json_extract(c.body,'$.cc') AS cc,json_extract(c.body,'$.bank') AS bank,
   json_extract(c.body,'$.sector') AS sector,json_extract(c.body,'$.published') AS published,
-  json_extract(c.body,'$.spectator') AS spectator
-  FROM research_alerts a JOIN alert_copy c USING(gid)
+  json_extract(c.body,'$.reporter') AS reporter,json_extract(c.body,'$.spectator') AS spectator
+  FROM research_alerts a LEFT JOIN alert_copy c USING(gid)
   WHERE a.seen>? AND a.seen<=? AND NOT EXISTS(SELECT 1 FROM v_case_social WHERE post=a.post)
   AND NOT EXISTS(SELECT 1 FROM v_signals WHERE link='https://x.com/i/status/'||a.post AND matched IS NOT NULL)
-  ORDER BY a.seen DESC LIMIT 150`,now-DAY,now).toArray()
+  ORDER BY a.seen DESC`,now-DAY,now).toArray()
  for(const r of rows){
   if(!/^[1-9]\d{0,21}$/.test(r.post))continue
   const posted=Number((BigInt(r.post)>>22n)+1288834974657n)
@@ -58,14 +60,29 @@ export function updatesForNews(sql,now=Date.now()){
   if(stamp<=now-DAY||stamp>now)continue
   const [name,cc,bank]=topic(r)
   const title=name+' · '+subject(r)
-  const link='https://x.com/'+(r.spectator?'spectatorindex':'i')+'/status/'+r.post
-  updates.push({social:true,link,title,date:new Date(stamp).toISOString(),source:r.spectator?'X · @spectatorindex':'X',
+  const handle=r.spectator?'spectatorindex':/^[a-z0-9_]{1,15}$/i.test(r.reporter||'')?r.reporter:''
+  const link='https://x.com/'+(handle||'i')+'/status/'+r.post
+  updates.push({social:true,unconfirmed:true,link,title,headline:publicHeadline(r,name),date:new Date(stamp).toISOString(),source:handle?'X · @'+handle:'X',
     ...(cc?{cc}:{}),...(bank?{bank:true}:{})})
  }
- for(const {body} of sql.exec('SELECT body FROM post_headlines WHERE stamp>? AND stamp<=? ORDER BY stamp DESC LIMIT 80',now-DAY,now).toArray()){
+ for(const {body} of sql.exec('SELECT body FROM post_headlines WHERE stamp>? AND stamp<=? ORDER BY stamp DESC',now-DAY,now).toArray()){
   const {link,headline,stamp,source,label,cc}=JSON.parse(body)
   if(!safeSource(link))continue
   updates.push({link,title:headline,date:new Date(stamp).toISOString(),source,label,...(cc?{cc}:{})})
  }
+ appendEarly(sql,updates,now)
  return updates.sort((a,b)=>b.date.localeCompare(a.date))
+}
+
+// Only expose a topic assembled from recognized facts, never private drafts.
+function publicHeadline(r,name){
+ const text=r.summary||''
+ if(r.cc||r.lane==='Check claim'||/denies|disputed|denied|no evidence|refutes/i.test(text))return
+ const detail=/\bIBANs?\b/i.test(text)?'Reported exposure of bank account identifiers':
+  /(?:personal|customer) (?:information|data|records)/i.test(text)&&/expos|leak|breach|stolen/i.test(text)?'Report of customer data exposure':
+  /transfer/i.test(text)&&/restrictions?|limit|caps?/i.test(text)?'Reported limits on bank transfers':
+  /transfer/i.test(text)&&/suspend|paus|halt/i.test(text)?'Report of suspended transfers':
+  /ransomware/i.test(text)?'Ransomware report':
+  /unauthori[sz]ed (?:transactions|transfers)/i.test(text)?'Report of unauthorized transactions':''
+ if(detail)return name+' · '+detail
 }

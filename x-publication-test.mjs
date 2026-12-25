@@ -23,7 +23,7 @@ globalThis.fetch=async(url,opts)=>{
  if(url.endsWith('/oauth2/token'))return Response.json({access_token:'access',refresh_token:'refresh',expires_in:7200,scope:'offline.access tweet.read tweet.write media users.read'})
  if(url.endsWith('/users/me'))return Response.json({data:{id:'1234',username:'Bankruptexe'}})
  assert.equal(url,'https://api.x.com/2/tweets')
- assert.equal(opts.redirect,'error')
+ assert.equal(opts.redirect,'manual')
  assert.equal(opts.headers.Authorization,'Bearer access')
  const body=JSON.parse(opts.body)
  assert.deepEqual(Object.keys(body),['text'])

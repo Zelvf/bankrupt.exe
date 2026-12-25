@@ -73,3 +73,12 @@ queueAlerts(sql,[{...sample,kind:'Theft',post:'912124',gid:'912124',copy:{...sam
 assert.match(updatesForNews(sql,now).find(r=>r.link.endsWith('/912124')).title,/DIAS · Data security/)
 sql.exec("UPDATE alert_copy SET body=json_remove(body,'$.kind') WHERE gid='912124'")
 assert.ok(updatesForNews(sql,now).every(r=>!r.title.includes('null')))
+const {stageNews}=await import('../news.mjs')
+const unconfirmed={link:'https://example.org/report',title:'North Bank investigating a suspected data breach',date:new Date(now-20000).toISOString(),summary:'private fields'}
+stageNews(sql,{headlines:[unconfirmed,{...unconfirmed,link:'javascript:void(1)'},{...unconfirmed,title:'How to protect yourself against a bank data breach',link:'https://example.org/advice'}],items:[],checks:[]},now)
+const pending=updatesForNews(sql,now).filter(p=>!p.social)
+assert.equal(pending.length,1)
+assert.ok(pending[0].unconfirmed)
+assert.equal(pending[0].link,unconfirmed.link)
+assert.ok(!JSON.stringify(pending).includes('private fields'))
+assert.equal(updatesForNews(sql,now+86400000).length,0)

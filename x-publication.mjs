@@ -19,6 +19,16 @@ export function initPublication(sql){
   CREATE TABLE IF NOT EXISTS wire_health(id INTEGER PRIMARY KEY,started INTEGER,checked INTEGER,result TEXT,eligible INTEGER);
   INSERT OR IGNORE INTO wire_health VALUES(1,0,0,'Waiting for cron',0)`)
 }
+// One historical attempt used an unsupported Request option. Keep the old
+// claim and fingerprints permanently. Only classify this exact attempt as
+// unsent when this runtime itself rejects the same option before any I/O.
+function checkLegacyRequest(sql){
+ if(!one(sql,"SELECT 1 FROM news_x WHERE incident='note:Status pages' AND state='uncertain' AND remote IS NULL AND attempted=1798158518714"))return
+ try{new Request('https://api.x.com/2/tweets',{method:'POST',redirect:'error'})}
+ catch(e){
+  if(/Invalid redirect value/.test(e.message))sql.exec("UPDATE news_x SET state='invalid request' WHERE incident='note:Status pages' AND state='uncertain' AND remote IS NULL AND attempted=1798158518714")
+ }
+}
 const settings=sql=>one(sql,'SELECT * FROM news_x_setting WHERE id=1')
 export function publicationStatus(sql){
  const s=settings(sql)
@@ -83,6 +93,7 @@ export async function dispatchNews(desk,now=Date.now()){
  if(!config?.enabled||!config.owner)return
  desk.postingNews=true
  try{
+  checkLegacyRequest(sql)
   const start=one(sql,'UPDATE wire_health SET started=CASE WHEN started=0 THEN ? ELSE started END WHERE id=1 RETURNING started',now).started
   let count=0
   const mark=result=>sql.exec('UPDATE wire_health SET checked=?,result=?,eligible=? WHERE id=1',now,result,count)
@@ -126,8 +137,8 @@ export async function dispatchNews(desk,now=Date.now()){
     const gate=settings(sql)
     if(!gate?.enabled||gate.since!==config.since||gate.owner!==config.owner)return
     state='uncertain'
-    const res=await fetch('https://api.x.com/2/tweets',{method:'POST',redirect:'error',
-      headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+    const res=await fetch('https://api.x.com/2/tweets',{method:'POST',redirect:'manual',
+      headers:{Authorization:'Bearer '+token,'Content-Type':'application/json','Idempotency-Key':hashes[0]},
       body:JSON.stringify({text:item.text}),signal:AbortSignal.timeout(15000)})
     if(res.ok){
      const id=(await res.json())?.data?.id
