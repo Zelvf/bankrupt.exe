@@ -19,8 +19,9 @@ export function observatoryUI({esc,icon,geo,flag,btn,modal,banks,data}){
  function pipeline(){
   const s=data().monitoring
   if(!s)return empty('Waiting for a monitoring sample.')
-  const stats=[['Feed reads',fmt(s.reads)],['New headlines',fmt(s.headlines)],['Feeds responding',fmt(s.feeds)],['X leads',fmt(s.social)],['Cases verified',fmt(s.verified)],['Avg. news delay',time(s.delay)]]
+  const stats=[['Feed reads',fmt(s.reads)],['Headlines added',fmt(s.headlines)],['Feeds responding',fmt(s.feeds)],['X leads',fmt(s.social)],['Cases verified',fmt(s.verified)],['Recent avg. delay',time(s.recentDelay)]]
   return '<div class="obFlow">'+stats.map(([t,n])=>'<div><small>'+t+'</small><b>'+n+'</b></div>').join('')+'</div>'+
+   '<p class="obLag">At intake · '+fmt(s.recentN)+' articles up to 24h old averaged '+time(s.recentDelay)+' · '+fmt(s.olderN)+' older articles averaged '+time(s.olderDelay)+'</p>'+
    '<div class="obFoot"><span>'+fmt(s.checks)+' import checks · '+new Date(s.at).toISOString().slice(11,16)+' UTC'+(Date.now()-s.at>900000?' · Delayed sample':'')+'</span>'+btn('observe:method','How we measure '+icon('Info',14),'obMore')+'</div>'
  }
  function draw(){
@@ -63,7 +64,7 @@ export function observatoryUI({esc,icon,geo,flag,btn,modal,banks,data}){
   const [k,i]=v.split('-')
   if(k==='method'){
    const s=data().monitoring
-   return modal('Monitoring activity','<div class="obExplain"><p>Rolling 24 hours, sampled every five minutes. Feed reads count every entry processed by the main importer across sectors, including repeat checks. New headlines count distinct titles entering the global news queue.</p><p>Responding feeds had a successful check. Search requests are excluded. X leads count selected social alerts. Verified cases count newly created bank cases from the verification pipeline.</p><p>Average delay runs from article publication to entry in the news queue. It includes late discoveries and uses '+fmt(s?.samples)+' timestamped articles. It does not measure when an attack began.</p></div>'+btn('hub:console','View import log '+arrow,'obMore'))
+   return modal('Monitoring activity','<div class="obExplain"><p>Rolling 24 hours, sampled every five minutes. Feed reads count every entry processed by the main importer across sectors, including repeat checks. Headlines added count distinct titles entering the global news queue.</p><p>Responding feeds had a successful check. Search requests are excluded. X leads count selected social alerts. Verified cases count newly created bank cases from the verification pipeline.</p><p>Average delay runs from article publication to entry in the news queue. The recent average includes articles up to 24 hours old at intake. The average across all '+fmt(s?.samples)+' timestamped articles, including older reports, was '+time(s?.delay)+'. Publication dates can be approximate. This measures article age, not when an attack began.</p></div>'+btn('hub:console','View import log '+arrow,'obMore'))
   }
   const titles={banks:'Banks',countries:'Countries',actors:'Threat groups',bins:'First reports',ai:'AI involvement',rows:'Bank incidents',service:'Service disruptions',financial:'Financial impact',exposed:'Data exposure'}
   if(!Object.hasOwn(titles,k))return

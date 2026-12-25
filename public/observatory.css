@@ -139,3 +139,5 @@
  #observatory .obUpdated{animation:valueArrival .9s ease-out}
  @keyframes valueArrival{from{color:#5bffa2;text-shadow:0 0 20px #54ffbd9e}to{color:#cbffe4}}
 }
+.obLag{font:11px/1.7 var(--mono);color:#bce7d5;margin:2px 0 13px}
+.riskOn .pinLegend{display:none}
