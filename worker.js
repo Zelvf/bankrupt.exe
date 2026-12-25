@@ -124,6 +124,9 @@ export class Desk extends DurableObject{
   try{await queueDaily(this,Date.now())}catch{console.warn('Daily recap check failed')}
   await advanceFilm(this)
  }
+ async replaceRecap(remote,digest){
+  return (await queueDaily(this,Date.now(),{remote,digest}))||{unavailable:true}
+ }
  async xBegin(){return begin(this)}
  async xComplete(state,code){return complete(this,state,code)}
  async xAuto(enable){return controlPublication(this,enable)}

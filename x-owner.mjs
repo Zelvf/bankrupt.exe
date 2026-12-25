@@ -7,13 +7,19 @@ if(!file)throw Error('Set X_OWNER_KEY_FILE to the private owner credential file.
 const key=readFileSync(file,'utf8').trim()
 if(!/^[a-f0-9]{64}$/.test(key))throw Error('Invalid owner credential')
 const action=process.argv[2]||'status'
-async function call(path){
- const res=await fetch('https://bankruptdotexe.xyz/api/x/'+path,{method:'POST',headers:{Authorization:'Bearer '+key},redirect:'error',signal:AbortSignal.timeout(30000)})
+async function call(path,headers={}){
+ const res=await fetch('https://bankruptdotexe.xyz/api/x/'+path,{method:'POST',headers:{...headers,Authorization:'Bearer '+key},redirect:'error',signal:AbortSignal.timeout(30000)})
  if(!res.ok)throw Error('Owner request failed ('+res.status+')')
  return res.json()
 }
 if(action==='verified-on'||action==='verified-off'){
  console.log(JSON.stringify(await call(action)))
+}else if(action==='recap-replacement'){
+ const [remote,digest]=process.argv.slice(3)
+ if(!/^[1-9]\d{0,21}$/.test(remote||''))throw Error('Supply the deleted X post ID to preview the corrected recap.')
+ const headers={'X-Deleted-Post':remote}
+ if(digest)headers['X-Recap-Digest']=digest
+ console.log(JSON.stringify(await call(action,headers)))
 }else if(action==='status'){
  const data=await call('status')
  console.log(JSON.stringify(data,null,2))
