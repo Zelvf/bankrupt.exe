@@ -179,6 +179,7 @@ assert.ok(moreCandidates(sql,t,tick).some(x=>x.kind==='insight'))
 tick+=2*hr
 quiet('Private fallback','This private draft must never be published, even if the check fails.',false)
 sql.exec("UPDATE editorial_jobs SET body=json_set(body,'$.style','source') WHERE created=?",tick)
+sql.exec("UPDATE editorial_jobs SET body=json_set(body,'$.expires',?) WHERE created=?",tick-1,tick)
 await dispatch()
 assert.equal(sent.length,10)
 assert.match(sent.at(-1),/useful status page/)

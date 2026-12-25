@@ -25,7 +25,7 @@ export function publicationStatus(sql){
  const stats=one(sql,"SELECT count(*) attempts,coalesce(sum(state='sent'),0) sent,coalesce(sum(state='uncertain'),0) uncertain FROM news_x")
  const last=one(sql,"SELECT attempted,state,remote,incident FROM news_x ORDER BY attempted DESC LIMIT 1")
  const check=one(sql,'SELECT started,checked,result,eligible FROM wire_health WHERE id=1')
- const slot=one(sql,"SELECT created,state,json_extract(body,'$.style') style FROM editorial_jobs WHERE kind='two-hour' ORDER BY created DESC LIMIT 1")
+ const slot=one(sql,"SELECT created,state,json_extract(body,'$.style') style,json_extract(body,'$.expires') expires, json_extract(body,'$.topic')=subject sameTopic FROM editorial_jobs WHERE kind='two-hour' ORDER BY created DESC LIMIT 1")
  const byKind=sql.exec("SELECT kind,count(*) n FROM wire_log JOIN news_x USING(incident) WHERE state='sent' GROUP BY kind").toArray()
  return {check,slot,byKind,enabled:!!s?.enabled&&stats.attempts<maxAttempts,since:s?.since||null,reason:stats.attempts>=maxAttempts?'Existing credit allowance reached':s?.reason||null,...stats,limit:maxAttempts,last:last||null}
 }

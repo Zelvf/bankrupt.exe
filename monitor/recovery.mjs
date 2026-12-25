@@ -43,8 +43,9 @@ export function connected(desk,filters,now=Date.now()){
  if(old.version!==version){
   // An appended source gets one small lookback page. Existing gaps keep
   // their original positions and all reservations use the same two meters.
-  const index=queries(filters).findIndex(r=>r.tag==='k2t.spectator')
-  const before=filters.filter(r=>r.tag!=='k2t.spectator')
+  const last=filters.at(-1)?.tag
+  const index=['k2t.networks','k2t.spectator'].includes(last)?queries(filters).findIndex(r=>r.tag===last):-1
+  const before=filters.slice(0,-1)
   if(index>=0&&old.version===JSON.stringify(before)){
    db.exec('INSERT INTO gaps VALUES(NULL,?,?,?,NULL,2)',now-4*hour,now,index)
    if(old.beat&&now-old.beat>12000)db.exec('INSERT INTO gaps VALUES(NULL,?,?,0,NULL,0)',Math.max(old.beat-10000,now-6*hour),now)

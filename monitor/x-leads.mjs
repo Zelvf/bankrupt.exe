@@ -39,7 +39,8 @@ export function classify(item){
  const tags=(item.matching_rules||[]).map(x=>x.tag||'')
  const handle=tags.find(t=>t.startsWith('k2t.notice.'))?.slice(11)
  const sender=bankAccounts.get(handle)
- const bank=sender||identify(s)||''
+ // A payment network is not the Peruvian bank named Interbank.
+ const bank=sender||identify(s.replace(/\binterbank (?=payments?|network|transfers?|system)/g,''))||''
  const named=!!bank
  const country=/\bfrench\b|\bfrance\b/.test(s)?'FR':/\baustralia/.test(s)?'AU':''
  const context=/heightened alert|cash on hand|emergency cash|encryption standards|\d+ banks in \d+ countries|disclosed cyberattacks/.test(s)

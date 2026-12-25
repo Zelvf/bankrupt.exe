@@ -104,8 +104,10 @@ function quiet(sql,since,now){
  const job=one(sql,"SELECT id,subject,created,body FROM editorial_jobs WHERE kind='two-hour' AND state='ready' AND created>=? AND created<=? ORDER BY created DESC LIMIT 1",Math.max(since,now-2*HOUR),now)
  if(!job)return
  const item=JSON.parse(job.body),plain=item.buttons?.[0]?.[0]?.copy_text?.text
+ // The evergreen note only uses the two-hour slot. It never quotes a
+ // private draft or inherits the expiry of that draft's news source.
+ if(item.style==='source'&&job.created>now-2*HOUR)return reserve(sql,job)
  if(!(item.expires>now)||!plain||item.topic!==job.subject)return
- if(item.style==='source')return reserve(sql,job)
  if(item.style!=='checked')return
  // Only the independently accepted first variant can be made public.
  if(item.autoChecked!==true)return
