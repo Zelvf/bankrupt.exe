@@ -44,7 +44,7 @@ export function connected(desk,filters,now=Date.now()){
   // An appended source gets one small lookback page. Existing gaps keep
   // their original positions and all reservations use the same two meters.
   const last=filters.at(-1)?.tag
-  const index=['k2t.networks','k2t.spectator'].includes(last)?queries(filters).findIndex(r=>r.tag===last):-1
+  const index=['k2t.networks','k2t.spectator','k2t.darkweb'].includes(last)?queries(filters).findIndex(r=>r.tag===last):-1
   const before=filters.slice(0,-1)
   // The three byline filters extend the queue without replaying the feed.
   if(filters.length>3&&filters.slice(-3).every(r=>r.tag.startsWith('k2t.by.'))&&old.version===JSON.stringify(filters.slice(0,-3))){

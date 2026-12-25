@@ -41,7 +41,7 @@ export async function screen(desk,packet,now){
  if(!claim)return
  const market=marketFacts(packet,now)
  const tags=(packet.matching_rules||[]).map(r=>r.tag||'')
- const source=tags.some(t=>t.startsWith('k2t.notice.'))?'Bank account':(exactByline(tags)||spectator(packet)||tags.includes('k2t.news')||tags.includes('k2t.press')||tags.includes('k2t.bankwire'))?'News account':'Public report'
+ const source=tags.some(t=>t.startsWith('k2t.notice.'))?'Bank account':(exactByline(tags)||tags.includes('k2t.darkweb')||spectator(packet)||tags.includes('k2t.news')||tags.includes('k2t.press')||tags.includes('k2t.bankwire'))?'News account':'Public report'
  const national=!!alertPlace(packet)
  let result='UNAVAILABLE',input=0,output=0,timer
  try{

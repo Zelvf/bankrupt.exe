@@ -6,7 +6,7 @@ import {financeTarget} from './finance-coverage.mjs'
 const normal=s=>String(s||'').normalize('NFKD').toLowerCase().replace(/(\p{Script=Latin})\p{M}+/gu,'$1').normalize('NFC').replace(/[^\p{L}\p{N}\p{M}]+/gu,' ').trim()
 const key=name=>normal(name).replaceAll(' ','')
 const directory=[...banks,...researchBanks,['Maybank','MY','Maybank2u','Malayan Banking'],
- ['China Merchants Bank','CN','招商银行','招商銀行'],['Indian Bank','IN'],
+ ['Indian Bank','IN'],
  ['Reserve Bank of India','IN','RBI'],['Central Bank of India','IN'],
  ['Union Bank of India','IN'],['Bank of Ireland','IE'],['State Bank of India','IN','SBI'],['Tomato Bank','JP'],['SBI NeoBanking','JP','SBI Neo Banking'],['Moneris','CA'],
  ['Bank of India','IN','BOI'],['Commonwealth Bank','AU','CommBank']]

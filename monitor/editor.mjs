@@ -56,17 +56,19 @@ export async function compose(ai,packet,decision,now=Date.now()){
  const post=packet.data.note_tweet?.text||packet.data.text
  const tag=packet.matching_rules?.find(t=>t.tag?.startsWith('k2t.notice.'))?.tag
  const official=financialDecision(decision)?'':bankAccounts.get(tag?.slice(11))||''
+ const leakReport=packet.matching_rules?.some(t=>t.tag==='k2t.darkweb')
  const style=decision==='NATIONAL'?'A national cyber threat alert. State the country and alert change with explicit attribution. No bank, fraud, monetary, AI causation or breach claims.':financialDecision(decision)?'For this nonbank financial services report, also return company as a fourth string field. Use the exact company name from the source in both company and text. Use reportedly, state only the reported development and never call the company a bank. Never infer loss, exposure or customer impact.':official?'This is the bank’s own statement. Start text with "'+official+' says".':'This is third-party reporting. Include the word "reportedly" in text. Never speak as the bank.'
  let input=0,output=0
  for(let attempt=0;attempt<2;attempt++){
   let timer
   try{
-   const res=await Promise.race([ai.run(model,{messages:[{role:'system',content:(financialDecision(decision)?instructions.replace('label, reason and text','label, reason, text and company'):instructions)+' '+style+(attempt?' Rewrite in fewer than 165 characters. Use fresh phrasing, no numbers, and include explicit attribution.':'')},{role:'user',content:JSON.stringify({decision,officialBank:official||null,post})}],reasoning_effort:'low',temperature:0.1,max_tokens:850,stream:false}),
+   const res=await Promise.race([ai.run(model,{messages:[{role:'system',content:(financialDecision(decision)?instructions.replace('label, reason and text','label, reason, text and company'):instructions)+' '+style+(leakReport?' Describe only the reported allegation. Include "reportedly". Omit quantities, seller identifiers, prices, contact details, offers and links. Never infer a confirmed breach.':'')+(attempt?' Rewrite in fewer than 165 characters. Use fresh phrasing, no numbers, and include explicit attribution.':'')},{role:'user',content:JSON.stringify({decision,officialBank:official||null,post})}],reasoning_effort:'low',temperature:0.1,max_tokens:850,stream:false}),
     new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('timeout')),18000)})])
    input+=Number(res.usage?.prompt_tokens)||0
    output+=Number(res.usage?.completion_tokens)||0
    const raw=res.response??res.choices?.[0]?.message?.content??res.output_text
    const draft=candidate(raw,post,decision,official,Date.parse(packet.data.created_at),now)
+   if(draft&&leakReport&&(/\d|\b(?:contact|buy|download|vendor|price|USD|BTC)\b/i.test(draft.text)||!/\breportedly\b/i.test(draft.text)))continue
    if(draft)return {draft,input,output}
   }catch{break}finally{clearTimeout(timer)}
  }

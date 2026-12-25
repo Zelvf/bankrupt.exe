@@ -23,7 +23,7 @@ const transactionReport=/\bunauthori[sz]ed (?:transactions|transfers)\b/
 const categories=[
  ['Ransomware',/ransomware|rancongiciel/],
  ['Theft',/heist|cyberbraquage|stolen|diverted|detourne|frauduleuses|vol de \d/],
- ['Data exposure',/breach|data leaks?|fuite de donnees|filtracion de datos|vazamento de dados|datenleck|kebocoran data|情報漏洩|数据泄露/],
+ ['Data exposure',/breach|data leaks?|leaked (?:records|data)|database (?:leak|for sale)|customer records for sale|fuite de donnees|filtracion de datos|vazamento de dados|datenleck|kebocoran data|情報漏洩|数据泄露/],
  ['Disruption',/disruption|ddos|outage|unavailability|suspendus|gangguan/],
  ['Cyber incident',/cyber ?attack|cyberattaque|piratage|cyberangriff|hackerangriff|ciberataque|ataque cibernetico|(?:serangan|insiden) siber|サイバー攻撃|網路攻擊|网络攻击|hacked|security incident|cyber incident/]
 ]
@@ -61,7 +61,7 @@ export function classify(item){
   /defen[cs]e|prevent|protect|detect/.test(s)?'Possible defensive AI':'AI mentioned · unverified'
  const lane=context?'Context':disputed?'Check claim':caution?'Service notice':!named?'Unverified lead':follow?'Possible update':'Bank lead'
  const kind=context?'Sector context':caution?'Service notice':category||'Investigation'
- const source=sender?'Bank account':(tags.includes('k2t.news')||tags.includes('k2t.press')||tags.includes('k2t.bankwire'))?'News account':'Public report'
+ const source=sender?'Bank account':(tags.includes('k2t.news')||tags.includes('k2t.press')||tags.includes('k2t.bankwire')||tags.includes('k2t.darkweb'))?'News account':'Public report'
  const money=amount(text)
  const description=lane==='Service notice'?'A service precaution has been reported. This alone does not establish a breach.':
   lane==='Check claim'?'The reported incident is disputed. Check the latest statement before drawing conclusions.':
@@ -175,7 +175,7 @@ export function ingest(sql,item,now,decision,copy){
    // from a mention in the post, a quoted account, or generated text.
    const tags=item.matching_rules?.map(x=>x.tag)||[]
    const sender=tags.find(t=>t.startsWith('k2t.notice.'))?.slice(11)
-   const byline=exactByline(tags)|| (bankAccounts.has(sender)?sender:lead.spectator?'spectatorindex':undefined)
+   const byline=exactByline(tags)|| (tags.includes('k2t.darkweb')?'DarkWebInformer':undefined)|| (bankAccounts.has(sender)?sender:lead.spectator?'spectatorindex':undefined)
    if(byline)lead.byline=byline
    if(!lead.backup&&!d.referenced_tweets?.length&&!lead.sector&&lead.published){
     const reporter=bankAccounts.get(sender)===lead.bank?sender:lead.spectator?'spectatorindex':''

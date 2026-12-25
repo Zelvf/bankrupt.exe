@@ -46,7 +46,7 @@ export function queueAlerts(sql,items,now=Date.now()){
    const {label,reason,text}=item.copy
    const reporter=bank&&bankAccounts.get(item.reporter)===bank?item.reporter:
     item.spectator&&item.reporter==='spectatorindex'?'spectatorindex':undefined
-   const byline=verifiedSource(item.byline)||(bankAccounts.has(item.byline)||item.byline==='spectatorindex'?handleOf(item.byline):undefined)
+   const byline=verifiedSource(item.byline)||(bankAccounts.has(item.byline)||item.byline==='spectatorindex'||item.byline==='DarkWebInformer'?handleOf(item.byline):undefined)
    const edited=item.edited===true
    const citation=typeof item.citation==='string'&&item.citation.length<512?item.citation:undefined
    sql.exec('INSERT INTO alert_copy VALUES(?,?,?)',added.gid,JSON.stringify({label,reason,text,kind:item.kind,lane:item.lane,bank,sector,cc,published,reporter,citation,byline,edited,market,spectator:item.spectator===true,ai:aiClaims.has(item.ai)?item.ai:undefined}),item.seen)

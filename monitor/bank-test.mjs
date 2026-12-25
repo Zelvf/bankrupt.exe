@@ -10,7 +10,7 @@ const after=rules('pilot')
 let active=oldRules('pilot')
 assert.equal(active.length,23)
 assert.deepEqual(after.slice(0,23),active)
-assert.equal(after.length,31)
+assert.equal(after.length,32)
 assert.ok(after.every(r=>r.value.length<=1024&&r.value.endsWith(' -is:retweet -is:reply')))
 assert.equal(new Set(after.map(r=>r.tag)).size,after.length)
 const networks=after.find(r=>r.tag==='k2t.networks')
@@ -43,7 +43,7 @@ const desk={sql,env:{X_STREAM_BEARER:'fake',AI:{run:async(_,req)=>{
 }}}}
 await provision(desk,'pilot');await provision(desk,'pilot')
 assert.equal(adds,1)
-assert.equal(desk.verifiedFilters,31)
+assert.equal(desk.verifiedFilters,32)
 async function test(id,text,ref){
  const packet={data:{id:String(id),text,referenced_tweets:ref?[{type:ref}]:[]},matching_rules:after.slice(23,26)}
  const code=await screen(desk,packet,Date.now())
@@ -71,4 +71,24 @@ assert.equal(sent.length,4)
 verdict='UNCLEAR'
 await test(8,'Bank temporarily suspended transfers for maintenance.')
 assert.equal(sent.length,4)
-console.log('23 -> 31 append-only upgrade, mocked AI review, multi-rule, cross-source, quote and transfer grouping tests passed.')
+console.log('23 -> 32 append-only upgrade, mocked AI review, multi-rule, cross-source, quote and transfer grouping tests passed.')
+{
+ const rule=after.at(-1)
+ assert.equal(rule.tag,'k2t.darkweb')
+ assert.match(rule.value,/^from:DarkWebInformer .*banking.*-from:Bankruptexe -is:retweet -is:reply$/)
+ const packet={data:{id:'2136131102569836571',text:'An alleged data breach at China Merchants Bank involves 230 million records.',created_at:new Date().toISOString()},matching_rules:[rule]}
+ assert.equal(classify(packet).bank,'China Merchants Bank')
+ assert.equal(classify(packet).kind,'Data exposure')
+ assert.equal(classify({...packet,data:{...packet.data,in_reply_to_user_id:'123'}}),null)
+ verdict='INCIDENT'
+ const now=Date.now()
+ const code=await screen(desk,packet,now)
+ assert.equal(code,'INCIDENT')
+ ingest(sql,packet,now,code,{text:'China Merchants Bank records were reportedly offered for sale.',label:'alert',reason:'attribution'})
+ await flush(desk)
+ const out=sent.find(s=>s.post===packet.data.id)
+ assert.equal(out.byline,'DarkWebInformer')
+ assert.equal(out.disclosure,undefined)
+ assert.ok(!JSON.stringify(out).includes('230 million'))
+ console.log('Bank-specific DarkWebInformer report screened with attribution and no official disclosure.')
+}

@@ -68,3 +68,14 @@ assert.equal(seen.length,4)
 assert.equal(new Set(seen.map(JSON.stringify)).size,4)
 assert.ok(publicationReceipts(sql).filter(r=>r.remote?.startsWith('81')).every(r=>r.privateState==='delivered'&&r.groupState==='delivered'))
 console.log('Links only, no backlog, no premature drafts, outages, dual delivery, screened external article and X byline passed.')
+{
+ const {verifiedSource}=await import('./source-identity.mjs')
+ const byline='DarkWebInformer',bank='China Merchants Bank'
+ const copy={...item.copy,text:'China Merchants Bank records were reportedly offered for sale.'}
+ queueAlerts(sql,[{...item,gid:'711',post:'902',byline,bank,copy}],t)
+ const saved=JSON.parse(sql.exec("SELECT body FROM alert_copy WHERE gid='711'").toArray()[0].body)
+ assert.equal(saved.bank,bank)
+ assert.equal(saved.byline,byline)
+ assert.ok(!verifiedSource(saved.byline)&&!saved.reporter)
+ assert.ok(moreCandidates(sql,t,t+300).some(c=>c.source==='post:902'&&c.text.startsWith('🚨 EARLY REPORT')&&c.text.endsWith('From DarkWebInformer on X')))
+}
