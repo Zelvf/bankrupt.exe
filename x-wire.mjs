@@ -1,4 +1,5 @@
 // Outbound only. These candidates never participate in verification or globe counts.
+import {notes} from './security-notes.mjs'
 import {DAY,HOUR} from './fresh.mjs'
 import {canonical} from './incident.mjs'
 import {trustedPublisher} from './verification.mjs'
@@ -90,13 +91,24 @@ function headline(p,stamp){
  if(phase==='restored'&&(!recovery.test(lead)||/\b(?:partial|partially|plans?|will|yet)\b/i.test(lead)))return
  return story(p.subject,phase,'🚨 '+p.source+' reports that '+p.subject+' '+lead.slice(p.subject.length+1).replace(/^./,v=>v.toLowerCase())+'.',link,null,stamp,phase==='restored'?'update':'breaking')
 }
+function reserve(sql,job){
+ // Each note can be used only once, even after a restart or a long outage.
+ const issued=new Set(sql.exec("SELECT incident FROM news_x WHERE incident LIKE 'note:%'").toArray().map(r=>r.incident))
+ const recent=new Set(sql.exec("SELECT subject FROM wire_log JOIN news_x USING(incident) WHERE phase='discussion' AND attempted>?",job.created-20*HOUR).toArray().map(r=>r.subject))
+ const note=notes.find(([key])=>!issued.has('note:'+key)&&!recent.has(eventKey('question:'+key,'question:'+key)))
+ if(!note)return
+ const [key,plain]=note
+ return story('question:'+key,'discussion',plain,'discussion:'+job.id,plain,job.created,'insight','note:'+key)
+}
 function quiet(sql,since,now){
  const job=one(sql,"SELECT id,subject,created,body FROM editorial_jobs WHERE kind='two-hour' AND state='ready' AND created>=? AND created<=? ORDER BY created DESC LIMIT 1",Math.max(since,now-2*HOUR),now)
  if(!job)return
  const item=JSON.parse(job.body),plain=item.buttons?.[0]?.[0]?.copy_text?.text
- if(item.style!=='checked'||item.expires<=now||!plain||item.topic!==job.subject)return
+ if(!(item.expires>now)||!plain||item.topic!==job.subject)return
+ if(item.style==='source')return reserve(sql,job)
+ if(item.style!=='checked')return
  // Only the independently accepted first variant can be made public.
- if(item.autoChecked!==true&&!(item.autoChecked===undefined&&item.topic?.startsWith('question:')&&item.text?.endsWith('\n\n'+plain)))return
+ if(item.autoChecked!==true)return
  if(item.topic.startsWith('question:')){
   if(!clean(plain)||!plain.endsWith('?')||/\d|\b(?:hacked|breached|breach at|reported|confirms?|announced|currently)\b/i.test(plain))return
   return story(job.subject,'discussion',plain,'discussion:'+job.id,plain,job.created,'insight',job.id)
