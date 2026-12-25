@@ -3,7 +3,7 @@
 import {prioritizeFilms} from './film/plan.mjs'
 import {initFilm,movieStatus,videoMenu,reserveFilm} from './film/jobs.mjs'
 import {accessForPosting,configured,fingerprint} from './x-oauth.mjs'
-import {resolveAuthors,uploadCard} from './early-x.mjs'
+import {resolveAuthors,uploadCard,postReference} from './early-x.mjs'
 import {DAY,recent} from './fresh.mjs'
 import {storyTopic} from './story-topic.mjs'
 import {covered,recordStory} from './story-ledger.mjs'
@@ -47,7 +47,9 @@ export function publicationStatus(sql,env){
  const slot=one(sql,"SELECT created,state,json_extract(body,'$.style') style,json_extract(body,'$.expires') expires, json_extract(body,'$.topic')=subject sameTopic FROM editorial_jobs WHERE kind='two-hour' ORDER BY created DESC LIMIT 1")
  const byKind=sql.exec("SELECT kind,count(*) n FROM wire_log JOIN news_x USING(incident) WHERE state='sent' GROUP BY kind").toArray()
  const exhausted=maxAttempts!==null&&stats.attempts>=maxAttempts
- return {check,slot,byKind,movies:movieStatus(sql,env),unlimited:maxAttempts===null,enabled:!!s?.enabled&&!exhausted,since:s?.since||null,reason:exhausted?'Existing credit allowance reached':s?.reason||null,...stats,limit:maxAttempts,last:last||null}
+ const earlyArticles=one(sql,`SELECT count(*) attempted,coalesce(sum(state='sent'),0) sent
+  FROM news_x WHERE incident LIKE 'article:%'`)
+ return {check,slot,byKind,earlyArticles,movies:movieStatus(sql,env),unlimited:maxAttempts===null,enabled:!!s?.enabled&&!exhausted,since:s?.since||null,reason:exhausted?'Existing credit allowance reached':s?.reason||null,...stats,limit:maxAttempts,last:last||null}
 }
 export async function controlPublication(desk,enable,now=Date.now()){
  const {sql}=desk
@@ -125,20 +127,32 @@ export async function dispatchNews(desk,now=Date.now(),render){
   const past=sql.exec(`SELECT subject,phase,stamp,terms,attempted,incident,source FROM wire_log JOIN news_x USING(incident) WHERE attempted>?`,now-14*DAY).toArray()
   const menu=choices.length?videoMenu(desk,now):null
   if(menu?.length)prioritizeFilms(choices,menu)
+  // If both sources are waiting, give the original article the slot
+  // of the social lead. Do not delay social reporting to wait for news.
+  const articles=new Map()
+  for(const item of choices)if(item.kind==='article'&&!articles.has(item.subject))articles.set(item.subject,item)
+  const ordered=new Set()
   for(const item of choices){
+   if(item.kind==='social'&&['service','incident'].includes(item.phase)&&articles.has(item.subject))
+    ordered.add(articles.get(item.subject))
+   ordered.add(item)
+  }
+  for(const item of ordered){
+   if(postReference.test(item.plain))continue
    const text=withFlags(item.text,item.art?.codes?.[0])
    if(Array.from(text.replace(/https?:\/\/\S+/g,'x'.repeat(23))).reduce((n,c)=>n+(c.codePointAt(0)<=4351?1:2),0)>280)continue
    const tokens=terms(item.plain.replace(/^🚨 EARLY REPORT\s+/u,''))
    const window=item.kind==='insight'?20*3600000:14*DAY
    if(past.some(r=>r.source===item.source||r.incident===item.incident||
     (r.subject===item.subject&&r.attempted>now-window&&(r.phase===item.phase||
+     ((item.kind==='article'||r.incident.startsWith('article:'))&&['incident','service'].includes(item.phase)&&['incident','service','scope','restored'].includes(r.phase))||
      (item.phase==='incident'&&['scope','restored'].includes(r.phase))||
      (r.phase==='restored'&&item.phase==='service'&&item.stamp<=r.stamp)))||
     (r.subject===item.subject||item.kind==='insight')&&overlaps(tokens,JSON.parse(r.terms))))continue
    const topic=storyTopic(item.plain+' '+item.original,{bank:item.subject,phase:item.phase,allowNames:true})
    const hashes=await Promise.all([item.text,item.plain,item.original].map(s=>fingerprint(postIdentity(s))))
    // Recheck after the last await so Telegram and cron cannot race the claim.
-   if(covered(sql,topic,now))continue
+   if(covered(sql,topic,now,item.kind))continue
    const claim=one(sql,`INSERT OR IGNORE INTO news_x
     SELECT ?,?,?,?,?,?,'uncertain',NULL WHERE EXISTS(SELECT 1 FROM news_x_setting WHERE enabled=1 AND owner=? AND since=?)
     AND (? IS NULL OR (SELECT count(*) FROM news_x)<?)

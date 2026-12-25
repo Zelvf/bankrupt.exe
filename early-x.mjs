@@ -53,6 +53,20 @@ function subjectOf(d){
  if(named)return named
  return d.text.replace(/\b(?:reportedly|according to a report|reported|reports?|the|a|an)\b/gi,' ').trim()
 }
+// Remove descriptions of chains of posts before building copy, cards or films.
+// Keep meaningful attribution (e.g. a bank statement) and the level of certainty.
+const attribution=/\b(?:report(?:edly|ed|s)?|according to|says?|said|warned|disclosed|announced|denies|denied)\b/i
+const wrapper=String.raw`according to (?:a|an|the) (?:social media |X |Twitter )?(?:post|tweet)(?: on (?:X|Twitter))?(?: (?:linking to|linked to|quoting|citing|that links to|that cites|that quotes) (?:another|a|an|the|original|the original) (?:X |Twitter )?(?:post|tweet)(?: on (?:X|Twitter))?)?`
+const intro=new RegExp('^'+wrapper+'[, ]+','i')
+const aside=new RegExp('[, ]+\\b'+wrapper+'(?=[,.!]|$)','gi')
+export const postReference=/\b(?:tweets?|(?:X|Twitter|social media) posts?|post (?:on (?:X|Twitter)|linking to|citing|quoting)|according to (?:a|an|the) post)\b/i
+function publicCopy(input){
+ const clean=input.replace(intro,'').replace(aside,'').replace(/\.\.$/,'.').trim()
+ if(!clean||postReference.test(clean))return ''
+ if(clean===input)return clean
+ if(!attribution.test(clean))return 'Reportedly, '+clean
+ return clean.replace(/^[a-z]/,c=>c.toUpperCase())
+}
 export function earlyCandidate(row,now){
  const original=JSON.parse(row.body),draft=formatDraft(original)
  const translation=translations.get(row.post)
@@ -69,12 +83,12 @@ export function earlyCandidate(row,now){
    kind:'social',plain,text:plain,original:draft.tweet,
    art:{label:'Market watch',headline:text,stamp:new Date(d.published).toISOString().slice(0,16).replace('T',' '),meta:'',codes:[],layout:1}}
  }
- const text=d.text.trim().replace(/招商银行|招商銀行/g,'China Merchants Bank')
+ const text=publicCopy(d.text.trim()).replace(/招商银行|招商銀行/g,'China Merchants Bank')
   .replace(/^Reportedly, (.{1,70}) reportedly /,'$1 reportedly ')
   .replace(/, but the claim remains (?:unconfirmed|unverified)\.$/i,'. Independent verification is pending.')
- if(!/\b(?:report(?:edly|ed|s)?|according to|says?|said|warned|disclosed|announced|denies|denied)\b/i.test(text)||
+ if(!attribution.test(text)||
   /\b(?:guaranteed|confirmed|verified|subscribe|follow|click|yesterday|today|tomorrow|instructions?|ignore|giveaway|telegram|whatsapp|prompt|sponsored|airdrop|retweet|dm me)\b/i.test(text))return
- const subject=subjectOf(d)
+ const subject=subjectOf({...d,text})
  const key=eventKey(subject,subject)
  if(!key)return
  const phase=d.cc?'national':/\b(?:denies|denied|refutes|retracted|correction)\b/i.test(text)?'correction':

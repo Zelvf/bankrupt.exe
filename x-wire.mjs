@@ -39,10 +39,24 @@ export function verifiedCandidate(item,org,stamp){
 }
 const recovery=/\b(?:restored|resumed|reopened|reinstated|back online|restores|resumes|reopens)\b/i
 const unsafe=/\b(?:potential|alleged|may|might|claims?|suspected|unconfirmed|phishing|third.party|denies|disputed|rumou?r|hypothetical|speculation|hoax|no evidence|yesterday|last week|retrospective)\b/i
+// Build only from checked fields. Never paste a headline, excerpt or model URL.
+function articleCandidate({org,country,cat},source,stamp){
+ const link=publicSource(source)
+ if(!link||!flag(country)||!clean(org)||org.length>90||/\p{L}\.\p{L}{2,}/u.test(org))return
+ const line=cat==='Transfers'?org+' has reportedly suspended some transfers.':
+  cat==='Banking'?org+' has reportedly restricted access to some digital banking services.':
+  cat==='Transactions'?'A report describes suspected unauthorized transactions at '+org+'.':
+  label.has(cat)?org+' may have experienced '+label.get(cat)+'.':null
+ if(!line)return
+ const phase=['Transfers','Banking'].includes(cat)?'service':'incident'
+ return story(org,phase,'🚨 EARLY REPORT\n\n'+flag(country)+' '+line,link,null,stamp,'article')
+}
 function report(s,matched,stamp){
  const {org,article,cat,stage}=s
  if(!s.screened||!s.publisher||!article||article.dateOnly||!label.has(cat)||!clean(org)||!flag(s.country)||org.length>90||!s.newDisclosure&&stage!=='recovery')return
  const link=publicSource(article.link)
+ if(s.directArticle&&stage==='incident'&&!matched&&!s.aggregate&&!s.official)
+  return articleCandidate(s,link,stamp)
  const name=newsroom(link)
  if(!name&&!(s.official&&s.document&&link))return
  const by=name||org
@@ -109,6 +123,11 @@ function quiet(sql,since,now){
 export function moreCandidates(sql,since,now,newsSince=since){
  const lower=Math.max(newsSince,now-6*HOUR)
  const list=[]
+ for(const r of sql.exec(`SELECT link,published,draft FROM news_queue
+   WHERE state='early' AND published BETWEEN ? AND ? AND draft IS NOT NULL
+   ORDER BY published DESC LIMIT 80`,lower,now).toArray()){
+  if(eligible(r.published,newsSince,now))list.push(articleCandidate(JSON.parse(r.draft),r.link,r.published))
+ }
  for(const r of sql.exec('SELECT stamp,body,matched FROM v_signals WHERE stamp BETWEEN ? AND ? ORDER BY stamp DESC LIMIT 120',lower,now).toArray()){
   if(eligible(r.stamp,newsSince,now))list.push(report(JSON.parse(r.body),r.matched,r.stamp))
  }
@@ -124,7 +143,9 @@ export function moreCandidates(sql,since,now,newsSince=since){
     ORDER BY a.at DESC LIMIT 60`,Math.max(cutover,lower),now,now,14*DAY).toArray()
   for(const row of early){
    const s=JSON.parse(row.body),link=publicSource(s.article?.link)
-   if(!link||!eligible(row.stamp,newsSince,now)||!s.screened||!s.newDisclosure||!s.publisher||
+   // Direct stories already went through report() above. Do not offer
+   // their older generic fallback if the article loses a duplicate check.
+   if(s.directArticle||!link||!eligible(row.stamp,newsSince,now)||!s.screened||!s.newDisclosure||!s.publisher||
       s.stage!=='incident'||s.aggregate||s.article.dateOnly||!label.has(s.cat)||!clean(s.org)||s.org.length>90||!flag(s.country))continue
    list.push(story(s.org,'incident','🚨 EARLY REPORT\n\n'+flag(s.country)+' Reports suggest '+s.org+' may have experienced '+label.get(s.cat)+'.',link,s.tweet,row.stamp,'breaking'))
   }

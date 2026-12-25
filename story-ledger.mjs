@@ -20,13 +20,23 @@ export function initStories(sql,now=Date.now()){
   recordStory(sql,'auto:'+r.incident,topic,r.attempted)
  }
 }
-export function covered(sql,topic,now){
+// A first article can describe a transfer freeze as a suspected intrusion
+// while the social lead describes the service impact (or vice versa).
+// Group initial reports, but let a real restoration, correction or scope change through.
+const initial=['incident','restriction','transactions','exposure','ransomware']
+export function covered(sql,topic,now,kind){
  if(!topic)return false
+ const [org,fact]=topic.split(':')
+ const topics=initial.includes(fact)?initial.map(f=>org+':'+f):[topic]
+ // The incident ID preserves article provenance even if the video worker
+ // later changes the reporting bucket from article to video.
  return !!sql.exec(`SELECT 1 FROM posted_topics p
   LEFT JOIN tg_publish t ON t.id=substr(p.id,4) AND p.id LIKE 'tg:%'
-  WHERE p.topic=? AND p.stamp>? AND
-   (p.id NOT LIKE 'tg:%' OR t.state IN ('sent','uncertain') OR
-   (t.state IN ('pending','preparing') AND t.expires>?)) LIMIT 1`,topic,now-14*DAY,now).toArray()[0]
+  WHERE p.topic IN (${topics.map(()=>'?').join(',')}) AND p.stamp>?
+   AND (p.topic=? OR ?='article' OR p.id LIKE 'auto:article:%')
+   AND (p.id NOT LIKE 'tg:%' OR t.state IN ('sent','uncertain') OR
+    (t.state IN ('pending','preparing') AND t.expires>?)) LIMIT 1`,
+   ...topics,now-14*DAY,topic,kind||'',now).toArray()[0]
 }
 export function recordStory(sql,id,topic,now){
  if(topic)sql.exec('INSERT OR IGNORE INTO posted_topics VALUES(?,?,?)',id,topic,now)

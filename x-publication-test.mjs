@@ -341,6 +341,100 @@ slotDb.close()
 }
 
 {
+ const {earlyCandidate}=await import('./early-x.mjs')
+ const {selectFilm}=await import('./film/plan.mjs')
+ const social=text=>earlyCandidate({gid:'793',post:'793',body:JSON.stringify({...bank.copy,byline:'NBCNews',text,published:tick,edited:true})},tick)
+ const fact='Maybank reportedly suspended transfers after a security incident.'
+ for(const line of [
+  fact.slice(0,-1)+', according to a post linking to a tweet.',
+  'According to an X post citing another tweet, '+fact,
+  fact.slice(0,-1)+' according to a post on X.'
+ ]){
+  const result=social(line)
+  assert.equal(result.plain,'🚨 EARLY REPORT\n\n'+fact)
+  assert.equal(result.art.headline,fact)
+  const film=selectFilm(result,[{link:'https://x.com/i/status/793',cc:'MY',date:new Date(tick).toISOString()}],tick)
+  assert.ok(film)
+  assert.doesNotMatch(JSON.stringify(film),/tweet|according to a post/i)
+ }
+ assert.match(social('Maybank suspended transfers, according to a post linking to a tweet.').plain,/Reportedly, Maybank suspended transfers\./)
+ assert.match(social('Maybank suspended transfers, according to the central bank.').plain,/according to the central bank/)
+ assert.equal(social('A tweet says another post reported a cyber incident at Maybank.'),undefined)
+ console.log('Post-chain wording removed from copy, images, film scenes and captions.')
+}
+
+// Exercise the actual importer, editor, persistent claims and mocked X API.
+{
+ const {stageNews,editNews}=await import('./news.mjs')
+ const {earlyArticle}=await import('./verification.mjs')
+ const {initStories}=await import('./story-ledger.mjs')
+ const {enablePublishedLinks,nextPublished}=await import('./published-links.mjs')
+ const {selectFilm}=await import('./film/plan.mjs')
+ enablePublishedLinks(sql,tick)
+ const base=sent.length,start=tick
+ const host='hindustantimes.com'
+ const fixture=(bank,title,category,path,extra={})=>{
+  const item={title,summary:'',link:'https://www.'+host+'/'+path+'?utm_source=feed',domain:host,
+   date:new Date(tick).toISOString(),via:'GNews',investigate:true,lang:'en',source:'Newsroom',...extra}
+  const result={stage:'early',name:bank,bank,category,evidence:title,country:'IN'}
+  return {item,result}
+ }
+ const reviewItem=async({item,result},second)=>{
+  stageNews(sql,{checks:[],items:[item],since:tick-6*hr},tick)
+  let calls=0
+  await editNews(sql,{run:async()=>({response:JSON.stringify(++calls===1?result:second)})},tick)
+  assert.equal(calls,second?2:1)
+ }
+ const first=fixture('Bank of India','Bank of India investigates a suspected cyberattack','Intrusion','boi')
+ for(const change of [{search:true},{link:'https://x.com/a/status/9',domain:'x.com'},{domain:'other.example'},{dateOnly:true}])
+  assert.equal(earlyArticle({...first.item,...change},first.result),undefined)
+ for(const change of [{evidence:'Invented evidence'},{category:'Ransomware'},{country:'GB'},{bank:'Fake Bank'}])
+  assert.equal(earlyArticle(first.item,{...first.result,...change}),undefined)
+ await reviewItem(first)
+ assert.equal(db.prepare("SELECT state FROM news_queue WHERE link=?").get(first.item.link).state,'early')
+ await dispatch()
+ assert.equal(sent.length,base,'X already covered this bank restriction')
+ const test=fixture('Union Test Bank','Union Test Bank suspends online transfers after a security alert in India','Transfers','wire')
+ const count=db.prepare('SELECT count(*) AS n FROM v_signals').get().n
+ await reviewItem(test)
+ // A newer X lead about the same bank is already queued by dispatch time.
+ tick+=500
+ lead(862,{bank:'Union Test Bank',byline:'NBCNews',lane:'Bank lead',kind:'Cyber incident',copy:{text:'Union Test Bank reportedly paused transfers for security reasons.',label:'alert',reason:'attribution'}})
+ assert.equal(db.prepare('SELECT count(*) AS n FROM v_signals').get().n,count)
+ const post=moreCandidates(sql,start,tick).find(c=>c.source.endsWith('/wire'))
+ assert.equal(post.kind,'article')
+ assert.equal(selectFilm(post,[{link:post.source,cc:'IN',date:test.item.date,title:test.item.title}],tick).caption.endsWith(post.source),true)
+ await dispatch()
+ assert.equal(sent.length,base+1)
+ assert.equal(sent.at(-1),'🚨 EARLY REPORT\n\n🇮🇳 Union Test Bank has reportedly suspended some transfers.\n\nhttps://www.hindustantimes.com/wire')
+ for(const prefix of ['','group:'])assert.equal(nextPublished(sql,'1',prefix,start,tick).body.text,'https://x.com/Bankruptexe/status/314159')
+ initStories(sql,tick)
+ await reviewItem(fixture('Union Test Bank','Union Test Bank investigates suspected cyberattack in India','Intrusion','second',{domain:'livemint.com',link:'https://livemint.com/a'}))
+ lead(863,{bank:'Union Test Bank',byline:'NBCNews',lane:'Bank lead',kind:'Cyber incident',copy:{text:'Union Test Bank has reportedly suffered a cyberattack.',label:'alert',reason:'attribution'}})
+ await dispatch()
+ await dispatch()
+ assert.equal(sent.length,base+1,'No second outlet or X repeat')
+ const hindi=fixture('बैंक ऑफ महाराष्ट्र','बैंक ऑफ महाराष्ट्र पर संदिग्ध साइबर हमला','Intrusion','in',{lang:'hi'})
+ hindi.result.bank='Bank of Maharashtra'
+ await reviewItem(hindi)
+ await dispatch()
+ assert.equal(sent.length,base+2)
+ assert.match(sent.at(-1),/Bank of Maharashtra may have experienced a cyber intrusion/)
+ const direct=fixture('Test Valley Bank','Test Valley Bank discloses a data breach in India','Data breach','local')
+ Object.assign(direct.result,{stage:'incident',text:'Test Valley Bank has disclosed a data breach in India.'})
+ await reviewItem(direct,{supported:true,newDisclosure:true,firsthand:false})
+ await dispatch()
+ assert.equal(sent.length,base+3)
+ assert.match(sent.at(-1),/^🚨 EARLY REPORT.*[\s\S]*https:\/\/www.hindustantimes.com\/local$/)
+ await reviewItem(fixture('Other Bank','Other Bank denies a cyberattack in India','Intrusion','denied'))
+ await dispatch()
+ assert.equal(sent.length,base+3)
+ assert.equal(publicationStatus(sql,env).earlyArticles.sent,3)
+ assert.ok(!moreCandidates(sql,start,tick+7*hr).some(c=>c.kind==='article'))
+ console.log('Linked early articles, multilingual screening, film captions, cross-source suppression and both receipts passed.')
+}
+
+{
  const {sequence,classic,props}=await import('./film/sequence.mjs')
  let last=classic,prior=[]
  const seenScenes=new Set()

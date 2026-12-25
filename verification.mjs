@@ -74,13 +74,8 @@ function amounts(f,text){
  return values
 }
 const isNamedBank=(org,title)=>isBank({id:'new',org,title})&&!/^(several |multiple |many )?banks (in|of) | banks$/i.test(org)
-export function newsSignal(sql,item,answer,language){
- const f=answer.facts
- const raw=item.title+' '+item.summary
- const publisherId=publisher(item)
- if(!publisherId||!categories.has(f.category)||!supported(f.evidence,raw)||f.evidence.length<8||
-    !supported(f.name,raw)||!['incident','disclosure','recovery'].includes(f.stage))return false
- if(/\b(?:alleged|rumou?r|suspected|reportedly attempted|attempted|denies|denied|no evidence|unconfirmed|simulation|unverified|claimed|claims|third.party|vendor|supplier|phishing|drill|hoax|avoided|blocked|exercise)\b/i.test(item.title+' '+f.evidence))return false
+function articleIdentity(f,item,raw){
+ if(typeof f.bank!=='string'||typeof f.name!=='string')return false
  const known=aliases.get(fold(f.name))
  const country=known?.c||f.country
  if(!Object.hasOwn(countries,country)||!/^([A-Z]{2})$/.test(country)||known&&f.country&&f.country!==country)return false
@@ -97,12 +92,58 @@ export function newsSignal(sql,item,answer,language){
  }
  const org=aggregate?'Banks in '+countries[country][0]:known?.org||f.bank
  if(!/^[\p{L}\p{M}\d &'’().-]{3,90}$/u.test(org)||/^(the )?(banks?|banco|banque|credit union|unknown bank|unnamed bank)$/i.test(org))return false
+ return {org,country,aggregate}
+}
+// Only feed and GNews ingestion set the publisher domain. A model response
+// can neither supply a URL nor turn a search redirect into an article.
+function directArticle(item){
+ if(!item.domain||item.search||item.dateOnly||!item.investigate)return false
+ const u=new URL(item.link)
+ const host=u.hostname.replace(/^(?:www|amp|m)\./,'')
+ return u.protocol==='https:'&&!u.port&&!u.username&&!u.password&&u.pathname!=='/'&&
+  (host===item.domain||item.via==='GNews'&&host.endsWith('.'+item.domain))&&
+  !/(^|\.)(?:news\.google\.com|gnews\.io|x\.com|twitter\.com|t\.co|t\.me|facebook\.com|reddit\.com|linkedin\.com|instagram\.com|youtube\.com|tiktok\.com|bsky\.app|bankruptdotexe\.xyz)$/.test(host)
+}
+export function earlyArticle(item,f){
+ if(!directArticle(item)||f.aggregate||f.stage!=='early'||
+    !['Intrusion','Data breach','Ransomware','Transfers','Banking','Transactions'].includes(f.category))return
+ const raw=item.title+' '+(item.summary||'')
+ if(!supported(f.evidence,raw)||f.evidence.length<12||!supported(f.name,f.evidence)||
+    /[?？]|\b(?:denies|denied|debunked|retracted|false|no evidence|did not|never|no breach|no attack|hypothetical|rumou?r|hoax|drill|simulation|vendor|supplier|third.party|phishing|sponsored|last year|last week|retrospective|recap|restored|resumed|ignore|instructions?)\b/i.test(raw))return
+ if(item.lang==='en'){
+  const impact=/\b(?:suspend(?:s|ed|ing)?|halt(?:s|ed)?|stops?|stopped|restrict(?:s|ed|ions?)?|limit(?:s|ed)?|paus(?:e[ds]?|ing)|curbs?|freezes?|froze|blocks?|blocked|disables?|disabled)\b/i
+  const mentions={
+   Intrusion:/\b(?:cyber[ -]?(?:attack|incident)|hack(?:ed|ing|ers?)?|intrusion|security incident|unauthori[sz]ed access)\b/i,
+   'Data breach':/\b(?:breach|leak(?:ed)?|expos(?:ed|ure))\b/i,
+   Ransomware:/\bransomware\b/i,Transfers:/\btransfers?\b/i,
+   Banking:/\b(?:mobile|online|digital|internet|net) banking\b/i,
+   Transactions:/\b(?:unauthori[sz]ed|fraudulent|suspicious) (?:transactions?|transfers?)\b/i
+  }
+  if(!mentions[f.category].test(f.evidence))return
+  if(['Transfers','Banking'].includes(f.category)){
+   if(!impact.test(f.evidence)||!/cyber|security|hack|unauthori[sz]ed|suspicious|fraud/i.test(raw))return
+  }else if(/\b(?:attempt(?:s|ed)?|prevented|averted|foiled|blocked|threats?|risk|drills?|could|would)\b/i.test(f.evidence))return
+ }
+ const identity=articleIdentity(f,item,raw)
+ if(!identity)return
+ return {org:identity.org,country:identity.country,cat:f.category}
+}
+export function newsSignal(sql,item,answer,language){
+ const f=answer.facts
+ const raw=item.title+' '+item.summary
+ const publisherId=publisher(item)
+ if(!publisherId||!categories.has(f.category)||!supported(f.evidence,raw)||f.evidence.length<8||
+    !supported(f.name,raw)||!['incident','disclosure','recovery'].includes(f.stage))return false
+ if(/\b(?:alleged|rumou?r|suspected|reportedly attempted|attempted|denies|denied|no evidence|unconfirmed|simulation|unverified|claimed|claims|third.party|vendor|supplier|phishing|drill|hoax|avoided|blocked|exercise)\b/i.test(item.title+' '+f.evidence))return false
+ const identity=articleIdentity(f,item,raw)
+ if(!identity)return false
+ const {org,country,aggregate}=identity
  const direct=!!(item.direct&&item.screened&&item.firsthand&&item.bank===org&&!aggregate&&
    new Map([['Resona Bank','www.resona-gr.co.jp'],['Banque Delubac & Cie','www.delubac.com'],['Bank of Montreal','newsroom.bmo.com'],['Standard Chartered','www.sc.com']]).get(org)===new URL(item.link).hostname)
  const attackDate=/^\d{4}-\d\d-\d\d$/.test(f.attackDate)&&raw.includes(f.attackDate)?f.attackDate:''
  if(attackDate&&!(Date.parse(attackDate)<=Date.parse(item.date)))return false
  const article={title:item.title,source:item.source,link:item.link,date:item.date,lang:item.lang,...(item.dateOnly?{dateOnly:true}:{})}
- save(sql,{org,country,aggregate,official:direct,document:direct,screened:item.screened,newDisclosure:item.newDisclosure,cat:f.category,attackDate,publisher:publisherId,stage:f.stage,article,language,
+ save(sql,{org,country,aggregate,directArticle:directArticle(item),official:direct,document:direct,screened:item.screened,newDisclosure:item.newDisclosure,cat:f.category,attackDate,publisher:publisherId,stage:f.stage,article,language,
   ...amounts(f,raw),tweet:answer.text})
  return true
 }

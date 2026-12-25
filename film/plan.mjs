@@ -49,7 +49,7 @@ export function prioritizeFilms(choices,top){
  return choices.sort((a,b)=>order.get(a)-order.get(b))
 }
 export function selectFilm(item,top,now){
- if(!['social','breaking','verified','update'].includes(item.kind)||item.phase==='outlook'||item.stamp<now-6*HOUR||item.stamp>now)return
+ if(!['social','breaking','verified','update','article'].includes(item.kind)||item.phase==='outlook'||item.stamp<now-6*HOUR||item.stamp>now)return
  const social=item.kind==='social',early=item.plain.includes('EARLY REPORT')
  const row=top[rank(item,top)]
  if(!row||!Number.isFinite(item.stamp)||Date.parse(row.date)>now||!Number.isFinite(Date.parse(row.date))||now-Date.parse(row.date)>6*HOUR||(!row.unconfirmed&&social&&row.item))return
@@ -85,7 +85,7 @@ export function selectFilm(item,top,now){
   ['Customer guidance',l1,l2,l3,l4]]
  const credit=social?'':'\n\n'+item.source
  // Keep the public caption short without cutting off a qualification or a source.
- const shorter=summary.length>126&&org!==place&&!/disput|deni(?:al|ed|es)|no evidence|no sign|correction|false claim/i.test(summary)
+ const shorter=item.kind!=='article'&&summary.length>126&&org!==place&&!/disput|deni(?:al|ed|es)|no evidence|no sign|correction|false claim/i.test(summary)
  const headlineCopy=shorter?category+' at '+org+'. What the report says.':summary
  const caption=withFlags(flag(cc)+' '+(early?'Early report · ':item.phase==='restored'?'Service update · ':'')+headlineCopy+credit)
  if(Array.from(caption.replace(/https?:\/\/\S+/g,'x'.repeat(23))).reduce((n,c)=>n+(c.codePointAt(0)<=4351?1:2),0)>280)return
