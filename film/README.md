@@ -15,3 +15,9 @@ Use Node 22+ and the repository lockfile. Run npm ci, npm run check and node fil
 ## Operations
 
 The authenticated owner status endpoint exposes automatic.movies. Look for queued, planning, rendering, uploading and sent. Video preparation failures can use the text fallback. A submission of unknown outcome stays locked for manual inspection. Pausing automatic posting cancels pending video submissions. A successful X post uses the existing two Telegram receipt queues.
+
+## Daily recap
+
+The owner status includes automatic.daily. The ongoing Bankruptexe publisher checks at 00:02 Africa/Lagos (UTC+1) and can wait for the hourly studio until 02:00. The first edition is for the day of activation. It includes only successfully published automatic news and social reports from the preceding Lagos calendar day. The first day also uses retained, edited social summaries that were published earlier that day. It excludes private drafts, unsent items, surveys, previous recaps and discussion prompts. An empty day is skipped.
+
+One date-keyed job reserves one long post. The caption groups related reports and includes the day's timeline and up to six source links. A 72-second 1080 × 1350 video shows a rotating globe and six cards, favoring different countries. Short days include clearly labeled context. The existing instrumental is crossfaded without narration. The daily animation is deterministic and makes no extra planner request. It uses the same single studio as the hourly clips without using up an hourly slot. Failed renders cannot publish a text-only recap. Unknown X submission results stay closed. A successful recap uses both existing Telegram link queues.

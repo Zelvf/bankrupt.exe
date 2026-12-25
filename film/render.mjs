@@ -10,6 +10,8 @@ import {resolve} from 'node:path'
 let state='ready',progress=0,video,error='',first
 const local=process.platform==='darwin'
 async function render(job){
+ const daily=job.daily===true,fps=daily?24:30,duration=daily?72:19
+ const audio=daily?['-filter_complex','[1:a]asplit=4[a][b][c][d];[a][b]acrossfade=d=1[x];[x][c]acrossfade=d=1[y];[y][d]acrossfade=d=1,afade=t=out:st=70:d=2[mix]','-map','0:v:0','-map','[mix]']:['-map','0:v:0','-map','1:a:0']
  state='startup'
  const context=await browser.launch(local?{channel:'chrome',args:['--allow-file-access-from-files','--use-angle=metal']}:
  {executablePath:await chromium.executablePath(),args:[...chromium.args,'--allow-file-access-from-files','--disable-dev-shm-usage'],headless:true})
@@ -22,13 +24,13 @@ async function render(job){
   await p.waitForFunction(()=>window.ready,null,{timeout:35000})
   state='rendering'
   const encoder=spawn(local?'../../ffmpeg':'node_modules/@ffmpeg-installer/linux-x64/ffmpeg',
-   ['-v','error','-y','-f','image2pipe','-framerate','30','-vcodec','mjpeg','-i','pipe:0','-i','bed.m4a','-map','0:v:0','-map','1:a:0','-vf','scale=in_range=full:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p','-c:v','libx264','-preset','veryfast','-crf','17','-threads','3','-maxrate','6300k','-bufsize','8M','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-c:a','copy','-t','19','-movflags','+faststart','clip.mp4'],{stdio:['pipe','ignore','pipe']})
+   ['-v','error','-y','-f','image2pipe','-framerate',String(fps),'-vcodec','mjpeg','-i','pipe:0','-i','bed.m4a',...audio,'-vf','scale=in_range=full:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p','-c:v','libx264','-preset','veryfast','-crf','17','-threads','3','-maxrate',daily?'1820k':'6300k','-bufsize',daily?'3M':'8M','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-c:a',daily?'aac':'copy',...(daily?['-b:a','128k']:[]),'-t',String(duration),'-movflags','+faststart','clip.mp4'],{stdio:['pipe','ignore','pipe']})
   const end=once(encoder,'close')
   encoder.stderr.on('data',b=>error=b.toString().slice(0,160))
   encoder.stdin.on('error',()=>{})
-  for(let i=0;i<570;i++){
+  for(let i=0;i<fps*duration;i++){
    if(encoder.exitCode!==null)throw Error('encoding')
-   const frame=Buffer.from((await p.evaluate(i=>window.frame(i/30),i)).split(',')[1],'base64')
+   const frame=Buffer.from((await p.evaluate(t=>window.frame(t),i/fps)).split(',')[1],'base64')
    if(i===70)first=frame
    if(!encoder.stdin.write(frame))await once(encoder.stdin,'drain')
    progress=i+1
@@ -40,7 +42,7 @@ async function render(job){
   state='complete'
  }finally{await context.close()}
 }
-setTimeout(()=>process.exit(0),780000).unref()
+setTimeout(()=>process.exit(0),1440000).unref()
 http.createServer(async(req,res)=>{
  if(req.url==='/movie'&&state==='complete'){res.setHeader('Content-Type','video/mp4');return res.end(video)}
  if(req.url==='/cover'&&first){res.setHeader('Content-Type','image/jpeg');return res.end(first)}

@@ -1,3 +1,4 @@
+import {initDaily} from './daily.mjs'
 import {sequence} from './sequence.mjs'
 import {direct} from './direct.mjs'
 import {frontPage,selectFilm} from './plan.mjs'
@@ -8,6 +9,7 @@ const one=(sql,q,...args)=>sql.exec(q,...args).toArray()[0]
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))
 const live="state IN ('queued','planning','rendering','uploading')"
 export function initFilm(sql){
+ initDaily(sql)
  sql.exec('CREATE TABLE IF NOT EXISTS film_scenes(incident TEXT PRIMARY KEY,created INTEGER,shots TEXT)')
  sql.exec('CREATE TABLE IF NOT EXISTS hourly_movies(incident TEXT PRIMARY KEY,created INTEGER,gate INTEGER,state TEXT,progress INTEGER,brief TEXT,reason TEXT,usage TEXT)')
 }
@@ -15,7 +17,7 @@ export function movieStatus(sql,env={}){
  return {enabled:!!(env.STUDIO&&env.VIDEO_ASTRA&&one(sql,'SELECT enabled FROM news_x_setting WHERE id=1')?.enabled),last:one(sql,'SELECT created,state,progress,reason,usage FROM hourly_movies ORDER BY created DESC LIMIT 1')||null}
 }
 export function videoMenu(desk,now){
- if(!desk.env.STUDIO||!desk.env.VIDEO_ASTRA||one(desk.sql,'SELECT 1 FROM hourly_movies WHERE created>? OR '+live,now-HOUR))return
+ if(!desk.env.STUDIO||!desk.env.VIDEO_ASTRA||one(desk.sql,"SELECT 1 FROM hourly_movies WHERE (created>? AND incident NOT LIKE 'recap:%') OR "+live,now-HOUR))return
  const intel=desk.snapshotData()
  if(!intel?.articles)return
  return frontPage(intel,updatesForNews(desk.sql,now),now)
@@ -26,7 +28,7 @@ export function reserveFilm(desk,item,menu,now,gate){
  if(!plan)return false
  const recent=desk.sql.exec("SELECT shots FROM film_scenes JOIN hourly_movies USING(incident) WHERE state='sent' ORDER BY film_scenes.created DESC LIMIT 2").toArray()
  plan.art.shots=sequence(plan.category,item.incident,...recent.map(r=>JSON.parse(r.shots)))
- const row=one(desk.sql,"INSERT OR IGNORE INTO hourly_movies SELECT ?,?,?,'queued',0,?,NULL,NULL WHERE NOT EXISTS(SELECT 1 FROM hourly_movies WHERE created>? OR "+live+") RETURNING incident",item.incident,now,gate,JSON.stringify(plan),now-HOUR)
+ const row=one(desk.sql,"INSERT OR IGNORE INTO hourly_movies SELECT ?,?,?,'queued',0,?,NULL,NULL WHERE NOT EXISTS(SELECT 1 FROM hourly_movies WHERE (created>? AND incident NOT LIKE 'recap:%') OR "+live+") RETURNING incident",item.incident,now,gate,JSON.stringify(plan),now-HOUR)
  if(!row)return false
  desk.sql.exec('INSERT INTO film_scenes VALUES(?,?,?)',item.incident,now,JSON.stringify(plan.art.shots))
  desk.sql.exec('DELETE FROM film_scenes WHERE created<?',now-168*HOUR)
@@ -77,6 +79,7 @@ export async function advanceFilm(desk,now=Date.now(),plan=direct){
  if(!job)return
  desk.filming=true
  const id=job.incident,brief=JSON.parse(job.brief)
+ const daily=brief.art?.daily===true
  const run=(action,body)=>env.STUDIO.run(id,action,body)
  const stop=()=>run('stop').then(r=>r.text()).catch(()=>{})
  const config=()=>one(sql,'SELECT * FROM news_x_setting WHERE id=1 AND enabled=1 AND since=?',job.gate)
@@ -99,24 +102,24 @@ export async function advanceFilm(desk,now=Date.now(),plan=direct){
    if(!res.ok){
     if(res.status>=400&&res.status<500&&res.status!==408){
      finish('rejected '+res.status,reason)
-     if([401,402,403,429].includes(res.status))sql.exec("UPDATE news_x_setting SET enabled=0,reason=? WHERE since=?",'Check X permissions or credits',job.gate)
+     if([401,402,403,429].includes(res.status)&&!(daily&&res.status===403))sql.exec("UPDATE news_x_setting SET enabled=0,reason=? WHERE since=?",'Check X permissions or credits',job.gate)
     }
     return
    }
    const remote=(await res.json())?.data?.id
    if(typeof remote!=='string'||!/^\d{1,22}$/.test(remote))return
    sql.exec("UPDATE news_x SET state='sent',remote=? WHERE incident=?",remote,id)
-   if(media)sql.exec("UPDATE wire_log SET kind='video' WHERE incident=?",id)
+   if(media&&!daily)sql.exec("UPDATE wire_log SET kind='video' WHERE incident=?",id)
    set(media?'sent':'text only',reason)
   }catch{ /* Unknown submission result. The durable claim stays closed. */ }
  }
  try{
   const gate=config()
   if(!gate){finish('canceled');await stop();return}
-  if(now-job.created>17*60000)throw Error('render timeout')
+  if(now-job.created>(daily?24:17)*60000)throw Error('render timeout')
   if(job.state==='queued'){
    set('planning')
-   const {motion,usage}=await plan(env.VIDEO_ASTRA,{iso:brief.art.iso,category:brief.category,early:brief.art.early,shots:brief.art.shots})
+   const {motion,usage}=daily?{usage:[0,0]}:await plan(env.VIDEO_ASTRA,{iso:brief.art.iso,category:brief.category,early:brief.art.early,shots:brief.art.shots})
    sql.exec('UPDATE hourly_movies SET usage=? WHERE incident=?',JSON.stringify(usage),id)
    if(!config()){finish('canceled');return}
    const result=await (await run('start',{...brief.art,motion})).json()
@@ -131,7 +134,7 @@ export async function advanceFilm(desk,now=Date.now(),plan=direct){
   const result=await (await run('status')).json()
   sql.exec('UPDATE hourly_movies SET progress=? WHERE incident=?',result.progress||0,id)
   if(result.state==='startup'||result.state==='rendering')return
-  if(result.state!=='complete'||result.progress!==570)throw Error('renderer unavailable')
+  if(result.state!=='complete'||result.progress!==(daily?1728:570))throw Error('renderer unavailable')
   const file=await run('movie')
   if(!file.ok||file.headers.get('content-type')!=='video/mp4')throw Error('render response')
   const buf=await file.arrayBuffer()

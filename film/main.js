@@ -1,10 +1,11 @@
+import {makeDailyView} from './daily-view.js'
 import {planet} from './earth.js'
 import {classic} from './sequence.mjs'
 const story=window.INPUT
 const can=document.querySelector('canvas'),c=can.getContext('2d',{alpha:false}),W=1080,H=1350,PI=Math.PI
 const hi='#59ff99',white='#f1fff9',dim='#a9c6c1',ink='#031511'
 const clamp=x=>Math.min(1,Math.max(x,0)),ease=x=>clamp(x)**2*(3-2*clamp(x)),exp=x=>1-(1-clamp(x))**4
-let earth,t,images={}
+let earth,t,images={},dailyView
 const s=(at,len)=>ease((t-at)/len),pop=(at,len)=>exp((t-at)/len)
 const group=(f,fn)=>{if(f<=0)return;c.save();c.globalAlpha*=clamp(f);fn();c.restore()}
 function rect(x,y,w,h,r,color,edge,bw=1){c.beginPath();c.roundRect(x,y,w,h,r);if(color){c.fillStyle=color;c.fill()}if(edge){c.lineWidth=bw;c.strokeStyle=edge;c.stroke()}}
@@ -154,6 +155,7 @@ function wave(y){
 import {studio} from './objects.js'
 window.frame=time=>{
  t=time;c.resetTransform();c.imageSmoothingQuality='high';c.globalAlpha=1
+ if(dailyView){dailyView(t);return can.toDataURL('image/jpeg',.94)}
  const n=cuts.findIndex(a=>a>time)-1
  if(n>=0)draw(n);else{
  t=14.69+(time-end)*1.2
@@ -197,10 +199,11 @@ let products
 async function init(){
  images.mark=new Image()
  images.mark.src='mark.svg'
- images.flag=new Image();images.flag.src='flags/'+story.iso+'.svg';await images.flag.decode()
+ if(!story.daily){images.flag=new Image();images.flag.src='flags/'+story.iso+'.svg';await images.flag.decode()}
  await Promise.all([images.mark.decode(),document.fonts.load('700 80px Space'),document.fonts.load('500 26px Plex')])
  earth=await planet()
- products=studio()
+ if(story.daily)dailyView=makeDailyView({c,story,earth,badge,images,rect,line,disc,textfit,group,dust,pulse,veil,ease,clamp})
+ else products=studio()
  window.ready=true
 }
 function orbit(y,u,amount){

@@ -556,6 +556,82 @@ slotDb.close()
  await advanceFilm(desk,tick,direct)
  assert.equal(movieStatus(sql,env).last.state,'canceled')
  assert.equal(posted.length,2)
+ // Simulate the Lagos boundary without calling Cloudflare, paid AI or X.
+ const {queueDaily,remember,dailyBrief,dailyStatus}=await import('./film/daily.mjs')
+ const {nextPublished}=await import('./published-links.mjs')
+ const midnight=Date.parse('2027-01-01T23:00:00Z'),day=24*hr
+ const run=async at=>{await queueDaily(desk,at);await advanceFilm(desk,at,()=>{throw Error('Unexpected paid plan')})}
+ const add=(id,time,copy,state='sent',src='post:'+id)=>{
+  const incident='fixture:'+id
+  sql.exec('INSERT INTO news_x(incident,source,attempted,state,remote) VALUES(?,?,?,?,?)',incident,src,time,state,id)
+  sql.exec("INSERT INTO wire_log VALUES(?,?,'incident','social',?,'[]')",incident,id,time)
+  remember(sql,{incident,plain:copy,subject:id,kind:src.startsWith('post:')?'social':'article',phase:'incident'},time)
+ }
+ storage.transactionSync=fn=>{db.exec('BEGIN');try{const result=fn();db.exec('COMMIT');return result}catch(e){db.exec('ROLLBACK');throw e}}
+ await controlPublication(desk,true,midnight-day-10)
+ add('45701',midnight-day-1,'Old Bank says this should never appear.')
+ add('45702',midnight-day,'🇮🇳 Bank of India reportedly suspended transfers.')
+ add('45703',midnight-3*hr,'🚨 EARLY REPORT 🇮🇳 Bank of India reportedly paused digital transfers.','sent','https://example.org/bank-update')
+ add('45704',midnight-12000,'Another bank reportedly closed accounts.','uncertain')
+ add('45705',midnight-1000,'🇩🇪 Deutsche Bank has reportedly restored online banking services.')
+ add('45706',midnight,'Next Bank reports a data breach.')
+ const expected=dailyBrief(sql,midnight)
+ assert.equal(expected.art.stories,2)
+ assert.equal(expected.art.cards.length,6)
+ assert.equal(expected.art.places,2)
+ assert.ok(expected.caption.length>280)
+ assert.match(expected.caption,/01 JAN 2027/)
+ assert.match(expected.caption,/23:59/)
+ assert.match(expected.caption,/https:\/\/example.org\/bank-update/)
+ assert.match(expected.caption,/https:\/\/x.com\/i\/status\/45705/)
+ assert.doesNotMatch(expected.caption,/Old Bank|Another bank|Next Bank|suspended transfers/)
+ await queueDaily(desk,midnight-60000)
+ await queueDaily(desk,midnight+119999)
+ assert.equal(dailyStatus(sql,env,midnight).last,null)
+ sql.exec("INSERT INTO hourly_movies(incident,created,state) VALUES('busy',?,'rendering')",midnight)
+ await queueDaily(desk,midnight+120000)
+ assert.equal(dailyStatus(sql,env,midnight).last,null)
+ sql.exec("DELETE FROM hourly_movies WHERE incident='busy'")
+ uncertain=false
+ let starts=0
+ env.STUDIO={async run(id,action,body){
+  assert.ok(id.startsWith('recap:'))
+  if(action==='start'){
+   starts++
+   assert.ok(body.daily)
+   assert.equal(body.cards.length,6)
+   assert.doesNotMatch(JSON.stringify(body),/https:|VIDEO_ASTRA|NBCNews/)
+   return Response.json({state:'startup'})
+  }
+  if(action==='movie')return new Response(film,{headers:{'Content-Type':'video/mp4'}})
+  return Response.json({state:'complete',progress:1728})
+ }}
+ const dailyTime=midnight+120000
+ await Promise.all([run(dailyTime),run(dailyTime)])
+ await run(dailyTime+60000)
+ await run(dailyTime+120000)
+ assert.equal(posted.length,3)
+ assert.equal(posted.at(-1).text,expected.caption)
+ assert.deepEqual(posted.at(-1).media.media_ids,['784'])
+ assert.equal(starts,1)
+ assert.equal(dailyStatus(sql,env,midnight).last.state,'sent')
+ assert.equal(publicationStatus(sql,env).byKind.find(x=>x.kind==='recap').n,1)
+ assert.ok(videoMenu(desk,dailyTime+120000))
+ uncertain=true
+ await run(dailyTime+day)
+ await run(dailyTime+day+60000)
+ await run(dailyTime+day+120000)
+ assert.equal(posted.length,4)
+ assert.equal(dailyStatus(sql,env,midnight).last.state,'uncertain')
+ await run(dailyTime+2*day)
+ assert.equal(starts,2,'Empty day creates no film')
+ add('45707',midnight+3*day-1,'Example Bank says it has restored its app.')
+ await run(dailyTime+3*day)
+ await controlPublication(desk,false,dailyTime+3*day+1000)
+ await run(dailyTime+3*day+60000)
+ assert.equal(dailyStatus(sql,env,midnight).last.state,'canceled')
+ assert.equal(posted.length,4)
+ console.log('Daily recap passed. Local dates, source grouping, one long post with video, busy studio, pause, empty day and ambiguous response.')
  globalThis.fetch=original
  console.log('Hourly videos, top five, flags, X media, no repeats, uncertain responses and pause checks passed.')
 }
