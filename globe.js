@@ -21,18 +21,24 @@ export async function globe(el,C,choose,tip){
  const texture=new T.CanvasTexture(tex)
  // The red channel is land, green is the outline, and blue carries the
  // country band in heatmap mode. Keep the pointer hit-test canvas separate.
- let showHeat=true,painted=''
+ let showHeat=true,showRisk=false,risk={},painted='',outline=new Set(),pulseAt=0
+ const shade=(k,values)=>showRisk?risk[k]||0:band(values[k])
  function paint(sel,values={}){
- const stamp=[showHeat,sel,showHeat?codes.map(k=>band(values[k])).join(''):''].join(':')
+ const stamp=[showHeat,showRisk,sel,showRisk?'':[...outline].join(','),showHeat?codes.map(k=>shade(k,values)).join(''):''].join(':')
  if(stamp===painted)return
  painted=stamp
  brush.fillStyle='#000';brush.fillRect(0,0,W,W/2)
  for(const [k,f] of Object.entries(shapes)){
- const blue=showHeat?Math.round(255*band(values[k])/4):k===sel?128:0
+ const blue=showHeat?Math.round(255*shade(k,values)/4):k===sel?128:0
  brush.beginPath();draw(f);brush.fillStyle='rgb(255,0,'+blue+')';brush.fill()
  brush.strokeStyle='rgb(255,153,'+(showHeat?blue:0)+')';brush.lineWidth=W/5700;brush.stroke()
  }
- if(shapes[sel]){brush.beginPath();draw(shapes[sel]);brush.lineWidth=3;brush.strokeStyle=showHeat?'rgb(255,255,'+Math.round(255*band(values[sel])/4)+')':'#ffffff';brush.stroke()}
+ if(!showRisk)for(const k of outline){
+  if(!shapes[k]||k===sel)continue
+  brush.beginPath();draw(shapes[k]);brush.lineWidth=W/1170
+  brush.strokeStyle='rgb(255,255,'+(showHeat?Math.round(255*shade(k,values)/4):0)+')';brush.stroke()
+ }
+ if(shapes[sel]){brush.beginPath();draw(shapes[sel]);brush.lineWidth=3;brush.strokeStyle=showHeat?'rgb(255,255,'+Math.round(255*shade(sel,values)/4)+')':'#ffffff';brush.stroke()}
  texture.needsUpdate=true
  }
  paint('')
@@ -44,13 +50,13 @@ export async function globe(el,C,choose,tip){
  cam.position.z=10
  const loader=new T.TextureLoader()
  let burst=new Set(),sunTime=0,links=[],city=''
- const uniforms={reveal:{value:1},sunDir:{value:new T.Vector3(1,0,0)},night:{value:loader.load('/night.jpg',()=>dirty=true)},land:{value:texture},heightMap:{value:loader.load('/height.jpg',()=>dirty=true)},photo:{value:loader.load('/earth.jpg',()=>dirty=true)},mode:{value:HEATMAP}}
+ const uniforms={pulse:{value:.52},reveal:{value:1},sunDir:{value:new T.Vector3(1,0,0)},night:{value:loader.load('/night.jpg',()=>dirty=true)},land:{value:texture},heightMap:{value:loader.load('/height.jpg',()=>dirty=true)},photo:{value:loader.load('/earth.jpg',()=>dirty=true)},mode:{value:HEATMAP}}
  const mat=new T.ShaderMaterial({uniforms,vertexShader:`
  varying vec2 v;varying vec3 n;
  void main(){v=uv;n=normalMatrix*normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
  `,fragmentShader:`
  varying vec2 v;varying vec3 n;
- uniform sampler2D land,heightMap,photo,night;uniform vec3 sunDir;uniform float mode,reveal;
+ uniform sampler2D land,heightMap,photo,night;uniform vec3 sunDir;uniform float mode,reveal,pulse;
  void main(){
  vec3 m=texture2D(land,v).rgb;
  float h=texture2D(heightMap,v).r;
@@ -62,7 +68,11 @@ export async function globe(el,C,choose,tip){
  float light=dot(normalize(mix(N,terrain,m.r)),sun);
  float sheen=pow(max(dot(N,normalize(sun+vec3(0.,0.,1.))),0.),34.);
  
- float edge=1.-max(n.z,0.);
+ float edge=clamp(1.-max(N.z,0.),0.,1.);
+ float slope=dot(terrain,normalize(vec3(-.55,.76,.38)))-dot(N,normalize(vec3(-.55,.76,.38)));
+ float hill=clamp(slope,-.48,.42);
+ float scatter=pow(edge,3.8)*(.52+.48*smoothstep(-.6,.6,light));
+
  vec2 grid=v*vec2(540.,270.);
  float dots=1.-smoothstep(.14,.29,length(fract(grid)-.5));
  float fade=1.-smoothstep(.45,1.25,length(fwidth(grid)));
@@ -75,19 +85,29 @@ export async function globe(el,C,choose,tip){
  vec3 landTint=vec3(.025,.30,.19)+vec3(.33,.60,.47)*(lum*.85+relief*.8+h*.32);
  vec3 afterDark=mix(vec3(.006,.042,.056),vec3(.035,.146,.139)+lum*.084,m.r)+lamps;
  vec3 col=mix(afterDark,mix(water,landTint,m.r)*(.63+.52*max(light,0.)),dusk);
- if(mode==1.) col=mix(water,vec3(.09,.27,.19)+vec3(.64,.63,.41)*(h+relief*1.8)+lum*.27,m.r)*(.88+.23*light);
+ if(mode==1.){
+  vec3 base=mix(vec3(.045,.24,.155),vec3(.62,.67,.37),smoothstep(.03,.54,h));
+  base=mix(base,vec3(.88,.99,.94),smoothstep(.49,.89,h));
+  col=mix(water,base*(.74+.34*lum+.18*light+.9*hill)+relief*.46,m.r);
+ }
  if(mode==2.) col=mix(afterDark,earth*(.92+.25*light)+relief*.3,dusk);
  if(mode==5.) col=afterDark+lamps*.36;
- if(mode==4.){
+ if(mode==4.||mode==6.){
   float level=clamp(4.*m.b/max(m.r,.001),0.,4.);
   vec3 tint=mix(vec3(.035,.145,.118),vec3(.045,.56,.35),min(level,1.));
   tint=mix(tint,vec3(.58,.85,.23),clamp(level-1.,0.,1.));
   tint=mix(tint,vec3(1.,.69,.15),clamp(level-2.,0.,1.));
   tint=mix(tint,vec3(1.,.23,.095),clamp(level-3.,0.,1.));
-  float shade=clamp(.74+.29*lum+.16*h+.56*relief+.10*N.z,.58,1.08);
+  if(mode==6.){
+   tint=mix(vec3(.045,.13,.13),vec3(.14,.42,.35),min(level,1.));
+   tint=mix(tint,vec3(.22,.93,.60),clamp(level-1.,0.,1.));
+   tint=mix(tint,vec3(1.,.70,.25),clamp(level-2.,0.,1.));
+   tint=mix(tint,vec3(1.,.29,.21),clamp(level-3.,0.,1.));
+  }
+  float shade=clamp(.72+.3*lum+.16*h+.44*relief+.13*N.z+.42*hill,.52,1.14);
   col=mix(vec3(.006,.041,.044),tint*shade,m.r);
   col=mix(col,vec3(.49,.99,.77),m.g*.5);
-  col=mix(col,vec3(.93,1.,.85),smoothstep(.62,.96,m.g));
+  col=mix(col,vec3(.93,1.,.85),smoothstep(.62,.96,m.g)*(.32+.68*pulse));
  }
  vec2 lines=v*vec2(24.,12.);
  vec2 q=abs(fract(lines+.5)-.5)/max(fwidth(lines),vec2(.00001));
@@ -95,8 +115,10 @@ export async function globe(el,C,choose,tip){
  if(mode==0.)col+=vec3(.01,.048,.045)*wire;
  if(mode==3.)col=vec3(.001,.024,.018)+vec3(.08,.74,.38)*(dots*fade*m.r*.7+wire*.36+m.r*.10);
  if(mode<3.)col+=vec3(.19,.43,.46)*sheen*(1.-m.r);
- if(mode!=4.)col+=m.g*vec3(.15,.56,.37)*(mode==2.?.22:1.)+m.b*vec3(.33,.6,.18);
+ if(mode!=4.&&mode!=6.)col+=m.g*vec3(.15,.56,.37)*(mode==2.?.22:1.)+m.b*vec3(.33,.6,.18);
  col+=vec3(.012,.27,.19)*pow(edge,2.3)+vec3(.43,.98,.69)*pow(edge,11.);
+ if(mode!=6.)col+=smoothstep(.6,.97,m.g)*pulse*vec3(.24,.44,.31);
+ col+=scatter*vec3(.06,.28,.29)+vec3(.35,.64,.62)*pow(edge,19.);
  // Raking light over the North Atlantic, then blend back into live daylight.
  if(reveal<1.){
   float ignite=smoothstep(.0,.28,reveal);
@@ -237,6 +259,9 @@ export async function globe(el,C,choose,tip){
  if(entering&&(hero.inert||hero.classList.contains('war')||preference.matches))finishEntry()
  if(spin&&!hero.inert&&!pointers.size){goal[1]+=Math.min(60,t-last)*.002;dirty=true}
  last=t
+ if(!hero.inert&&!showRisk&&outline.size&&!preference.matches&&t-pulseAt>=100){
+  pulseAt=t;uniforms.pulse.value=.5+.5*Math.sin(t*.0024);dirty=true
+ }
  if(!dirty)return
  const a=motion?1:.097,delta=((goal[1]-lon)%360+540)%360-180
  lat+=(goal[0]-lat)*a;lon+=delta*a;z+=(goal[2]-z)*a
@@ -277,7 +302,7 @@ export async function globe(el,C,choose,tip){
  if(entering&&!started&&uniforms.photo.value.image&&uniforms.night.value.image)started=performance.now()
  if(entering&&!started&&!firstPaint)firstPaint=performance.now()
  if(entering&&!started&&t-firstPaint>400)started=t
- if(hero.inert||entering)return
+ if(hero.inert||entering||showRisk)return
  g.save()
  for(const [from,to] of links){
  const A=point(from),B=point(to)
@@ -358,10 +383,11 @@ export async function globe(el,C,choose,tip){
  }
  if(action==='capital'&&capitals[val]){city=val;goal=[capitals[val][1],capitals[val][2],13]}
  if(action==='focus'||action==='spin'&&val)city=''
- if(action==='mode'){showHeat=val===HEATMAP;paint(sel,counts)}
+ if(action==='risk'){risk=val;if(showRisk)paint(sel,counts)}
+ if(action==='mode'){showRisk=val===6;showHeat=val===HEATMAP||showRisk;paint(sel,counts)}
  if(action==='data'){counts=val;if(showHeat)paint(sel,counts)}
  if(action==='burst'){burst=val;for(const [k,node] of pins)node.classList.toggle('burst',burst.has(k))}
- if(action==='recent')recent=val
+ if(action==='recent'){recent=val;outline=new Set([...recent].filter(k=>counts[k]));paint(sel,counts)}
  if(action==='banks')updatePins(val)
  if(action==='mode')uniforms.mode.value=val
  if(action==='zoom')goal[2]=clamp(goal[2]*val,.7,20)
@@ -370,6 +396,11 @@ export async function globe(el,C,choose,tip){
  sel=val;paint(sel,counts);goal=[23,24,1]
  if(C[sel]){
  let size=3
+ if(!showRisk)for(const k of outline){
+  if(!shapes[k]||k===sel)continue
+  brush.beginPath();draw(shapes[k]);brush.lineWidth=W/1170
+  brush.strokeStyle='rgb(255,255,'+(showHeat?Math.round(255*shade(k,values)/4):0)+')';brush.stroke()
+ }
  if(shapes[sel]){const [[x,y],[X,Y]]=geoBounds(shapes[sel]);size=Math.max(Y-y,((X-x+360)%360)*Math.cos(C[sel][3]*rad))}
  goal=[C[sel][3],C[sel][4],clamp(58/size,1.25,17)]
  }}

@@ -1,3 +1,5 @@
+import {observatoryUI} from './observatory-ui.mjs'
+import {countryOutlook} from './observatory.mjs'
 import {liveReports,postId,mergeCoverage,socialReports,foldHeadlines} from './reports.mjs'
 import {profiles} from './profiles.mjs'
 import {historical} from './history.mjs'
@@ -98,6 +100,7 @@ function restore(intel){
 function ingest(){
  ;({all,news}=data.intel?.version===2?restore(data.intel):assemble(archive,seed,data.rows||[],data.withdrawn,C))
  for(const r of all)if(isBank(r))Object.assign(r,bankTarget(r))
+ riskByCountry=new Map(countryOutlook(banksNow()).map(r=>[r.name,r]))
  updateCenter()
  for(const r of all)r.search=[r.title,r.org,...(r.aliases||[]),...(bankNames.find(b=>b[0]===r.org)?.slice(2)||[]),r.impact,r.cat,r.sector,r.actor,locations(r),r.id,...r.reports.map(p=>p.title+' '+p.source)].join(' ').toLowerCase()
 }
@@ -143,14 +146,18 @@ function stopReplay(){
  const b=$('[data-a="replay"]')
  if(b){b.innerHTML=icon('Play');b.dataset.hint='Play timeline';b.setAttribute('aria-label',b.dataset.hint)}
 }
+let replayDays=0
 function timeline(){
  inReplay=false
- steps=filtered.filter(r=>r.date&&C[r.c[0]]).sort((a,b)=>a.date.localeCompare(b.date))
+ const allowed=new Set(filtered.map(r=>r.id))
+ steps=all.filter(r=>allowed.has(r.id)&&r.date&&C[r.c[0]]&&(!replayDays||within(r,replayDays))).sort((a,b)=>byDate(b,a))
+ const periods='<select id="replayDays" aria-label="Replay period">'+[0,1,7,30].map(d=>'<option value="'+d+'" '+(d===replayDays?'selected':'')+'>'+(!d?'All':d===1?'24h':d+'d')+'</option>').join('')+'</select>'
  step=0
- if(!steps.length)return ''
- return '<div class="replay"><div class="transport">'+tool('rewind','Rewind','Rewind')+tool('prevEvent','SkipBack','Previous incident')+tool('replay','Play','Play timeline')+tool('nextEvent','SkipForward','Next incident')+btn('speed',speed+'×','pace','Playback speed')+'</div>'+'<input id="scrub" aria-label="Incident timeline" type="range" min="0" max="'+(steps.length-1)+'" value="0"><button data-a="event" id="event">'+esc(steps[0].date+' · '+steps[0].org)+'</button><button id="returnLive" hidden data-a="leaveReplay">Exit replay ×</button></div>'
+ if(!steps.length)return '<div class="replay obNoReplay">'+periods+'<small>No cases in this period</small></div>'
+ return '<div class="replay"><div class="transport">'+tool('rewind','Rewind','Rewind')+tool('prevEvent','SkipBack','Previous incident')+tool('replay','Play','Play timeline')+tool('nextEvent','SkipForward','Next incident')+btn('speed',speed+'×','pace','Playback speed')+'</div>'+periods+'<input id="scrub" aria-label="Incident timeline" type="range" min="0" max="'+(steps.length-1)+'" value="0"><button data-a="event" id="event">'+esc(first(steps[0]).slice(0,10)+' · '+steps[0].org)+'</button><button id="returnLive" hidden data-a="leaveReplay">Exit replay ×</button></div>'
 }
 function seek(n){
+ if(mode===6){mode=HEATMAP;send('mode',mode);controls()}
  step=n
  inReplay=true
  const r=steps[n]
@@ -160,7 +167,7 @@ function seek(n){
  send('data',historical);send('recent',new Set(r.c))
  send('banks',{only:true,pins:new Map(Object.keys(historical).map(k=>[k,bankName(subset.filter(x=>x.c.includes(k)).at(-1))+' · '+geo(k)]))})
  $('#returnLive').hidden=false
- $('#scrub').value=n;$('#event').textContent=r.date+' · '+r.org
+ $('#scrub').value=n;$('#event').textContent=first(r).slice(0,10)+' · '+r.org
  send('fly',r.c[0]);send('links',routeFor(r))
 }
 function impact(){
@@ -181,14 +188,16 @@ function animateMoney(){
  }
  requestAnimationFrame(draw)
 }
+let lastTotal
 function animateCount(){
+ const before=lastTotal;lastTotal=total(filtered)
  const el=$('#summary .big'),n=total(filtered)
- if(reduced||!el||!n)return
+ if(reduced||!el||n===before||!n)return
  const t=performance.now()
  function tick(now){
  if(!el.isConnected)return
  const a=Math.min(1,Math.max(0,(now-t)/550))
- el.textContent=fmt(Math.round(n*(1-(1-a)**3)))
+ el.textContent=fmt(Math.round(n+(Math.min(before??0,n)-n)*(1-a)**3))
  if(a<1)requestAnimationFrame(tick)
  }
  requestAnimationFrame(tick)
@@ -212,6 +221,8 @@ const mark=r=>{
 }
 const caseRow=r=>btn('detail:'+r.id,mark(r)+'<span><b>'+esc(r.org==='Not available'?'Unnamed banking institution':r.org)+'</b><small>'+esc(evDate(r)+' · '+r.cat+' · '+locations(r))+'</small></span>'+icon('ChevronRight'),'case')
 const listRows=a=>a.map(caseRow).join('')||'<p class="muted">No incidents in this selection.</p>'
+const board=observatoryUI({esc,icon,geo,flag,btn,modal,banks:banksNow,data:()=>data})
+let riskByCountry=new Map()
 const bankView=profiles({banksNow,esc,icon,geo,locations,launchRow,mark})
 const lab=deskUI({banksNow,esc,btn,icon,geo,external:(...args)=>external(...args),chat:()=>data.chatEnabled,signals:()=>data.serviceSignals||[]})
 hub.addEventListener('close',()=>{if(!hub.open&&lab.has(location.hash.slice(1)))history.replaceState(null,'',location.pathname+location.search)})
@@ -357,6 +368,7 @@ function roomStep(){
  const stats=indexFor(banksNow())
  send('spin',false);send('fly',r.c[0])
  html('#roomPanel','<div class="eyebrow">Monitoring · '+String((roomIndex-1)%roomItems.length+1).padStart(2,'0')+' / '+roomItems.length+'</div>'+'<h2>'+esc(r.org)+'</h2><div class="muted">'+esc(locations(r)+' · '+evDate(r))+'</div><section class="model"><div id="roomModel"></div></section><strong>'+esc(r.cat)+' · '+esc(r.confidence)+'</strong><p>'+esc(r.impact)+'</p>'+btn('roomCase:'+r.id,'Inspect report ↗','link'))
+ html('#wallNumbers',wallNumbers())
  html('#roomStats','<strong>'+stats.score+' / 100</strong> '+stats.label+' · '+stats.week.length+' incidents in 7 days · '+stats.places+' countries')
  roomDraw=bank($('#roomModel'),bankName(r))
  clearTimeout(roomTimer)
@@ -364,15 +376,21 @@ function roomStep(){
 }
 function startRoom(){
  hub.close();stopReplay();clearTimeout(flight)
+ if(mode===6){mode=HEATMAP;send('mode',mode);controls()}
  if(page!=='Overview')go('Overview')
  roomItems=filtered.filter(r=>r.date&&C[r.c[0]]).sort(byDate).slice(0,12)
  if(!roomItems.length)return modal('War room','<p>No mapped incidents in this selection. Clear the filters to monitor all banks.</p>')
  roomIndex=0;roomPaused=false;spin=false;inReplay=false;mapData()
  $('#hero').classList.add('war');document.body.classList.add('presenting')
- html('#broadcast','<div class="roomHead"><b>Bankrupt.exe</b><div id="roomStats"></div>'+tool('pauseRoom','Pause','Pause tour')+tool('nextRoom','ArrowRight','Next incident')+tool('endRoom','X','Exit war room')+'</div><aside id="roomPanel"></aside>')
+ html('#broadcast','<div class="roomHead"><b>Bankrupt.exe</b><div id="roomStats"></div>'+tool('wallFull','Maximize','Toggle fullscreen')+tool('pauseRoom','Pause','Pause tour')+tool('nextRoom','ArrowRight','Next incident')+tool('endRoom','X','Exit war room')+'</div><aside id="roomPanel"></aside><div id="wallNumbers"></div>')
  roomStep()
 }
+function wallNumbers(){
+ const bankRows=banksNow(),week=bankRows.filter(r=>within(r,7)),m=data.monitoring
+ return [['7D incidents',week.length],['7D countries',new Set(week.flatMap(r=>r.c)).size],['24H headlines',m?.headlines],['24H X leads',m?.social],['24H feeds',m?.feeds]].map(([t,n])=>'<div><small>'+t+'</small><b>'+(n==null?'—':fmt(n))+'</b></div>').join('')
+}
 function endRoom(){
+ if(document.fullscreenElement===document.documentElement)document.exitFullscreen().catch(()=>{})
  clearTimeout(roomTimer);roomDraw?.();roomDraw=null;roomItems=[]
  $('#hero').classList.remove('war');document.body.classList.remove('presenting')
  html('#broadcast','');send('spin',false);send('focus',f.country);controls()
@@ -465,6 +483,12 @@ async function fetchUpdates(){
  const d=await res.json()
  const rollover=d?.forecast?.from!==data.forecast?.from||d?.forecast?.reason!==data.forecast?.reason
  const deskChange=d?.edition?.date!==data.edition?.date||d?.edition?.summary!==data.edition?.summary||d?.reportAI!==data.reportAI
+ if(d?.unchanged&&d.monitoring?.at!==data.monitoring?.at){
+  riskByCountry=new Map(countryOutlook(banksNow()).map(r=>[r.name,r]))
+  data.monitoring=d.monitoring
+  if($('#observatory'))$('#observatory').outerHTML=board.draw()
+  if($('#wallNumbers'))html('#wallNumbers',wallNumbers())
+ }
  if(d?.unchanged){
   const socialChanged=['updates','posts'].some(k=>Array.isArray(d[k])&&JSON.stringify(data[k])!==JSON.stringify(d[k]))
   if(socialChanged){
@@ -488,9 +512,25 @@ async function fetchUpdates(){
  if(d?.unchanged&&rollover&&page==='Overview')html('#homeProjection',globeForecast())
  if(d?.runs&&hub.open&&activePanel==='console'){data.runs=d.runs;html('#hub .inside',consoleBody())}
  if(!d||d.unchanged){if(page==='Overview'&&!playing&&!roomItems.length&&!inReplay)mapData();return}
- const changed=deskChange||rollover||d.intel?.created!==data.intel?.created||['rows','posts','updates','withdrawn'].some(k=>JSON.stringify(d[k])!==JSON.stringify(data[k]))
+ const changed=deskChange||rollover||d.monitoring?.at!==data.monitoring?.at||d.intel?.created!==data.intel?.created||['rows','posts','updates','withdrawn'].some(k=>JSON.stringify(d[k])!==JSON.stringify(data[k]))
  data=d;try{localStorage.desk=JSON.stringify(d)}catch{}
- if(changed){ingest();desk.capture();render(false);if(roomItems.length)roomItems=filtered.filter(r=>r.date&&C[r.c[0]]).sort(byDate).slice(0,12)}else{desk.capture();if(page==='Overview'&&!inReplay)mapData()}
+ if(changed){
+ const previous=[...document.querySelectorAll('#observatory [data-value]')].map(el=>Number(el.dataset.value))
+ ingest();desk.capture();render(false)
+ if(!reduced)document.querySelectorAll('#observatory [data-value]').forEach((el,i)=>{
+  const to=Number(el.dataset.value),from=previous[i]
+  if(from==null||to===from)return
+  const start=performance.now()
+  el.classList.add('obUpdated')
+  function advance(t){
+   if(!el.isConnected)return
+   const progress=Math.min(1,Math.max(0,(t-start)/640))
+   el.textContent=fmt(Math.round(from+(to-from)*(1-(1-progress)**3)))
+   if(progress<1)requestAnimationFrame(advance)
+  }
+  requestAnimationFrame(advance)
+ })
+ if(roomItems.length)roomItems=filtered.filter(r=>r.date&&C[r.c[0]]).sort(byDate).slice(0,12)}else{desk.capture();if(page==='Overview'&&!inReplay)mapData()}
  }catch{/* Retain the last successful snapshot. */}
 }
 function update(patch,reset=false){f=reset?{...patch}:{...f,...patch};pg=0;render()}
@@ -515,6 +555,10 @@ function render(sync=true){
  $('#toolbar').hidden=$('#chips').hidden=page==='Workspace'
  $('#hero').classList.toggle('behind',!overview)
  $('#hero').inert=!overview
+ $('#ticker').hidden=!overview
+ document.body.classList.toggle('withTicker',overview)
+ if(!overview)html('#below','')
+ else html('#page','')
  $('#below').hidden=!overview;$('#page').hidden=overview
  if(overview){
  mapData()
@@ -525,7 +569,7 @@ function render(sync=true){
  html('#summary',`<div class="eyebrow">${icon('Activity',16)} Bank observatory</div><h1>${esc(label)}</h1><div class="big">${fmt(total(filtered))}</div><div class="dim">${metric==='Reports'?'Linked reports':'Reported incidents'}</div><div class="stats">${btn('country','<b>'+Object.keys(counts).length+'</b>'+icon('Earth',15)+'Countries')}${btn('banklist','<b>'+Object.keys(tally('org')).length+'</b>'+icon('Landmark',15)+'Targets')}</div>`+btn('method',icon('Info',14)+' '+(preset==='All time'?'All time · Since 2007':preset==='AI era'?'Since 30 Nov 2022 · AI era':'Selected coverage')+'<br>Public reports · Coverage varies','note')+`<div class="legend"><div class="eyebrow">${metric} per country</div><div class="scale"></div><div class="line"><span>1–3</span><span>4–9</span><span>10–24</span><span>25+</span></div></div>`)
  animateCount();html('.legend','<div id="heatScale" role="group"><span>1–3</span><span>4–9</span><span>10–24</span><span>25+</span></div><div id="homeProjection">'+globeForecast()+'</div>'+indexBadge())
  latestPanel(!sync)
- html('#below',lab.ribbon()+(filtered.length?intelligence()+impact()+charts():empty()))
+ html('#below',board.draw()+lab.ribbon()+(filtered.length?intelligence()+impact()+charts():empty()))
  controls()
  $('#replaySlot').innerHTML=timeline()
  }else showPage()
@@ -569,6 +613,23 @@ function caseReports(){
 function standaloneReports(){
  return mergeCoverage(caseReports(),currentReports()).filter(r=>!r.item)
 }
+let tickerStopped=reduced,tickerKey=''
+function ticker(records,early){
+ const items=mergeCoverage(records,early).filter(r=>r.link&&r.bank!==false&&(r.item||r.bank)&&!r.collection&&r.title&&!/^Banking ·/.test(r.title)&&Date.now()-Date.parse(r.date)<864e5)
+  .sort((a,b)=>b.date.localeCompare(a.date)).slice(0,12)
+ const key=JSON.stringify(items.map(r=>[r.link,r.title]))
+ if(tickerKey===key)return
+ tickerKey=key
+ const strip=items.map(r=>{
+  const action=r.item?'detail:'+r.id:postId(r.link)?'readx:'+postId(r.link):'wire:'+encodeURIComponent(r.link)
+  return btn(action,'<small>'+r.date.slice(11,16)+' UTC</small>'+flag(r.cc||r.item?.c[0])+' '+(r.unconfirmed?'<em>Early report</em> ':'')+esc(r.title),'tickerItem')
+ }).join('')||'<span>No bank reports in the last 24 hours for this view.</span>'
+ html('#ticker',btn('go:News',icon('Radio',16)+'<span>Bank wire</span>','tickerName')+
+  '<div class="tickerWindow"><div class="tickerTrack" style="--travel:'+Math.max(22,items.length*8)+'s"><div>'+strip+'</div><div aria-hidden="true">'+strip.replaceAll('<button ','<button tabindex="-1" ')+'</div></div></div>'+
+  tool('tickerPause',tickerStopped?'Play':'Pause',tickerStopped?'Play headlines':'Pause headlines'))
+ $('#ticker').classList.toggle('stopped',tickerStopped)
+ $('#ticker').classList.toggle('quiet',!items.length)
+}
 function latestPanel(preserve=false){
  const before=$('#latest .streamList')
  const top=preserve?before?.scrollTop||0:0
@@ -578,6 +639,7 @@ function latestPanel(preserve=false){
  const key=preserve&&before?.contains(active)?active.closest('.wireItem')?.dataset.key:null
  const records=caseReports()
  const early=currentReports()
+ ticker(records,early)
  const entries=foldHeadlines((streamMode==='x'?socialReports(early):streamMode==='cases'?records:mergeCoverage(records,early))
  .sort((a,b)=>Date.parse(b.date)-Date.parse(a.date)))
  wireGroups=new Map(entries.filter(r=>r.collection).map(r=>[r.link,r]))
@@ -623,8 +685,15 @@ const empty=()=>'<div class="empty"><h3>No matching records</h3><p>Try a wider d
 function controls(){
  html('#tools',tool('world','Earth','World · reset camera and location')+tool('plus','Plus','Zoom in')+tool('minus','Minus','Zoom out')+tool('spin','Rotate3d','Toggle rotation',spin?'on':'')+tool('full','Maximize','Full screen'))
  const scale=$('#heatScale')
- if(scale){scale.hidden=mode!==HEATMAP;scale.setAttribute('aria-label',metric+' per country')}
- html('#modes',['Signals · solar lighting','Terrain','Satellite · solar lighting','Wireframe','Incident heatmap','Night lights'].map((v,i)=>tool('mode:'+i,['Activity','Mountain','Satellite','Grid3X3','Flame','Moon'][i],v,mode===i?'on':'')).join(''))
+ if(scale){
+  scale.hidden=mode!==HEATMAP&&mode!==6
+  scale.classList.toggle('riskScale',mode===6)
+  scale.innerHTML=(mode===6?['Quiet','Observed','Elevated','High']:['1–3','4–9','10–24','25+']).map(t=>'<span>'+t+'</span>').join('')
+  scale.setAttribute('aria-label',mode===6?'Country reporting outlook':metric+' per country')
+ }
+ $('#hero').classList.toggle('riskOn',mode===6)
+ if($('#riskCaption'))$('#riskCaption').hidden=mode!==6
+ html('#modes',['Signals · solar lighting','Terrain','Satellite · solar lighting','Wireframe','Incident heatmap','Night lights','Country outlook · Next 7 days'].map((v,i)=>tool('mode:'+i,['Activity','Mountain','Satellite','Grid3X3','Flame','Moon','Telescope'][i],v,mode===i?'on':'')).join(''))
 }
 function insight(k){
  const [v,n]=rank(tally(k))[0]||[],s=total(filtered)
@@ -721,7 +790,7 @@ function brief(p){
 }
 function showPage(){
  let body='',actions='',items=filtered
- if(page==='Analytics'){actions=['Incidents','Reports'].map(x=>tool('metric:'+x,x==='Incidents'?'Shield':'Newspaper',x,metric===x?'on':'')).join('');body=intelligence()+'<p>Reports counts linked feed publications only. Country totals can overlap. Dates use archive starts or feed publications.</p>'+(items.length?charts():empty())}
+ if(page==='Analytics'){actions=['Incidents','Reports'].map(x=>tool('metric:'+x,x==='Incidents'?'Shield':'Newspaper',x,metric===x?'on':'')).join('');body=board.draw()+intelligence()+'<p>Reports counts linked feed publications only. Country totals can overlap. Dates use archive starts or feed publications.</p>'+(items.length?charts():empty())}
  if(page==='Insights')body=lab.render('patterns')+(items.length?['country','sector','cat','actor'].map(k=>insight(k)+'<br>').join('')+'<p>Base period '+esc(f.start||'All time')+' through '+esc(f.end||now())+'. See Analytics for worldwide bank activity over comparable time windows.</p>':empty())
  if(page==='Outlook')body=forecastView()+outlook
  if(page==='Workspace'){body=desk.render();actions=tool('hub:watch','Bookmark','Manage watchlist')}
@@ -762,6 +831,7 @@ function routeFor(r){
 }
 function mapData(){
  if(page!=='Overview')return
+ send('risk',Object.fromEntries([...riskByCountry].map(([code,r])=>[code,r.level])))
  send('data',counts);send('links',filtered.flatMap(routeFor))
  send('recent',new Set(filtered.filter(r=>r.coverage==='Feed'&&r.reports.length&&Date.now()-Date.parse(all.find(x=>x.id===r.id)?.reports.at(-1)?.date)<864e5).flatMap(r=>r.c)))
  const pins=new Map()
@@ -848,6 +918,7 @@ function download(){
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+[Object.keys(rows[0]),...rows.map(Object.values)].map(r=>r.map(quote).join(',')).join('\r\n')],{type:'text/csv'}));a.download='Bankrupt.exe-'+metric+'-'+now()+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
 }
 function globePick(k,pin=false){
+ if(mode===6&&!pin&&k!=='list')return board.country(riskByCountry.get(k))
  if(inReplay){
  const items=steps.slice(0,step+1).reverse().filter(r=>r.c.includes(k))
  if(items.length)return visit(items[0],items)
@@ -871,6 +942,29 @@ document.onclick=e=>{
  if(b.dataset.go)return go(b.dataset.go)
  if(!b.dataset.a)return
  const [a,v]=b.dataset.a.split(':'),[k,y]=(v||'').split('=')
+ if(a==='observe')return board.inspect(v)
+ if(a==='observePeriod'){
+  $('#observatory').outerHTML=board.period(+v)
+  $('[data-a="observePeriod:'+v+'"]').focus({preventScroll:true});return
+ }
+ if(a==='outlookPlace')return board.country(riskByCountry.get(v))
+ if(a==='wallFull'){
+  if(document.fullscreenElement)return document.exitFullscreen()
+  return document.documentElement.requestFullscreen?.().catch(()=>{})
+ }
+ if(a==='showRisk'||a==='mode'&&v==='6'){
+  if(page!=='Overview')go('Overview')
+  if(inReplay){stopReplay();inReplay=false;html('#replaySlot',timeline());mapData()}
+  mode=6;send('mode',mode);controls()
+  if(a==='showRisk'){$('#middle').scrollIntoView({block:'center'});send('focus','')}
+  return
+ }
+ if(a==='tickerPause'){
+  tickerStopped=!tickerStopped
+  $('#ticker').classList.toggle('stopped',tickerStopped)
+  b.outerHTML=tool('tickerPause',tickerStopped?'Play':'Pause',tickerStopped?'Play headlines':'Pause headlines')
+  return
+ }
  if(a==='stream'){streamMode=v;latestPanel();$('#latest [aria-pressed=true]').focus({preventScroll:true});return}
  if(a==='fullfeed'){posts=streamMode==='x';return go('News')}
  if(a==='readx')return readPost(v)
@@ -887,7 +981,7 @@ document.onclick=e=>{
  if(a==='desk')return desk.click(v,b)
  if(a==='showForecast'){hub.close();if(roomItems.length)endRoom();return go('Outlook')}
  if(a==='explainForecast'){openHub('analyst');if(!pending)return ask('Explain today’s daily forecast');return}
- if(a==='hub'){if(center.matches(':popover-open'))center.hidePopover();return openHub(v)}
+ if(a==='hub'){if($('#detail').open)$('#detail').close();if(center.matches(':popover-open'))center.hidePopover();return openHub(v)}
  if(a==='follow')return toggleWatch(decodeURIComponent(v),b)
  if(a==='addWatch')return toggleWatch($('#watchPick').value,b)
  if(a==='group')return openHub('groups',decodeURIComponent(v))
@@ -960,7 +1054,13 @@ document.onclick=e=>{
  if(['mode','spin'].includes(a)){controls();document.querySelector('[data-a="'+b.dataset.a+'"]')?.focus({preventScroll:true})}
 }
 document.oninput=e=>{if(e.target.id==='commands')return commands(e.target.value);if(e.target.closest('#periods'))return compare();if(e.target.id==='scrub'){stopReplay();spin=false;send('spin',false);controls();return seek(+e.target.value)};if(e.target.id==='search')update({q:e.target.value})}
-document.onchange=e=>{if(desk.change(e.target))return;if(e.target.id==='sort'){sort=e.target.value;pg=0;showPage()}}
+document.onchange=e=>{
+ if(e.target.id==='replayDays'){
+  replayDays=+e.target.value
+  stopReplay();inReplay=false;mapData();send('focus',f.country)
+  html('#replaySlot',timeline());$('#replayDays').focus({preventScroll:true});return
+ }
+ if(desk.change(e.target))return;if(e.target.id==='sort'){sort=e.target.value;pg=0;showPage()}}
 let rainTimer
 function stars(){
  clearInterval(rainTimer)
@@ -1051,6 +1151,10 @@ async function start(){
  send=await globe($('#globe'),C,globePick,(k,e)=>{
  const t=$('#tip');t.hidden=!k;if(!k)return
  t.textContent=geo(k)+' · '+(counts[k]||0)+' '+(counts[k]===1?metric.slice(0,-1):metric).toLowerCase()+(counts[k]?' · 3D':'')
+ if(mode===6){
+  const risk=riskByCountry.get(k)
+  t.textContent=geo(k)+' · '+(risk?risk.label+' · '+Number(risk.expected.toFixed(1))+' projected reports · '+risk.confidence+' confidence':'Insufficient coverage')
+ }
  t.style.left=Math.min(innerWidth-t.offsetWidth-6,e.clientX+12)+'px';t.style.top=(e.clientY+16)+'px'
  })
  mapData();send('mode',mode);if(focus)send('focus',focus)

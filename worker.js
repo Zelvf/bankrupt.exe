@@ -1,3 +1,4 @@
+import {monitoringStats} from './monitoring-stats.mjs'
 import {queueDaily} from './film/daily.mjs'
 import {advanceFilm} from './film/jobs.mjs'
 import {enablePublishedLinks,publicationReceipts} from './published-links.mjs'
@@ -220,9 +221,14 @@ export class Desk extends DurableObject{
  const now=Date.now()
  if(!this.liveNews||now-this.liveNews.at>=15000)this.liveNews={at:now,items:updatesForNews(this.sql,now)}
  const updates=this.liveNews.items
+ // A busy dashboard shares one sample per five minutes across all visitors.
+ if(!this.ops||now-this.ops.at>=300000){
+  try{this.ops=monitoringStats(this.sql,now)}catch{this.ops={at:now,missing:true}}
+ }
+ const monitoring=this.ops.missing?null:this.ops
  const posts=(await this.ctx.storage.get('social')||[]).filter(p=>!withdrawn.has(p.link))
- if(compact&&intel?.created===previous)return {unchanged:true,updates,posts,serviceSignals,runs,forecast:this.forecast(),edition}
- return {serviceSignals,edition,forecast:this.forecast(),posts,updates,withdrawn:[...withdrawn],runs,rows:compact&&intel?[]:this.reports(),intel}
+ if(compact&&intel?.created===previous)return {unchanged:true,monitoring,updates,posts,serviceSignals,runs,forecast:this.forecast(),edition}
+ return {monitoring,serviceSignals,edition,forecast:this.forecast(),posts,updates,withdrawn:[...withdrawn],runs,rows:compact&&intel?[]:this.reports(),intel}
  }}
 const desk=e=>e.DB.getByName('news')
 // Only available to explicitly bound Cloudflare services. No public HTTP route.
