@@ -141,3 +141,52 @@
 }
 .obLag{font:11px/1.7 var(--mono);color:#bce7d5;margin:2px 0 13px}
 .riskOn .pinLegend{display:none}
+
+/* The replay label follows the projected marker in the same viewport. */
+#replayCard{
+ --rise:49px;position:absolute;top:0;left:0;z-index:1;display:block;text-align:left;
+ width:min(366px,calc(100% - 100px));padding:16px 19px 13px;border-radius:16px;
+ background:linear-gradient(120deg,#0b3126f7,#031613fa 85%);color:#eafff1;
+ box-shadow:0 12px 36px #00100eb0,0 0 22px #57ffa31c,inset 0 1px #d8ffe21c;
+ border:1px solid #70ffaf8f;backdrop-filter:blur(12px);cursor:pointer;overflow-wrap:anywhere
+}
+#replayCard[hidden]{display:none}
+#replayCard:is(:hover,:focus-visible){border-color:#72ffc0}
+#replayCard:after{content:'';position:absolute;top:100%;left:calc(50% + var(--stem-x));height:calc(var(--rise) - 15px);width:1px;background:#94ffbc;box-shadow:0 0 5px #37ff99;pointer-events:none}
+#replayCard:before{content:'';position:absolute;left:calc(50% + var(--stem-x) - 3px);bottom:-4px;width:7px;height:7px;border-radius:100%;background:#9effca;box-shadow:0 0 12px #37ff99}
+.rpMeta,.rpFoot{display:flex;align-items:center;gap:10px;font:500 11px/1.25 var(--mono);color:#86ffc0}
+.rpCountry{margin-right:auto;letter-spacing:.03em}
+.rpMeta time{white-space:nowrap;color:#c7f8de}
+#replayCard strong{display:block;font:600 21px/1.12 Space;letter-spacing:-.6px;margin:10px 0 6px}
+.rpCopy{display:block;color:#d1efdf;font:14px/1.4 Space}
+.rpRest{visibility:hidden}
+.writing .rpTyped:after{content:'';position:absolute;width:2px;height:1.15em;margin:2px 0 0 1px;background:#69ff9e;box-shadow:0 0 7px #45ffaa}
+.rpFoot{margin-top:12px;font-size:10px;color:#a8dbbf}
+.rpTrack{height:2px;flex:1;background:#86fbb832;overflow:hidden}
+.rpTrack i{display:block;height:100%;background:#55ffa2;transform-origin:left}
+.rpStatus{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+#globe .bankPin.replayTarget{background:#8effba;border:2px solid #ecfff6;box-shadow:0 0 0 4px #052818aa,0 0 0 5px #8dffcaac,0 0 23px #51ffa6;color:#002317}
+#globe:has(.replayTarget) .bankPin:not(.replayTarget,:hover,:focus-visible){opacity:.58}
+@media(prefers-reduced-motion:no-preference){
+ #replayCard:not([hidden]){animation:rpArrive .25s ease-out}
+ .running.writing .rpTyped:after{animation:rpBlink .75s steps(2,end) infinite}
+ @keyframes rpArrive{from{opacity:0;translate:0 7px}}
+ @keyframes rpBlink{50%{opacity:.25}}
+}
+@media(max-width:1150px){
+ #replayCard{--rise:38px;padding:12px 14px;width:min(330px,calc(100% - 84px))}
+ #replayCard strong{font-size:18px;margin:7px 0 5px}
+ .rpCopy{font-size:13px;line-height:1.35}
+ .rpMeta{gap:6px;font-size:10px}
+ .rpFoot{margin-top:8px}
+}
+@media(max-width:940px){
+ #middle.replaying{min-height:375px}
+ #replayCard{width:min(340px,calc(100% - 16px))}
+ #middle.replaying #tools{bottom:0;gap:4px}
+ #middle.replaying #tools .tool{width:30px;height:30px}
+}
+@media(max-width:690px){
+ #hero #middle.replaying #tools{flex-direction:row;left:0;right:auto;bottom:7px;gap:5px}
+ #middle.replaying{min-height:388px}
+}

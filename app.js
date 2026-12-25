@@ -1,3 +1,4 @@
+import {replayGuide,replayName} from './replay.mjs'
 import {background} from './report-history.mjs'
 import {observatoryUI} from './observatory-ui.mjs'
 import {countryOutlook} from './observatory.mjs'
@@ -142,34 +143,54 @@ function visit(r,rows=[]){
  if(reduced)return detail(r,rows)
  flight=setTimeout(()=>detail(r,rows),780)
 }
+const guide=replayGuide($('#middle'),icon,()=>{
+ if(step>=steps.length-1){stopReplay();replayFinished=true;return}
+ seek(step+1)
+},()=>speed)
+let replayFinished=false
+function pinStory(){
+ send('story',{key:steps[step].c[0],place:guide.place,pause:stopReplay})
+}
+function clearReplay(){
+ stopReplay()
+ if(!inReplay)return
+ inReplay=false
+ guide.clear()
+ send('story',null)
+}
+function leaveReplay(){
+ clearReplay();mapData();send('focus',f.country)
+ html('#replaySlot',timeline())
+}
 function stopReplay(){
- clearInterval(playing);playing=null
+ guide.pause();playing=false
  const b=$('[data-a="replay"]')
  if(b){b.innerHTML=icon('Play');b.dataset.hint='Play timeline';b.setAttribute('aria-label',b.dataset.hint)}
 }
 let replayDays=0
 function timeline(){
- inReplay=false
  const allowed=new Set(filtered.map(r=>r.id))
  steps=all.filter(r=>allowed.has(r.id)&&r.date&&C[r.c[0]]&&(!replayDays||within(r,replayDays))).sort((a,b)=>byDate(b,a))
  const periods='<select id="replayDays" aria-label="Replay period">'+[0,1,7,30].map(d=>'<option value="'+d+'" '+(d===replayDays?'selected':'')+'>'+(!d?'All':d===1?'24h':d+'d')+'</option>').join('')+'</select>'
  step=0
  if(!steps.length)return '<div class="replay obNoReplay">'+periods+'<small>No cases in this period</small></div>'
- return '<div class="replay"><div class="transport">'+tool('rewind','Rewind','Rewind')+tool('prevEvent','SkipBack','Previous incident')+tool('replay','Play','Play timeline')+tool('nextEvent','SkipForward','Next incident')+btn('speed',speed+'×','pace','Playback speed')+'</div>'+periods+'<input id="scrub" aria-label="Incident timeline" type="range" min="0" max="'+(steps.length-1)+'" value="0"><button data-a="event" id="event">'+esc(first(steps[0]).slice(0,10)+' · '+steps[0].org)+'</button><button id="returnLive" hidden data-a="leaveReplay">Exit replay ×</button></div>'
+ return '<div class="replay"><div class="transport">'+tool('rewind','Rewind','Rewind')+tool('prevEvent','SkipBack','Previous incident')+tool('replay','Play','Play timeline')+tool('nextEvent','SkipForward','Next incident')+btn('speed',speed+'×','pace','Playback speed')+'</div>'+periods+'<input id="scrub" aria-label="Incident timeline" type="range" min="0" max="'+(steps.length-1)+'" value="0"><button data-a="event" id="event">'+esc(evDate(steps[0])+' · '+replayName(steps[0]))+'</button><button id="returnLive" hidden data-a="leaveReplay">Exit replay ×</button></div>'
 }
 function seek(n){
  if(mode===6){mode=HEATMAP;send('mode',mode);controls()}
  step=n
- inReplay=true
+ inReplay=true;replayFinished=false
  const r=steps[n]
  const subset=steps.slice(0,n+1)
  const historical={}
  for(const row of subset)for(const k of row.c)historical[k]=(historical[k]||0)+1
  send('data',historical);send('recent',new Set(r.c))
- send('banks',{only:true,pins:new Map(Object.keys(historical).map(k=>[k,bankName(subset.filter(x=>x.c.includes(k)).at(-1))+' · '+geo(k)]))})
+ send('banks',{only:true,pins:new Map(Object.keys(historical).map(k=>[k,replayName(subset.filter(x=>x.c.includes(k)).at(-1))+' · '+geo(k)]))})
  $('#returnLive').hidden=false
- $('#scrub').value=n;$('#event').textContent=first(r).slice(0,10)+' · '+r.org
- send('fly',r.c[0]);send('links',routeFor(r))
+ $('#scrub').value=n;$('#event').textContent=evDate(r)+' · '+replayName(r)
+ guide.show(r,replayName(r),evDate(r),flag(r.c[0])+' '+geo(r.c[0]),n,steps.length,!playing)
+ pinStory();send('links',routeFor(r))
+ if(playing)guide.play()
 }
 function impact(){
  const rows=filtered.filter(r=>r.loss||r.records).sort((a,b)=>b.date.localeCompare(a.date))
@@ -381,7 +402,7 @@ function startRoom(){
  if(page!=='Overview')go('Overview')
  roomItems=filtered.filter(r=>r.date&&C[r.c[0]]).sort(byDate).slice(0,12)
  if(!roomItems.length)return modal('War room','<p>No mapped incidents in this selection. Clear the filters to monitor all banks.</p>')
- roomIndex=0;roomPaused=false;spin=false;inReplay=false;mapData()
+ roomIndex=0;roomPaused=false;spin=false;if(inReplay)leaveReplay();else mapData()
  $('#hero').classList.add('war');document.body.classList.add('presenting')
  html('#broadcast','<div class="roomHead"><b>Bankrupt.exe</b><div id="roomStats"></div>'+tool('wallFull','Maximize','Toggle fullscreen')+tool('pauseRoom','Pause','Pause tour')+tool('nextRoom','ArrowRight','Next incident')+tool('endRoom','X','Exit war room')+'</div><aside id="roomPanel"></aside><div id="wallNumbers"></div>')
  roomStep()
@@ -537,7 +558,12 @@ async function fetchUpdates(){
 function update(patch,reset=false){f=reset?{...patch}:{...f,...patch};pg=0;render()}
 let focus
 function render(sync=true){
- stopReplay();clearTimeout(flight)
+ // Keep a stable timeline while polling refreshes the live panels.
+ const preserveReplay=!sync&&inReplay&&page==='Overview'
+ if(!preserveReplay){
+  if(inReplay){send('focus',f.country);focus=f.country}
+  clearReplay();clearTimeout(flight)
+ }
  filtered=filter(f);counts=tally('country')
  if(sync){
   const u=new URLSearchParams(Object.entries(f).filter(([,v])=>v))
@@ -562,17 +588,17 @@ function render(sync=true){
  else html('#page','')
  $('#below').hidden=!overview;$('#page').hidden=overview
  if(overview){
- mapData()
+ if(!preserveReplay)mapData()
  const located=f.q?.trim()&&Object.keys(counts).length===1?Object.keys(counts)[0]:''
  const target=located||f.country
- if(focus!==target){focus=target;send('focus',focus)}
+ if(!preserveReplay&&focus!==target){focus=target;send('focus',focus)}
  const label=f.country?geo(f.country):f.region||'Bank incidents'
  html('#summary',`<div class="eyebrow">${icon('Activity',16)} Bank observatory</div><h1>${esc(label)}</h1><div class="big">${fmt(total(filtered))}</div><div class="dim">${metric==='Reports'?'Linked reports':'Reported incidents'}</div><div class="stats">${btn('country','<b>'+Object.keys(counts).length+'</b>'+icon('Earth',15)+'Countries')}${btn('banklist','<b>'+Object.keys(tally('org')).length+'</b>'+icon('Landmark',15)+'Targets')}</div>`+btn('method',icon('Info',14)+' '+(preset==='All time'?'All time · Since 2007':preset==='AI era'?'Since 30 Nov 2022 · AI era':'Selected coverage')+'<br>Public reports · Coverage varies','note')+`<div class="legend"><div class="eyebrow">${metric} per country</div><div class="scale"></div><div class="line"><span>1–3</span><span>4–9</span><span>10–24</span><span>25+</span></div></div>`)
  animateCount();html('.legend','<div id="heatScale" role="group"><span>1–3</span><span>4–9</span><span>10–24</span><span>25+</span></div><div id="homeProjection">'+globeForecast()+'</div>'+indexBadge())
  latestPanel(!sync)
  html('#below',board.draw()+lab.ribbon()+(filtered.length?intelligence()+impact()+charts():empty()))
  controls()
- $('#replaySlot').innerHTML=timeline()
+ if(!preserveReplay)$('#replaySlot').innerHTML=timeline()
  }else showPage()
 }
 let streamMode='all'
@@ -821,6 +847,7 @@ function showPage(){
  if(page==='Workspace')desk.animate()
 }
 function modal(title,body,drawer=false){
+ if(playing)stopReplay()
  const d=$(drawer?'#drawer':'#detail');if(document.fullscreenElement&&!document.fullscreenElement.contains(d))document.fullscreenElement.append(d)
  d.innerHTML='<div class="line"><h2>'+esc(title)+'</h2>'+btn('close',icon('X',22),'','Close')+'</div>'+body
  if(!d.open)d.showModal()
@@ -871,7 +898,7 @@ function bankList(k){
 function bankName(r){return r.org&&r.org!=='Not available'?r.org.replace(/ and other institutions$/i,''):r.title.match(/(?:[A-Z][a-z]+ ){0,3}Bank(?: of [A-Z][a-z]+)?/)?.[0]||'Bank'}
 let disposeBank
 function cleanBank(){disposeBank?.();disposeBank=null;$('#detail').classList.remove('bankDialog')}
-$('#detail').addEventListener('close',()=>{if($('#detail').classList.contains('bankDialog'))send('focus',f.country);cleanBank()})
+$('#detail').addEventListener('close',()=>{if(inReplay)pinStory();else if($('#detail').classList.contains('bankDialog'))send('focus',f.country);cleanBank()})
 function detail(r,related=[]){
  if(!r)return
  clearTimeout(flight);cleanBank()
@@ -955,7 +982,7 @@ document.onclick=e=>{
  }
  if(a==='showRisk'||a==='mode'&&v==='6'){
   if(page!=='Overview')go('Overview')
-  if(inReplay){stopReplay();inReplay=false;html('#replaySlot',timeline());mapData()}
+  if(inReplay)leaveReplay()
   mode=6;send('mode',mode);controls()
   if(a==='showRisk'){$('#middle').scrollIntoView({block:'center'});send('focus','')}
   return
@@ -996,11 +1023,11 @@ document.onclick=e=>{
  conversation.push('<small>Selected · '+esc(r.org)+' · '+esc(evDate(r))+'</small>');drawChat();return
  }
  if(a==='city'){$('#detail').close();if(page!=='Overview')go('Overview');spin=false;send('spin',false);$('#middle').scrollIntoView({block:'center'});setTimeout(()=>send('capital',v),120);return}
- if(a==='leaveReplay'){stopReplay();inReplay=false;mapData();send('focus',f.country);$('#replaySlot').innerHTML=timeline();return}
+ if(a==='leaveReplay')return leaveReplay()
  if(a==='prevEvent')return replayStep(step-1)
  if(a==='nextEvent')return replayStep(step+1)
  if(a==='rewind')return replayStep(0)
- if(a==='speed'){const resume=!!playing;stopReplay();speed=speed===1?2:speed===2?4:speed===4?.5:1;b.textContent=speed+'×';if(resume)$('[data-a="replay"]').click();return}
+ if(a==='speed'){speed=speed===1?2:speed===2?4:speed===4?.5:1;b.textContent=speed+'×';return}
  if(a==='pauseRoom')return pauseRoom()
  if(a==='nextRoom'){if(roomPaused){roomPaused=false;$('[data-a="pauseRoom"]').outerHTML=tool('pauseRoom','Pause','Pause tour')}return roomStep()}
  if(a==='endRoom')return endRoom()
@@ -1012,13 +1039,14 @@ document.onclick=e=>{
  }
  if(a==='dismiss')return notice.replaceChildren()
  if(a==='arrival'){notice.replaceChildren();return visit(all.find(r=>r.id===v))}
- if(a==='event')return visit(steps[step])
+ if(a==='event'||a==='replayDetail')return visit(steps[step])
  if(a==='replay'){
  if(playing)return stopReplay()
  spin=false;send('spin',false);controls()
- seek(step===steps.length-1?0:step)
+ playing=true
+ if(!inReplay||replayFinished)seek(0)
+ else {pinStory();guide.play()}
  b.innerHTML=icon('Pause');b.dataset.hint='Pause timeline';b.setAttribute('aria-label',b.dataset.hint)
- playing=setInterval(()=>{if(step>=steps.length-1)return stopReplay();seek(step+1)},2300/speed)
  return
  }
  if(a==='banks')return update({banks:f.banks?'':'1'})
@@ -1047,9 +1075,9 @@ document.onclick=e=>{
  if(a==='next'||a==='prev'){pg+=a==='next'?1:-1;showPage();scrollTo(0,0);return}
  if(a==='articles'||a==='posts'){posts=a==='posts';pg=0;showPage();return}
  if(a==='metric'){metric=v;return render()}
- if(a==='world'){inReplay=false;setCountry('');send('focus','');return}
- if(a==='plus'||a==='minus')send('zoom',a==='plus'?1.3:1/1.3)
- if(a==='spin')send('spin',spin=!spin)
+ if(a==='world'){setCountry('');send('focus','');return}
+ if(a==='plus'||a==='minus'){if(playing)stopReplay();send('zoom',a==='plus'?1.3:1/1.3)}
+ if(a==='spin'){if(inReplay)leaveReplay();send('spin',spin=!spin)}
  if(a==='full'){if(!$('#hero').requestFullscreen)return $('#hero').classList.toggle('expanded');return document.fullscreenElement?document.exitFullscreen():$('#hero').requestFullscreen()}
  if(a==='mode')send('mode',mode=+v)
  if(['mode','spin'].includes(a)){controls();document.querySelector('[data-a="'+b.dataset.a+'"]')?.focus({preventScroll:true})}
@@ -1058,7 +1086,7 @@ document.oninput=e=>{if(e.target.id==='commands')return commands(e.target.value)
 document.onchange=e=>{
  if(e.target.id==='replayDays'){
   replayDays=+e.target.value
-  stopReplay();inReplay=false;mapData();send('focus',f.country)
+  clearReplay();mapData();send('focus',f.country)
   html('#replaySlot',timeline());$('#replayDays').focus({preventScroll:true});return
  }
  if(desk.change(e.target))return;if(e.target.id==='sort'){sort=e.target.value;pg=0;showPage()}}
@@ -1158,7 +1186,9 @@ async function start(){
  }
  t.style.left=Math.min(innerWidth-t.offsetWidth-6,e.clientX+12)+'px';t.style.top=(e.clientY+16)+'px'
  })
- mapData();send('mode',mode);if(focus)send('focus',focus)
+ send('mode',mode)
+ if(inReplay)seek(step)
+ else {mapData();if(focus)send('focus',focus)}
 }
 start().catch(e=>{console.error(e);html('#toast','Some assets failed to load. Reconnect and refresh.')})
 let pollCount=0

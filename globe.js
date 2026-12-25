@@ -166,6 +166,13 @@ export async function globe(el,C,choose,tip){
   document.addEventListener('keydown',finishEntry,true)
   document.addEventListener('wheel',finishEntry,{capture:true,passive:true})
  }
+ let story=null
+ function frameStory(){
+  const [, , ,latitude,longitude]=C[story.key]
+  // Offset the country marker below center to make room for the annotation.
+  const zoom=1.68,offset=Math.min(.72,H*(H<470?.23:.145)/(R*zoom))
+  goal=[Math.min(88,latitude+Math.asin(offset)/rad),longitude,zoom]
+ }
  const pins=new Map()
  function updatePins({only,pins:labels,reports=new Map()}){
  for(const [cc,label] of reports)labels.set('@'+cc,label)
@@ -194,10 +201,14 @@ export async function globe(el,C,choose,tip){
  node.setAttribute('aria-label',label);node.dataset.hint=label
  }
  }
- function positionPins(){
+ function positionPins(ready){
  const occupied=[],visible=new Set()
  const radius=w<450?12:14
  const locations=marks.filter(m=>pins.has(m[2])).reverse()
+ if(story){
+  const i=locations.findIndex(m=>m[2]===story.key)
+  if(i>0)locations.unshift(...locations.splice(i,1))
+ }
  for(const key of pins.keys())if(key.startsWith('@')){
   const p=point(key.slice(1)).applyQuaternion(sphere.quaternion)
   if(p.z>=.04)locations.push([w/2+p.x*R*z,H/2-p.y*R*z,key])
@@ -227,17 +238,20 @@ export async function globe(el,C,choose,tip){
  }
  if(px===undefined)continue
  occupied.push([px,py]);visible.add(k)
+ if(k===story?.key)story.place(Math.round(px),Math.round(py),w,H,ready)
  node.hidden=false;node.style.transform='translate3d('+Math.round(px)+'px,'+Math.round(py)+'px,0) translate(-50%,-50%)'
  if(Math.hypot(px-x,py-y)>radius){
  g.beginPath();g.moveTo(x,y);g.lineTo(px,py);g.strokeStyle=k.startsWith('@')?'#ffc966a8':'#87ffb4b5';g.stroke()
  }
  }
+ if(story&&!visible.has(story.key))story.place(null,null,w,H,false)
  for(const [key,node] of pins)if(!visible.has(key))node.hidden=true
  }
  const dpr=Math.min(devicePixelRatio,2)
  let viewWidth,viewHeight,topPad,wide
  function resize(){
   w=el.clientWidth;H=el.clientHeight;R=Math.min(w*.463,H*.46)
+  if(story&&R)frameStory()
   wide=entering&&innerWidth>940
   // The opening shot uses the empty space to the right of the normal viewport.
   const bounds=hero.getBoundingClientRect(),box=el.getBoundingClientRect()
@@ -258,12 +272,13 @@ export async function globe(el,C,choose,tip){
  if(t-sunTime>30000||!sunTime){sunTime=t;dirty=true}
  if(entering&&(hero.inert||hero.classList.contains('war')||preference.matches))finishEntry()
  if(spin&&!hero.inert&&!pointers.size){goal[1]+=Math.min(60,t-last)*.002;dirty=true}
+ const dt=Math.min(96,t-last)
  last=t
  if(!hero.inert&&!showRisk&&outline.size&&!preference.matches&&t-pulseAt>=100){
   pulseAt=t;uniforms.pulse.value=.5+.5*Math.sin(t*.0024);dirty=true
  }
  if(!dirty)return
- const a=motion?1:.097,delta=((goal[1]-lon)%360+540)%360-180
+ const a=motion?1:story?1-Math.exp(-dt/145):.097,delta=((goal[1]-lon)%360+540)%360-180
  lat+=(goal[0]-lat)*a;lon+=delta*a;z+=(goal[2]-z)*a
  dirty=Math.abs(goal[0]-lat)+Math.abs(delta)+Math.abs(goal[2]-z)>.001
  const progress=started?clamp((t-started)/2650,0,1):0
@@ -346,7 +361,7 @@ export async function globe(el,C,choose,tip){
  if(recent.has(k))disc(Math.max(10,size*3.5),'#a7ffcf',true)
  disc(size,color);disc(size*.51,'#fff6db')
  }
- positionPins()
+ positionPins(Math.abs(delta)*(1-a)+Math.abs(goal[0]-lat)+Math.abs(goal[2]-z)<1.2)
  }
  const pointers=new Map()
  requestAnimationFrame(frame)
@@ -361,7 +376,7 @@ export async function globe(el,C,choose,tip){
  }
  let moved=false,dist=0
  const gap=()=>{const [a,b]=[...pointers.values()];return Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)}
- el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);pointers.set(e.pointerId,e);moved=pointers.size>1;if(moved)dist=gap();tip()}
+ el.onpointerdown=e=>{story?.pause();el.setPointerCapture(e.pointerId);pointers.set(e.pointerId,e);moved=pointers.size>1;if(moved)dist=gap();tip()}
  el.onpointermove=e=>{
  const old=pointers.get(e.pointerId)
  if(!old){tip(hit(e),e);return}
@@ -372,10 +387,19 @@ export async function globe(el,C,choose,tip){
  el.onpointerup=e=>{pointers.delete(e.pointerId);if(!moved&&hit(e))choose(hit(e))}
  el.onpointercancel=e=>pointers.delete(e.pointerId)
  el.onpointerleave=()=>tip()
- el.addEventListener('wheel',e=>{if(e.ctrlKey||e.shiftKey||document.fullscreenElement){e.preventDefault();goal[2]=clamp(goal[2]*Math.exp(-e.deltaY*.003),.7,20);dirty=true}},{passive:false})
+ el.addEventListener('wheel',e=>{if(e.ctrlKey||e.shiftKey||document.fullscreenElement){e.preventDefault();story?.pause();goal[2]=clamp(goal[2]*Math.exp(-e.deltaY*.003),.7,20);dirty=true}},{passive:false})
  el.onkeydown=e=>{const k=e.key;if(k==='Enter'){e.preventDefault();return choose('list')}
- if(k.startsWith('Arrow')){e.preventDefault();goal[1]+=k==='ArrowRight'?10:k==='ArrowLeft'?-10:0;goal[0]=clamp(goal[0]+(k==='ArrowUp'?10:k==='ArrowDown'?-10:0),-89,89);dirty=true}}
+ if(k.startsWith('Arrow')){e.preventDefault();story?.pause();goal[1]+=k==='ArrowRight'?10:k==='ArrowLeft'?-10:0;goal[0]=clamp(goal[0]+(k==='ArrowUp'?10:k==='ArrowDown'?-10:0),-89,89);dirty=true}}
  return (action,val)=>{
+ if(action==='story'){
+  pins.get(story?.key)?.classList.remove('replayTarget')
+  story=val
+  if(story){
+   finishEntry();city='';tip()
+   pins.get(story.key)?.classList.add('replayTarget')
+   if(R)frameStory()
+  }
+ }
  if(action==='links')links=val
  if(action==='fly'&&C[val]){
  city=capitals[val]?val:''
