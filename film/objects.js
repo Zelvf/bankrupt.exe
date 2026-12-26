@@ -17,7 +17,7 @@ function surface(p,w,h,x,y,z,paint){
  const map=new T.CanvasTexture(can);map.colorSpace=T.SRGBColorSpace;map.anisotropy=8
  return add(p,new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map,transparent:true}),x,y,z)
 }
-const job=window.INPUT
+const job=window.INPUT.landscape&&window.INPUT.iso==='XX'?{...window.INPUT,iso:'!',chip:'ALERT'}:window.INPUT
 function bankSeal(root){
  const disc=group(root)
  disk(disc,1.57,.27,steel,0,0,0);disk(disc,1.47,.1,ink,0,0,.16)

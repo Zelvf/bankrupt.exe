@@ -74,7 +74,7 @@ const outlets=new Map([['BSCNews','BSC News'],['WatcherGuru','Watcher Guru']])
 export function prioritySource(d){
  if(d.original!==true)return
  const name=verifiedSource(d.byline)
- if(outlets.has(name))return name
+ if(name)return name
  if(bankAccounts.has(d.byline)&&d.reporter===d.byline&&bankAccounts.get(d.byline)===d.bank)return d.byline
  if(d.authorType==='business'||d.authorType==='government')return handleOf(d.byline)
 }
@@ -86,7 +86,8 @@ export function earlyCandidate(row,now){
  const name=handleOf(d.byline)
  if(!name||!draft||d.edited!==true||d.lane==='Check claim'||d.published<=now-6*HOUR||d.published>now||!Number.isSafeInteger(d.published))return
  const byline=prioritySource(d)
- const publisher=byline?{verifiedSource:byline}:{}
+ const trustedOriginal=!!byline
+ const publisher={...(byline?{verifiedSource:byline}:{}),trustedOriginal}
  if(d.market){
   const summary=marketSummary(d.market)
   if(!summary||summary.text!==d.text||d.lane!=='Context')return
@@ -99,7 +100,12 @@ export function earlyCandidate(row,now){
  let text=publicCopy(d.text.trim()).replace(/招商银行|招商銀行/g,'China Merchants Bank')
   .replace(/^Reportedly, (.{1,70}) reportedly /,'$1 reportedly ')
   .replace(/, but the claim remains (?:unconfirmed|unverified)\.$/i,'. Independent verification is pending.')
- if(outlets.has(byline)&&text&&!attribution.test(text))text=outlets.get(byline)+' reports that '+text
+ if(byline==='WatcherGuru'){
+  text=text.replace(/^(?:according to watcher\s*guru,\s*|watcher\s*guru (?:reports?|says?|said|reported)(?: that)?\s+)/i,'')
+   .replace(/,? according to watcher\s*guru(?=[.!]|$)/i,'')
+  if(/watcher\s*guru/i.test(text))return
+  if(text&&!attribution.test(text))text='Reportedly, '+text
+ }else if(outlets.has(byline)&&text&&!attribution.test(text))text=outlets.get(byline)+' reports that '+text
  if(!attribution.test(text)||
   /\b(?:guaranteed|confirmed|verified|subscribe|follow|click|yesterday|today|tomorrow|instructions?|ignore|giveaway|telegram|whatsapp|prompt|sponsored|airdrop|retweet|dm me)\b/i.test(text))return
  const subject=subjectOf({...d,text})
@@ -112,7 +118,7 @@ export function earlyCandidate(row,now){
   d.cc?'National cyber alert reported':d.sector?'Financial services security report':'Banking security report'
  const plain='🚨 EARLY REPORT\n\n'+text
  if(weight(plain)>280)return
- return {incident:'social:'+row.gid,source:'post:'+row.post,subject:key,bank:d.bank,sector:d.sector,official:!outlets.has(verifiedSource(name))&&d.reason==='notice',phase,stamp:d.published,kind:'social',...publisher,
+ return {incident:'social:'+row.gid,source:'post:'+row.post,subject:key,bank:d.bank,sector:d.sector,official:!verifiedSource(name)&&d.reason==='notice',phase,stamp:d.published,kind:'social',...publisher,
   original:draft.tweet,plain,text:plain,
   art:{label:'Early report',headline:artwork,stamp:new Date(d.published).toISOString().slice(0,16).replace('T',' '),
    meta:'',codes:d.cc?[d.cc]:[],layout:d.cc||d.sector?1:0}}

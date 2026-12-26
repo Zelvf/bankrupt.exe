@@ -1,7 +1,7 @@
 import {receiveMentions} from './kratos-rank.mjs'
 import {monitoringStats} from './monitoring-stats.mjs'
 import {queueDaily,previewDaily} from './film/daily.mjs'
-import {advanceFilm} from './film/jobs.mjs'
+import {advanceFilm,urgentPending} from './film/jobs.mjs'
 import {enablePublishedLinks,publicationReceipts} from './published-links.mjs'
 import wasm from '@resvg/resvg-wasm/index_bg.wasm'
 import {renderImage} from './art/render.mjs'
@@ -17,7 +17,7 @@ import {initLeads,purge} from './x-leads.mjs'
 import {settings} from './x-rules.mjs'
 import {monitorStatus,tick} from './x-monitor.mjs'
 import {begin,complete,xRoute,configured} from './x-oauth.mjs'
-import {controlPublication,dispatchNews,wireFailure,publicationStatus} from './x-publication.mjs'
+import {controlPublication,dispatchImmediate,dispatchNews,wireFailure,publicationStatus} from './x-publication.mjs'
 import {initX,enqueue,inspect} from './x-outbox.mjs'
 import {publishEdition,summarize} from './editions.mjs'
 import {forecastQuestion,dailyForecast,explanationRequest} from './forecast.mjs'
@@ -124,9 +124,16 @@ export class Desk extends DurableObject{
   try{await runEditorial(this)}catch{console.warn('Editorial unavailable')}
  }
  }
- async tickFilm(){
-  try{await queueDaily(this,Date.now())}catch{console.warn('Daily recap check failed')}
-  await advanceFilm(this)
+ async tickFilm(scheduled=true){
+  try{
+   await dispatchImmediate(this)
+   if(scheduled)try{await queueDaily(this,Date.now())}catch{console.warn('Daily recap check failed')}
+   if(scheduled||urgentPending(this.sql))await advanceFilm(this)
+  }finally{
+   // A new urgent job is started by the relay alarm. Poll an active render
+   // promptly, with the existing minute cron as a restart safety net.
+   if(urgentPending(this.sql))await this.armSooner(Date.now()+3000)
+  }
  }
  async recapPreview(current,weekly){return previewDaily(this,current,Date.now(),weekly)}
  async replaceRecap(remote,digest){
@@ -143,25 +150,35 @@ export class Desk extends DurableObject{
  const automatic=publicationStatus(this.sql,this.env)
  return {automatic,telegramPostLinksEnabled:false,postLinks:publicationReceipts(this.sql),contextDelivery,confirmedDelivery,coverage:coverageStatus(this.sql),commands:commandStatus(this.sql),editorial:editorialStatus(this.sql),gnews:gnewsStatus(this.sql,this.env),...await inspect(this),...(automatic.enabled?{mode:'Automatic news and insights'}:{}),monitor:monitorStatus(this),telegram:telegramStatus(this),news:newsStatus(this.sql),verification:verificationStatus(this.sql)}}
  async excludedAuthor(){return (await this.ctx.storage.get('x:grant'))?.owner||null}
- async alarm(){await this.dispatchResearch()}
- async dispatchResearch(){
-  const due=await deliverResearch(this)
-  if(Number.isFinite(due)){
-   const existing=await this.ctx.storage.getAlarm()
-   if(!existing||existing>due)await this.ctx.storage.setAlarm(due)
-  }
+ async alarm(){
+  await Promise.all([this.dispatchResearch(),this.tickFilm(false)])
  }
- async researchBatch(items,evidence=[],mentions=[]){
+ async armSooner(due){
+  if(!Number.isFinite(due))return
+  const existing=await this.ctx.storage.getAlarm()
+  if(!existing||existing>due)await this.ctx.storage.setAlarm(due)
+ }
+ async dispatchResearch(){
+  await this.armSooner(await deliverResearch(this))
+ }
+ async researchBatch(items,evidence=[],mentions=[],originals=[]){
   let received=false
   const ack=this.ctx.storage.transactionSync(()=>{
    activate(this.sql)
    received=receiveReports(this.sql,evidence)
    const ids=queueAlerts(this.sql,items)
    receiveMentions(this.sql,mentions)
+   if(originals.length)queueAlerts(this.sql,originals,Date.now(),true)
    for(const item of items)if(item&&!item.access&&ids.includes(item.gid))xSignal(this.sql,item)
    return ids
   })
   if(ack.length)this.liveNews=null
+  // Persist a wake-up before acknowledging Kratos. Never hold the relay
+  // connection open for planning, rendering, media processing or posting.
+  if((items.length||mentions.length||originals.length)&&this.sql.exec(`SELECT 1 FROM urgent_copy u JOIN kratos_mentions k
+     ON k.gid=u.gid AND k.post=u.post AND k.published=u.stamp
+     WHERE NOT EXISTS(SELECT 1 FROM news_x WHERE incident='social:'||u.gid OR source='post:'||u.post) LIMIT 1`).toArray().length)
+   await this.armSooner(Date.now()+1)
   const status=telegramStatus(this)
   return {ack,received,mentions:true,privateReady:!!status.configured,groupReady:!!status.group}
  }
@@ -265,7 +282,7 @@ export class ResearchRelay extends WorkerEntrypoint {
   return client.run(gptModel,request)
  }
  async excludedAuthor(){return desk(this.env).excludedAuthor()}
- async accept(items,evidence=[],mentions=[]){return desk(this.env).researchBatch(items,evidence,mentions)}
+ async accept(items,evidence=[],mentions=[],originals=[]){return desk(this.env).researchBatch(items,evidence,mentions,originals)}
 }
 export default {async scheduled(c,e){
  const jobs=[desk(e).refresh(new Date(c.scheduledTime).toISOString())]

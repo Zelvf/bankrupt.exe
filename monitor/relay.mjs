@@ -8,7 +8,11 @@ export function initRelay(sql){
 }
 // An alert is delivered once per group. Counting is independent of that
 // receipt and follows every reviewed original through its edit history.
-function pendingMentions(sql,now){
+function reviewedLead(x,d){
+   const {access,bank,kind,lane,ai,copy,disclosure,sector,cc,spectator,published,reporter,citation,byline,original,authorType,backup,market}=d
+   return {...(access?{access}:{}),gid:x.gid,post:x.post,seen:x.seen,bank,kind,lane,ai,copy,disclosure,...(market?{market}:{}),...(sector?{sector}:{}),...(cc?{cc}:{}),...(spectator?{spectator:true}:{}),...(published?{published}:{}),...(reporter?{reporter}:{}),...(citation?{citation}:{}),...(byline?{byline}:{}),...(original===true?{original}:{}),...(original===true&&(authorType==='business'||authorType==='government')?{authorType}:{}),...(backup===false?{edited:true}:{})}
+}
+function pendingMentions(sql,now,originals){
  const since=now-3600000
  sql.exec('DELETE FROM sent_mentions WHERE stamp<?',since)
  return sql.exec(`WITH recent AS (
@@ -28,12 +32,13 @@ function pendingMentions(sql,now){
     WHERE s.published>=? AND r.root IS NULL
   ORDER BY 4,1 LIMIT 25`,since,since,now,since).toArray().map(({lead,...mention})=>{
    // A later original may increase a group's rank after the first alert.
-   // Score its own edited copy. Send only the numeric impact with the vote.
+   // Score its own edited copy. Keep the numeric vote independent of the alert.
    if(lead){
     const d=JSON.parse(lead)
     const body=JSON.stringify({...d,...d.copy,edited:true})
     const item=earlyCandidate({...mention,body},now)
     if(item?.verifiedSource)mention.impact=socialScore(item,now)
+    if(item?.trustedOriginal)originals.push(reviewedLead({...mention,seen:now},d))
    }
    return mention
   })
@@ -52,13 +57,15 @@ export async function flush(desk){
    WHERE x.seen>? AND (e.post IS NULL OR e.post<>x.post)
     AND json_type(x.body,'$.observation') IS NOT NULL ORDER BY x.seen LIMIT 25`,now-86400000).toArray()
    .map(({root,post,body})=>({root,post,report:JSON.parse(body).observation}))
-  const mentions=pendingMentions(desk.sql,now)
+  const originals=[],mentions=pendingMentions(desk.sql,now,originals)
   if(!items.length&&!evidence.length&&!mentions.length&&desk.lastAck&&now-desk.lastAck<600000)return
   const leads=[...new Map(items.map(x=>[x.group_id,x])).values()].map(x=>{
-   const {access,bank,kind,lane,ai,copy,disclosure,sector,cc,spectator,published,reporter,citation,byline,original,authorType,backup,market}=JSON.parse(x.body)
-   return {...(access?{access}:{}),gid:x.group_id,post:x.post,seen:x.seen,bank,kind,lane,ai,copy,disclosure,...(market?{market}:{}),...(sector?{sector}:{}),...(cc?{cc}:{}),...(spectator?{spectator:true}:{}),...(published?{published}:{}),...(reporter?{reporter}:{}),...(citation?{citation}:{}),...(byline?{byline}:{}),...(original===true?{original}:{}),...(original===true&&(authorType==='business'||authorType==='government')?{authorType}:{}),...(backup===false?{edited:true}:{})}
+   return reviewedLead({...x,gid:x.group_id},JSON.parse(x.body))
   })
-  const res=await desk.env.ALERTS.accept(leads,evidence,mentions)
+  // Do not transfer raw posts. Only a later trusted author's reviewed summary
+  // needs a separate delivery when this group's first lead was already sent.
+  const extra=originals.filter(o=>!leads.some(l=>l.post===o.post))
+  const res=await desk.env.ALERTS.accept(leads,evidence,mentions,extra)
   if(res.mentions===true)for(const {root,post,gid,published} of mentions)
    desk.sql.exec('INSERT OR REPLACE INTO sent_mentions VALUES(?,?,?,?,?)',root,post,gid,published,now)
   if(res.received)for(const {root,post} of evidence)

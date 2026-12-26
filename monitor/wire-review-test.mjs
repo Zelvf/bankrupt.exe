@@ -64,7 +64,8 @@ async function checkSource(result,original){
  assert.doesNotMatch(early.plain,/attack|breach|outage/i)
  await rankNews({sql:receiver,env:{}},[early],now)
  assert.equal(early.score,original?85:70)
- assert.equal(early.urgent,false)
+ assert.equal(early.urgent,original)
+ assert.equal(early.urgentVideo,original)
  const [story]=updatesForNews(receiver,now)
  assert.equal(story.verifiedSource,'BSCNews')
  assert.equal(story.unconfirmed,true)
@@ -155,7 +156,7 @@ for(const [username,verified_type,uid,expected] of [
  if(expected){
   await rankNews({sql:result.receiver,env:{}},[early],now)
   assert.equal(early.score,85)
-  assert.equal(early.urgent,false)
+  assert.equal(early.urgentVideo,true)
  }
 }
 console.log('WatcherGuru, organization and government originals, mismatched IDs and blue-check exclusions passed.')

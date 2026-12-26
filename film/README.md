@@ -1,6 +1,10 @@
 # Cloud video production
 
-The existing minute cron runs selection through the news publisher and advances pending work independently. Each candidate must pass the existing source, freshness, activation, owner and story checks. Only a report in the first five grouped home-page stories can claim a video slot. The selective publisher ranks eligible stories with Workers AI. Scores of 85 or higher can use one of two incident video slots per Lagos calendar day, at least an hour apart. Urgent alerts go straight to X without waiting on a render. Other automatic posts share a 30-minute interval, including three-hour discussions and polls. Videos replace their corresponding posts. The website feed is independent.
+The private Kratos relay wakes the Desk immediately for fresh, reviewed originals from trusted accounts. During the first hour these reports can reserve a mandatory 19-second, 1920 × 1080 video independent of score, spacing, homepage position and ordinary film quotas. Each job and its story receipt are reserved together. A trusted original arriving after an earlier source can supply its own approved wording for the same unpublished group. The first website record remains intact.
+
+A single active studio render finishes before another starts. Priority videos go first among waiting jobs. The Desk polls every three seconds while priority work is pending, and the minute cron provides recovery. Each report gets up to three preparation attempts. The publisher rechecks the source, original publication time and owner immediately before posting. Withdrawal or a superseding edit cancels the stale job. An uncertain X submission stays locked. Check the latest priority job under automatic.movies.urgent.
+
+Regular standalone incident videos still require a score of 85 or higher and a place among the first five grouped home-page stories. They use up to two slots per Lagos calendar day, at least an hour apart. Urgent web alerts retain their existing rules. Other automatic posts share a 30-minute interval, including three-hour discussions and polls. Videos replace their corresponding posts. The website feed is independent.
 
 Regular X posts use the most recently completed half hour, with boundaries at :00 and :30 UTC. Each eligible story in that interval gets a separate entry, with source links where available. Multiple entries share a map and a single X receipt. A single entry can use a film. Source and topic deduplication still apply to each entry. A poll, recap or critical alert can consume a slot. Expired windows are not replayed.
 
@@ -8,7 +12,7 @@ The video planner uses only VIDEO_ASTRA and receives the country code, a fixed t
 
 The Worker chooses three different 3D models per video. The opening favors the subject of the report. The previous selection is excluded and the one before it is deprioritized. The film_scenes table persists the rotation across Worker restarts. Upgrade the studio before deploying a new shot type to the publisher.
 
-The studio is a private service binding. It handles a single render with external networking disabled. It receives no publisher credentials. The 1080 × 1350 H.264 file is returned directly to the publishing Worker. The renderer exits after retrieval or an inactivity timeout. Do not commit audio, private test data or any secrets.
+The studio is a private service binding. It handles a single render with external networking disabled. It receives no publisher credentials. The H.264 file is returned directly to the publishing Worker. The renderer exits after retrieval or an inactivity timeout. Do not commit audio, private test data or any secrets.
 
 ## Instrumental music
 
@@ -20,7 +24,7 @@ Use Node 22+ and the repository lockfile. Run npm ci, npm run check and node fil
 
 ## Operations
 
-The authenticated owner status endpoint exposes automatic.movies. Look for queued, planning, rendering, uploading and sent. Video preparation failures can use the text fallback. A submission of unknown outcome stays locked for manual inspection. Pausing automatic posting cancels pending video submissions. Automatic X link notifications remain off.
+The authenticated owner status endpoint exposes automatic.movies. Look for queued, planning, rendering, uploading and sent. Only ordinary standalone films can use the text fallback after a preparation failure. A submission of unknown outcome stays locked for manual inspection. Pausing automatic posting cancels pending video submissions. Automatic X link notifications remain off.
 
 ## Daily and weekly editions
 

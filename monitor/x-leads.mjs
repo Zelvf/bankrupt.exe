@@ -195,7 +195,7 @@ export function ingest(sql,item,now,decision,copy){
    const byline=exactByline(tags)||verifiedSource(handle)||(bankAccounts.has(handle)?handle:undefined)||author?.name|| (tags.includes('k2t.darkweb')?'DarkWebInformer':undefined)|| (bankAccounts.has(sender)?sender:lead.spectator?'spectatorindex':undefined)
    if(byline)lead.byline=byline
    if(author&&byline?.toLowerCase()===author.name.toLowerCase())lead.authorType=author.type
-   if((lead.authorType||byline==='BSCNews'||byline==='WatcherGuru'||bankAccounts.has(byline))&&!d.referenced_tweets?.length)lead.original=true
+   if((lead.authorType||verifiedSource(byline)||bankAccounts.has(byline))&&!d.referenced_tweets?.length)lead.original=true
    if(!lead.backup&&!d.referenced_tweets?.length&&!lead.sector&&lead.published){
     const reporter=bankAccounts.has(byline)&&bankAccounts.get(byline)===lead.bank?byline:lead.spectator?'spectatorindex':''
     if(reporter)lead.reporter=reporter

@@ -113,8 +113,9 @@ console.log('Independent Kratos counts, no duplicate alerts, edits, retractions,
  const {rankNews,gap}=await import('../x-priority.mjs')
  db.exec('DELETE FROM x_leads;DELETE FROM sent_mentions;DELETE FROM forwarded')
  initKratos(sql)
- const seen=[],votes=[]
- d.env.ALERTS.accept=async(items,evidence,mentions)=>{
+ const seen=[],votes=[],priority=[]
+ d.env.ALERTS.accept=async(items,evidence,mentions,extra)=>{
+  priority.push(...extra)
   seen.push(...items)
   votes.push(...mentions)
   receiveMentions(sql,mentions,now)
@@ -142,6 +143,12 @@ console.log('Independent Kratos counts, no duplicate alerts, edits, retractions,
  assert.equal(await rank(),70)
  await put('602','k2t.by.BSCNews')
  assert.deepEqual(votes.at(-1),{root:'602',post:'602',gid:'601',published:submitted,impact:85})
+ assert.equal(priority.length,1)
+ assert.equal(priority[0].post,'602')
+ assert.equal(priority[0].gid,'601')
+ assert.equal(priority[0].original,true)
+ assert.equal(priority[0].byline,'BSCNews')
+ assert.equal(priority[0].copy.text,'CIMB reportedly cut its default online transfer limit by 80%.')
  assert.equal(await rank(),88)
  assert.equal(kratosStatus(sql,end).topRating,88)
  assert.equal(await rank(end),70)
@@ -149,6 +156,7 @@ console.log('Independent Kratos counts, no duplicate alerts, edits, retractions,
  receiveMentions(sql,[duplicate],now)
  assert.equal(await rank(),88)
  await put('603','k2t.by.BSCNews','602','quoted')
+ assert.equal(priority.length,1)
  assert.equal(await rank(),73)
  receiveMentions(sql,[duplicate],now)
  assert.equal(await rank(),73)

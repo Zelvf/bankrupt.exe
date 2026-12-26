@@ -5,13 +5,13 @@ import {selective,available,rankNews,headline,gap,thresholds} from './x-priority
 import {storyArt} from './art/story.mjs'
 import {initDiscussions,discussionStatus,discussionCandidates,scheduledDiscussions,quietDiscussions} from './discussions.mjs'
 import {remember,dailyStatus,recapPending} from './film/daily.mjs'
-// Only the scheduled Desk calls this publisher. The owner control never takes
+// Only the scheduled Desk and the authenticated research relay call this publisher. The owner control never takes
 // draft text, an account ID, a source URL, or a backdated activation time.
 import {prioritizeFilms} from './film/plan.mjs'
 import {initFilm,movieStatus,videoMenu,reserveFilm} from './film/jobs.mjs'
 import {accessForPosting,configured,fingerprint} from './x-oauth.mjs'
-import {resolveAuthors,uploadCard,postReference} from './early-x.mjs'
-import {DAY,recent,resurfaced} from './fresh.mjs'
+import {earlyCandidate,resolveAuthors,uploadCard,postReference} from './early-x.mjs'
+import {DAY,HOUR,recent,resurfaced} from './fresh.mjs'
 import {publicationTopic} from './story-topic.mjs'
 import {covered,recordStory} from './story-ledger.mjs'
 import {bankPost,locationIndex,postIdentity} from './x-flags.mjs'
@@ -62,7 +62,7 @@ export function publicationStatus(sql,env){
  const exhausted=maxAttempts!==null&&stats.attempts>=maxAttempts
  const earlyArticles=one(sql,`SELECT count(*) attempted,coalesce(sum(state='sent'),0) sent
   FROM news_x WHERE incident LIKE 'article:%'`)
- return {policy:selective(env)?{ranking,kratos:kratosStatus(sql),roundupFormat:"global-breaking",impactQuestions:true,roundupMinutes:30,quietMinimum:thresholds.at(-1),quietThresholds:thresholds,quietArchive:false,quietDiscussion:true,recapMinimum:85,images:"world-map",spacingMinutes:30,incidentVideos:2,recaps:1,ai:!!env.AI}:null,discussions:discussionStatus(sql,env,!!s?.enabled&&!exhausted),check,slot,byKind,earlyArticles,daily:dailyStatus(sql,env||{}),movies:movieStatus(sql,env),unlimited:maxAttempts===null,enabled:!!s?.enabled&&!exhausted,since:s?.since||null,reason:exhausted?'Existing credit allowance reached':s?.reason||null,...stats,limit:maxAttempts,last:last||null}
+ return {policy:selective(env)?{ranking,immediate:{trustedOriginals:true,spacingMinutes:0,minimumScore:null,videoOnly:true,format:"16:9"},kratos:kratosStatus(sql),roundupFormat:"global-breaking",impactQuestions:true,roundupMinutes:30,quietMinimum:thresholds.at(-1),quietThresholds:thresholds,quietArchive:false,quietDiscussion:true,recapMinimum:85,images:"world-map",spacingMinutes:30,incidentVideos:2,recaps:1,ai:!!env.AI}:null,discussions:discussionStatus(sql,env,!!s?.enabled&&!exhausted),check,slot,byKind,earlyArticles,daily:dailyStatus(sql,env||{}),movies:movieStatus(sql,env),unlimited:maxAttempts===null,enabled:!!s?.enabled&&!exhausted,since:s?.since||null,reason:exhausted?'Existing credit allowance reached':s?.reason||null,...stats,limit:maxAttempts,last:last||null}
 }
 export async function controlPublication(desk,enable,now=Date.now()){
  const {sql}=desk
@@ -124,79 +124,31 @@ function overlaps(a,b){
 export function wireFailure(sql,now=Date.now()){
  sql.exec("UPDATE wire_health SET checked=?,result='Publisher check failed' WHERE id=1",now)
 }
-export async function dispatchNews(desk,now=Date.now(),render){
- if(!configured(desk.env)||desk.postingNews)return
- const {sql}=desk,curated=selective(desk.env)
- const config=settings(sql)
- if(!config?.enabled||!config.owner)return
- desk.postingNews=true
- try{
-  checkLegacyRequest(sql)
-  const start=one(sql,'UPDATE wire_health SET started=CASE WHEN started=0 THEN ? ELSE started END WHERE id=1 RETURNING started',now).started
-  let count=0
-  const mark=result=>sql.exec('UPDATE wire_health SET checked=?,result=?,eligible=? WHERE id=1',now,result,count)
-  const total=one(sql,'SELECT count(*) n,max(attempted) last FROM news_x WHERE incident NOT IN (SELECT incident FROM x_members)')
-  const maxAttempts=attemptLimit(desk.env)
-  if(maxAttempts!==null&&total.n>=maxAttempts)return mark('Existing credit allowance reached')
-  if(total.last>now-60000)return mark('Spacing posts')
-  await resolveAuthors(desk,now)
-  const pending=sql.exec(`SELECT c.* FROM v_cases c WHERE c.created>=? AND c.notice IS NOT NULL
-   AND NOT EXISTS(SELECT 1 FROM news_x x WHERE x.incident=c.id) ORDER BY c.created`,Math.max(config.since,now-DAY)).toArray()
-  const events=new Map((desk.snapshotData()?.events||[]).map(r=>[r.id,r]))
-  const choices=[]
-  for(const row of pending){
-   const linked=linkedStory(row,events,config.since,now)
-   if(linked){
-    const event=events.get(row.id)
-    const signal=JSON.parse(row.body).find(s=>s.screened&&s.org===event.org&&external(s.article?.link)===linked.source)
-    choices.push({...verifiedCandidate(linked,event.org,Math.min(row.created,Date.parse(signal?.article?.date)||row.created)),
-     org:event.org,customers:event.customers,loss:event.loss,reviewed:signal?.tweet?.replace(/^🚨 (?:BREAKING|ALERT|UPDATE)\s+/u,''),evidence:signal?.article?.title?.slice(0,200)})
-   }
-  }
-  choices.push(...moreCandidates(sql,config.since,now,Math.max(config.since,start),scheduledDiscussions(desk.env)))
-  count=choices.length
+function currentOriginal(sql,item){
+ return one(sql,'SELECT 1 FROM kratos_mentions WHERE post=? AND gid=? AND published=?',item.source.slice(5),item.kratosGroup,item.stamp)
+}
+function publisherClaim(desk,config,now,curated,index){
+  const {sql}=desk,maxAttempts=attemptLimit(desk.env),end=boundary(now)
   const past=sql.exec(`SELECT subject,phase,stamp,terms,attempted,incident,source FROM wire_log JOIN news_x USING(incident) WHERE attempted>?`,now-14*DAY).toArray()
   const headlines=new Set()
   for(const r of past){
    r.words=JSON.parse(r.terms)
    if(!['outlook','discussion','national','recap','history'].includes(r.phase))headlines.add(coreTerms(r.words))
   }
-  const menu=choices.length?videoMenu(desk,now):null
-  if(menu?.length)prioritizeFilms(choices,menu)
-  // If both sources are waiting, give the original article the slot
-  // of the social lead. Do not delay social reporting to wait for news.
-  const articles=new Map()
-  for(const item of choices)if(item.kind==='article'&&!articles.has(item.subject))articles.set(item.subject,item)
-  // Put the reserved slot first even during a busy news cycle. The next
-  // cron can still publish the pending story through the normal checks.
-  const ordered=new Set()
-  try{
-   for(const item of await discussionCandidates(desk,config.since,now))ordered.add(item)
-  }catch{console.warn('Discussion unavailable. News publishing continues.')}
-  count+=ordered.size
-  for(const item of choices){
-   if(item.kind==='social'&&['service','incident'].includes(item.phase)&&articles.has(item.subject))
-    ordered.add(articles.get(item.subject))
-   ordered.add(item)
-  }
-  const index=ordered.size?locationIndex(events.values()):undefined
-  const ranked=curated?await rankNews(desk,[...ordered].filter(i=>i.phase==='discussion'||i.stamp>=now-2*gap),now):ordered
-  const end=boundary(now)
-  if(curated)sql.exec('INSERT OR IGNORE INTO quiet_start VALUES(1,?)',now)
   const prepare=async candidates=>{
    const ready=[]
    for(const item of candidates){
     if(item.phase==='history')continue
-    if(curated&&item.score<thresholds[0]&&item.phase!=='discussion'){
+    if(curated&&!item.urgentVideo&&item.score<thresholds[0]&&item.phase!=='discussion'){
      if((!external(item.source)&&!item.official)||!['incident','service','scope','restored'].includes(item.phase))continue
      item.quiet=true
     }
     if(curated&&!item.urgent&&item.phase!=='discussion'&&!inWindow(item.stamp,end))continue
-    if(curated&&!available(sql,now,item.urgent))break
+    if(curated&&!item.urgentVideo&&!available(sql,now,item.urgent))break
     const interval=curated&&!item.urgent?gap:60000
     if(postReference.test(item.plain)||resurfaced(item.plain,now))continue
     const text=item.phase==='discussion'&&!item.poll?item.plain:bankPost(curated?headline(item,now):item.text,{cc:item.cc||item.art?.codes?.[0],bank:item.bank,index})
-    if(Array.from(text.replace(/https?:\/\/\S+/g,'x'.repeat(23))).reduce((n,c)=>n+(c.codePointAt(0)<=4351?1:2),0)>280)continue
+    if(!item.urgentVideo&&Array.from(text.replace(/https?:\/\/\S+/g,'x'.repeat(23))).reduce((n,c)=>n+(c.codePointAt(0)<=4351?1:2),0)>280)continue
     const tokens=terms(item.plain.replace(/^🚨 EARLY REPORT\s+/u,''))
     const window=item.kind==='insight'?20*3600000:14*DAY
     if(past.some(r=>r.source===item.source||r.incident===item.incident||
@@ -233,21 +185,26 @@ export async function dispatchNews(desk,now=Date.now(),render){
     const core=coreTerms(tokens)
     if(core&&group.some(r=>coreTerms(r.tokens)===core))continue
     // Recheck after the last await so Telegram and cron cannot race the claim.
-    if(!group.length&&curated&&!available(sql,now,item.urgent))break
+    if(item.urgentVideo){
+     if(!currentOriginal(sql,item))continue
+    }else if(!group.length&&curated&&!available(sql,now,item.urgent))break
     if(covered(sql,topic,now))continue
     const claim=one(sql,`INSERT OR IGNORE INTO news_x
      SELECT ?,?,?,?,?,?,'uncertain',NULL WHERE EXISTS(SELECT 1 FROM news_x_setting WHERE enabled=1 AND owner=? AND since=?)
      AND (? IS NULL OR (SELECT count(*) FROM news_x WHERE incident NOT IN (SELECT incident FROM x_members))<?)
-     AND NOT EXISTS(SELECT 1 FROM news_x WHERE attempted>? OR ? IN (digest,plain,original) OR ? IN (digest,plain,original))
+     AND NOT EXISTS(SELECT 1 FROM news_x WHERE (?=0 AND attempted>?) OR ? IN (digest,plain,original) OR ? IN (digest,plain,original))
      AND NOT EXISTS(SELECT 1 FROM wire_log w JOIN news_x n USING(incident)
        WHERE w.subject=? AND w.phase=? AND n.attempted>?)
      AND NOT EXISTS(SELECT 1 FROM tg_publish WHERE digest IN (?,?,?) AND (state IN ('sent','uncertain') OR (state IN ('pending','preparing') AND expires>?)))
-     RETURNING incident`,item.incident,item.source,...hashes,now,config.owner,config.since,group.length?null:maxAttempts,maxAttempts,group.length?now:now-interval,hashes[0],hashes[1],item.subject,item.phase,now-window,...hashes,now)
+     RETURNING incident`,item.incident,item.source,...hashes,now,config.owner,config.since,group.length?null:maxAttempts,maxAttempts,Number(!!item.urgentVideo),group.length?now:now-interval,hashes[0],hashes[1],item.subject,item.phase,now-window,...hashes,now)
     if(!claim)continue
     sql.exec('INSERT INTO wire_log VALUES(?,?,?,?,?,?)',item.incident,item.subject,item.phase,item.kind,item.stamp,JSON.stringify(tokens))
     recordStory(sql,'event:'+item.incident,topic,now)
     remember(sql,item,now)
     if(group.length)sql.exec('INSERT INTO x_members VALUES(?,?)',item.incident,group[0].item.incident)
+    // A mandatory video and its receipt are a single durable claim. Roll
+    // both back on failure, never allow the image/text path to take it.
+    if(item.urgentVideo&&!reserveFilm(desk,item,null,now,config.since))throw Error('Alert film unavailable')
     group.push(row)
     size+=text.length+2
     if(!curated||separate(item))break
@@ -257,18 +214,105 @@ export async function dispatchNews(desk,now=Date.now(),render){
   const claim=async candidates=>{
    const ready=await prepare(candidates)
    if(!ready.length)return []
-   return desk.ctx.storage.transactionSync?desk.ctx.storage.transactionSync(()=>reserve(ready)):reserve(ready)
+   const run=()=>reserve(ready)
+   return desk.ctx.storage.transactionSync?desk.ctx.storage.transactionSync(run):run()
   }
+  return claim
+}
+// The relay only stages new reviewed originals. No existing feed or old
+// publisher window is backfilled when this policy is first deployed.
+export async function dispatchImmediate(desk,now=Date.now()){
+ const {sql,env}=desk
+ if(!selective(env)||!configured(env)||!env.STUDIO||!env.VIDEO_ASTRA||desk.claimingAlerts)return 0
+ const config=settings(sql)
+ if(!config?.enabled||!config.owner)return 0
+ const rows=sql.exec(`SELECT u.* FROM urgent_copy u JOIN kratos_mentions k
+  ON k.post=u.post AND k.gid=u.gid AND k.published=u.stamp
+  WHERE u.stamp BETWEEN ? AND ? AND NOT EXISTS(SELECT 1 FROM news_x WHERE incident='social:'||u.gid OR source='post:'||u.post)
+  ORDER BY u.stamp,u.post`,Math.max(config.since,now-HOUR+1),now).toArray()
+ if(!rows.length)return 0
+ desk.claimingAlerts=true
+ try{
+  const items=rows.map(row=>({...earlyCandidate(row,now),kratosGroup:row.gid})).filter(i=>i.kind==='social')
+  const alerts=await rankNews(desk,items,now)
+  let queued=0
+  for(const item of alerts){
+   if(!item.urgentVideo)continue
+   const claim=publisherClaim(desk,config,now,true)
+   if((await claim([item])).length)queued++
+  }
+  if(queued)sql.exec("UPDATE wire_health SET checked=?,result='Priority video queued',eligible=? WHERE id=1",now,queued)
+  return queued
+ }finally{desk.claimingAlerts=false}
+}
+export async function dispatchNews(desk,now=Date.now(),render){
+ if(!configured(desk.env)||desk.postingNews)return
+ const {sql}=desk,curated=selective(desk.env)
+ const config=settings(sql)
+ if(!config?.enabled||!config.owner)return
+ desk.postingNews=true
+ try{
+  checkLegacyRequest(sql)
+  const start=one(sql,'UPDATE wire_health SET started=CASE WHEN started=0 THEN ? ELSE started END WHERE id=1 RETURNING started',now).started
+  let count=0
+  const mark=result=>sql.exec('UPDATE wire_health SET checked=?,result=?,eligible=? WHERE id=1',now,result,count)
+  const total=one(sql,'SELECT count(*) n,max(attempted) last FROM news_x WHERE incident NOT IN (SELECT incident FROM x_members)')
+  const maxAttempts=attemptLimit(desk.env)
+  if(maxAttempts!==null&&total.n>=maxAttempts)return mark('Existing credit allowance reached')
+  if(curated&&(desk.claimingAlerts||await dispatchImmediate(desk,now)))return
+  if(total.last>now-60000)return mark('Spacing posts')
+  await resolveAuthors(desk,now)
+  const pending=sql.exec(`SELECT c.* FROM v_cases c WHERE c.created>=? AND c.notice IS NOT NULL
+   AND NOT EXISTS(SELECT 1 FROM news_x x WHERE x.incident=c.id) ORDER BY c.created`,Math.max(config.since,now-DAY)).toArray()
+  const events=new Map((desk.snapshotData()?.events||[]).map(r=>[r.id,r]))
+  const choices=[]
+  for(const row of pending){
+   const linked=linkedStory(row,events,config.since,now)
+   if(linked){
+    const event=events.get(row.id)
+    const signal=JSON.parse(row.body).find(s=>s.screened&&s.org===event.org&&external(s.article?.link)===linked.source)
+    choices.push({...verifiedCandidate(linked,event.org,Math.min(row.created,Date.parse(signal?.article?.date)||row.created)),
+     org:event.org,customers:event.customers,loss:event.loss,reviewed:signal?.tweet?.replace(/^🚨 (?:BREAKING|ALERT|UPDATE)\s+/u,''),evidence:signal?.article?.title?.slice(0,200)})
+   }
+  }
+  choices.push(...moreCandidates(sql,config.since,now,Math.max(config.since,start),scheduledDiscussions(desk.env)))
+  count=choices.length
+  const menu=choices.length?videoMenu(desk,now):null
+  if(menu?.length)prioritizeFilms(choices,menu)
+  // If both sources are waiting, give the original article the slot
+  // of the social lead. Do not delay social reporting to wait for news.
+  const articles=new Map()
+  for(const item of choices)if(item.kind==='article'&&!articles.has(item.subject))articles.set(item.subject,item)
+  // Put the reserved slot first even during a busy news cycle. The next
+  // cron can still publish the pending story through the normal checks.
+  const ordered=new Set()
+  try{
+   for(const item of await discussionCandidates(desk,config.since,now))ordered.add(item)
+  }catch{console.warn('Discussion unavailable. News publishing continues.')}
+  count+=ordered.size
+  for(const item of choices){
+   if(item.kind==='social'&&['service','incident'].includes(item.phase)&&articles.has(item.subject))
+    ordered.add(articles.get(item.subject))
+   ordered.add(item)
+  }
+  const index=ordered.size?locationIndex(events.values()):undefined
+  const ranked=curated?await rankNews(desk,[...ordered].filter(i=>i.phase==='discussion'||i.stamp>=now-2*gap),now):ordered
+  const end=boundary(now)
+  if(curated)sql.exec('INSERT OR IGNORE INTO quiet_start VALUES(1,?)',now)
+  const claim=publisherClaim(desk,config,now,curated,index)
+  // Only the immediate handler can submit a trusted original, including when
+  // a missing renderer or a late review would otherwise allow an image post.
+  const standard=curated?ranked.filter(i=>!i.urgentVideo):ranked
   // Try the next tier only after duplicate, owner and reservation checks.
   // Never fill a partial window from before the owner enabled publication.
-  let group=await claim(curated?ranked.filter(i=>i.score>=thresholds[0]):ranked)
+  let group=await claim(curated?standard.filter(i=>i.score>=thresholds[0]):standard)
   if(curated&&!group.length){
    if(!available(sql,now))return mark('Spacing posts')
    if(config.since<=end-gap&&end>=start&&one(sql,'SELECT started FROM quiet_start WHERE id=1').started<=end){
     if(recapPending(desk,now,config.since))return mark('Waiting for daily recap')
     for(const [index,min] of thresholds.entries()){
      if(!index)continue
-     group=await claim(ranked.filter(i=>i.score>=min&&i.score<thresholds[index-1]))
+     group=await claim(standard.filter(i=>i.score>=min&&i.score<thresholds[index-1]))
      if(group.length)break
     }
     if(!group.length)group=await claim(await quietDiscussions(desk,end))

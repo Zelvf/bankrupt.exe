@@ -81,4 +81,5 @@ export function rankCoverage(sql,items,now,gap){
    item.rating=Math.max(item.score,floor+increment*(n-1))
   }
  }
+ return superseded
 }

@@ -221,10 +221,15 @@ console.log('Kratos volume ranking passed for multiple posts, edits, removals, i
  assert.equal(item.official,false)
  assert.equal(item.phase,'service')
  assert.match(headline(item,now),/^🚨 BREAKING\n\nBSC News reports that Malaysian bank CIMB has cut its default online transfer limit by 80%/)
- assert.deepEqual([item.score,item.rating,item.urgent],[85,85,false])
+ assert.deepEqual([item.score,item.rating,item.urgent],[85,85,true])
  const attributed='CIMB reportedly cut the default online transfer limit by 80%.'
- for(const extra of [{byline:'BSCNewsUpdate'},{byline:'NBCNews'},{original:false},{original:undefined},{published:now-3600001}]){
+ for(const extra of [{byline:'BSCNewsUpdate'},{original:false},{original:undefined},{published:now-3600001}]){
   assert.equal((await rate(attributed,extra)).score,70)
+ }
+ for(const byline of ['NBCNews','MarioNawfal']){
+  const trusted=await rate(attributed,{byline})
+  assert.equal(trusted.verifiedSource,byline)
+  assert.equal(trusted.urgentVideo,true)
  }
  const watcher=await rate(attributed,{byline:'watcherguru',reason:'notice'})
  assert.deepEqual([watcher.verifiedSource,watcher.score,watcher.official],['WatcherGuru',85,false])
@@ -246,22 +251,22 @@ console.log('Kratos volume ranking passed for multiple posts, edits, removals, i
  assert.equal(make(attributed,{lane:'Check claim'}),undefined)
  assert.equal(make(attributed,{edited:false}),undefined)
  assert.equal(make(attributed,{published:now-6*3600000}),undefined)
- for(const [text,expected] of [
+ for(const [text,expected,urgent=true] of [
   ['CIMB reportedly alerted customers about ATM security.',80],
   ['CIMB denies reports of a nationwide banking outage.',80],
-  ['CIMB reportedly planned a nationwide service disruption.',80],
-  ['CIMB reports on its 2016 nationwide banking outage.',80],
+  ['CIMB reportedly planned a nationwide service disruption.',80,false],
+  ['CIMB reports on its 2016 nationwide banking outage.',80,false],
   ['CIMB reportedly restored online banking after a nationwide outage.',80],
   ['CIMB reportedly disclosed a customer data breach.',90],
   ['CIMB reports a widespread online banking outage.',90],
   ['CIMB reports a nationwide online banking outage.',95]
  ]){
   const story=await rate(text)
-  assert.deepEqual([story.score,story.urgent],[expected,false],text)
+  assert.deepEqual([story.score,story.urgent],[expected,urgent],text)
  }
  receiveMentions(sql,[mention(gid,gid),mention(901,gid),mention(901,gid),mention(902,gid)],now)
  const popular=await rate(attributed)
- assert.deepEqual([popular.score,popular.reportCount,popular.rating,popular.urgent],[85,3,91,false])
+ assert.deepEqual([popular.score,popular.reportCount,popular.rating,popular.urgent],[85,3,91,true])
  const disputed=await rate('CIMB reportedly disputes a claim of a nationwide banking outage.')
  assert.deepEqual([disputed.score,disputed.rating,disputed.urgent],[80,86,false])
  receiveMentions(sql,[{...mention(gid,gid),post:'2136680907277009267'}],now)

@@ -18,7 +18,8 @@ async function render(job){
  const context=await browser.launch(local?{channel:'chrome',args:['--allow-file-access-from-files','--use-angle=metal']}:
  {executablePath:await chromium.executablePath(),args:[...chromium.args,'--allow-file-access-from-files','--disable-dev-shm-usage'],headless:true})
  try{
-  const p=await context.newPage({viewport:{width:1080,height:1350}})
+  const viewport=job.landscape===true&&!daily?{width:1920,height:1080}:{width:1080,height:1350}
+  const p=await context.newPage({viewport})
   p.on('pageerror',e=>{error=e.message.slice(0,160)})
   await p.route(/^https?:/,route=>route.abort())
   await p.addInitScript(data=>window.INPUT=data,{...job,wave,cuts})

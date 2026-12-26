@@ -1,3 +1,4 @@
+import {alertFilm} from './alerts.mjs'
 import {expectedFrames} from './timing.mjs'
 import {selective,filmRoom} from '../x-priority.mjs'
 import {initDaily} from './daily.mjs'
@@ -12,27 +13,33 @@ const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))
 const live="state IN ('queued','planning','rendering','uploading')"
 export function initFilm(sql){
  initDaily(sql)
+ sql.exec('CREATE TABLE IF NOT EXISTS movie_alerts(incident TEXT PRIMARY KEY,post TEXT,gid TEXT,published INTEGER,tries INTEGER)')
  sql.exec('CREATE TABLE IF NOT EXISTS film_scenes(incident TEXT PRIMARY KEY,created INTEGER,shots TEXT)')
  sql.exec('CREATE TABLE IF NOT EXISTS hourly_movies(incident TEXT PRIMARY KEY,created INTEGER,gate INTEGER,state TEXT,progress INTEGER,brief TEXT,reason TEXT,usage TEXT)')
 }
 export function movieStatus(sql,env={}){
- return {enabled:!!(env.STUDIO&&env.VIDEO_ASTRA&&one(sql,'SELECT enabled FROM news_x_setting WHERE id=1')?.enabled),last:one(sql,'SELECT created,state,progress,reason,usage FROM hourly_movies ORDER BY created DESC LIMIT 1')||null}
+ return {urgent:one(sql,"SELECT created,state,progress,reason,tries FROM hourly_movies JOIN movie_alerts USING(incident) ORDER BY created DESC LIMIT 1")||null,enabled:!!(env.STUDIO&&env.VIDEO_ASTRA&&one(sql,'SELECT enabled FROM news_x_setting WHERE id=1')?.enabled),last:one(sql,'SELECT created,state,progress,reason,usage FROM hourly_movies ORDER BY created DESC LIMIT 1')||null}
+}
+export function urgentPending(sql){
+ return !!one(sql,'SELECT 1 FROM hourly_movies JOIN movie_alerts USING(incident) WHERE '+live+' LIMIT 1')
 }
 export function videoMenu(desk,now){
- if(!desk.env.STUDIO||!desk.env.VIDEO_ASTRA||one(desk.sql,"SELECT 1 FROM hourly_movies WHERE (created>? AND incident NOT LIKE 'recap:%') OR "+live,now-HOUR))return
+ if(!desk.env.STUDIO||!desk.env.VIDEO_ASTRA||one(desk.sql,"SELECT 1 FROM hourly_movies WHERE (created>? AND incident NOT LIKE 'recap:%' AND incident NOT IN (SELECT incident FROM movie_alerts)) OR "+live,now-HOUR))return
  const intel=desk.snapshotData()
  if(!intel?.articles)return
  return frontPage(intel,updatesForNews(desk.sql,now),now)
 }
 export function reserveFilm(desk,item,menu,now,gate){
- if(!menu||selective(desk.env)&&!filmRoom(desk.sql,now))return false
- const plan=selectFilm(item,menu,now)
+ const urgent=item.urgentVideo===true&&item.kind==='social'&&item.trustedOriginal===true
+ if(!urgent&&(!menu||selective(desk.env)&&!filmRoom(desk.sql,now)))return false
+ const plan=urgent?alertFilm(item):selectFilm(item,menu,now)
  if(!plan)return false
  if(item.caption)plan.caption=item.caption
  const recent=desk.sql.exec("SELECT shots FROM film_scenes JOIN hourly_movies USING(incident) WHERE state='sent' ORDER BY film_scenes.created DESC LIMIT 2").toArray()
  plan.art.shots=sequence(plan.category,item.incident,...recent.map(r=>JSON.parse(r.shots)))
- const row=one(desk.sql,"INSERT OR IGNORE INTO hourly_movies SELECT ?,?,?,'queued',0,?,NULL,NULL WHERE NOT EXISTS(SELECT 1 FROM hourly_movies WHERE (created>? AND incident NOT LIKE 'recap:%') OR "+live+") RETURNING incident",item.incident,now,gate,JSON.stringify(plan),now-HOUR)
+ const row=one(desk.sql,"INSERT OR IGNORE INTO hourly_movies SELECT ?,?,?,'queued',0,?,NULL,NULL WHERE ?=1 OR NOT EXISTS(SELECT 1 FROM hourly_movies WHERE (created>? AND incident NOT LIKE 'recap:%' AND incident NOT IN (SELECT incident FROM movie_alerts)) OR "+live+") RETURNING incident",item.incident,now,gate,JSON.stringify(plan),Number(urgent),now-HOUR)
  if(!row)return false
+ if(urgent)desk.sql.exec('INSERT INTO movie_alerts VALUES(?,?,?,?,0)',item.incident,item.source.slice(5),item.kratosGroup,item.stamp)
  desk.sql.exec('INSERT INTO film_scenes VALUES(?,?,?)',item.incident,now,JSON.stringify(plan.art.shots))
  desk.sql.exec('DELETE FROM film_scenes WHERE created<?',now-168*HOUR)
  desk.sql.exec("UPDATE news_x SET state='rendering' WHERE incident=?",item.incident)
@@ -78,14 +85,19 @@ export async function uploadMovie(token,buf){
 export async function advanceFilm(desk,now=Date.now(),plan=direct){
  const {sql,env}=desk
  if(!env.STUDIO||desk.filming)return
- const job=one(sql,'SELECT * FROM hourly_movies WHERE '+live+' ORDER BY created LIMIT 1')
+ // Never replace the studio's active render. At the next free slot,
+ // select the oldest urgent job ahead of any unstarted ordinary job.
+ const job=one(sql,"SELECT m.*,a.post,a.gid,a.published,a.tries FROM hourly_movies m LEFT JOIN movie_alerts a USING(incident) WHERE "+live+" ORDER BY m.state='queued',a.post IS NULL,m.created,m.incident LIMIT 1")
  if(!job)return
  desk.filming=true
  const id=job.incident,brief=JSON.parse(job.brief)
  const daily=brief.art?.daily===true||brief.art?.recap===true
  const run=(action,body)=>env.STUDIO.run(id,action,body)
  const stop=()=>run('stop').then(r=>r.text()).catch(()=>{})
- const config=()=>one(sql,'SELECT * FROM news_x_setting WHERE id=1 AND enabled=1 AND since=?',job.gate)
+ const config=()=>{
+  if(job.post&&(!one(sql,'SELECT 1 FROM kratos_mentions WHERE post=? AND gid=? AND published=?',job.post,job.gid,job.published)||Math.max(now,Date.now())-job.published>=HOUR))return
+  return one(sql,'SELECT * FROM news_x_setting WHERE id=1 AND enabled=1 AND since=?',job.gate)
+ }
  const set=(state,reason=null)=>sql.exec('UPDATE hourly_movies SET state=?,reason=?,brief=CASE WHEN ? THEN NULL ELSE brief END WHERE incident=?',state,reason,+!['queued','planning','rendering','uploading'].includes(state),id)
  const finish=(state,reason=null)=>{
   sql.exec('UPDATE news_x SET state=? WHERE incident=?',state,id)
@@ -94,6 +106,7 @@ export async function advanceFilm(desk,now=Date.now(),plan=direct){
  async function submit(token,media,reason=null){
   // The claim is committed before touching X. Never fall back after this point.
   if(!config()){finish('canceled');return}
+  if((job.post||brief.videoOnly)&&!media)throw Error('missing media')
   const claim=one(sql,"UPDATE news_x SET state='uncertain',attempted=? WHERE incident=? AND state='rendering' RETURNING digest",Date.now(),id)
   if(!claim){set('canceled');return}
   set('uncertain',reason)
@@ -119,10 +132,11 @@ export async function advanceFilm(desk,now=Date.now(),plan=direct){
  try{
   const gate=config()
   if(!gate){finish('canceled');await stop();return}
-  if(now-job.created>(daily?24:17)*60000)throw Error('render timeout')
+  if(now-job.created>(job.post?55:daily?24:17)*60000)throw Error('render timeout')
   if(job.state==='queued'){
+   if(job.post)sql.exec('UPDATE movie_alerts SET tries=tries+1 WHERE incident=?',id)
    set('planning')
-   const {motion,usage}=daily?{usage:[0,0],motion:brief.art.motion}:await plan(env.VIDEO_ASTRA,{iso:brief.art.iso,category:brief.category,early:brief.art.early,shots:brief.art.shots})
+   const {motion,usage}=daily?{usage:[0,0],motion:brief.art.motion}:await plan(env.VIDEO_ASTRA,{iso:brief.art.iso,category:brief.category,early:brief.art.early,shots:brief.art.shots,...(job.post?{landscape:true}:{})})
    sql.exec('UPDATE hourly_movies SET usage=? WHERE incident=?',JSON.stringify(usage),id)
    if(!config()){finish('canceled');return}
    const result=await (await run('start',{...brief.art,motion})).json()
@@ -151,6 +165,19 @@ export async function advanceFilm(desk,now=Date.now(),plan=direct){
   await stop()
   const phase=one(sql,'SELECT state FROM hourly_movies WHERE incident=?',id)?.state
   const reason=/^(?:upload \d+|planner \d+|render timeout|incomplete plan|invalid plan|processing failure|media timeout|renderer unavailable|startup failure|interrupted)$/.test(err.message)?err.message:String(phase)+' '+(err.name==='TypeError'?'transport':'error')
+  if(job.post){
+   if(!config()){finish('canceled');return}
+   // No tweet submission has begun. Retry only media preparation, keeping
+   // the original claim and never falling back to a card or plain text.
+   const attempts=one(sql,'SELECT tries FROM movie_alerts WHERE incident=?',id).tries
+   if(attempts<3&&reason!=='render timeout'){
+    sql.exec('UPDATE hourly_movies SET progress=0 WHERE incident=?',id)
+    set('queued',reason)
+    return
+   }
+   finish('preparation failed',reason)
+   return
+  }
   if(brief.videoOnly){finish('preparation failed',reason);return}
   // Only failures before X submission can fall back to the source-based post.
   const gate=config()

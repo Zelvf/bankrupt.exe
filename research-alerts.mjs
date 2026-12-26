@@ -1,3 +1,5 @@
+import {earlyCandidate} from './early-x.mjs'
+import {immediateReport} from './x-priority.mjs'
 import {initAccess,saveAccess} from './account-access.mjs'
 import {marketSummary} from './market-brief.mjs'
 import {handleOf,verifiedSource,institutional} from './source-identity.mjs'
@@ -19,19 +21,21 @@ const id=s=>typeof s==='string'&&/^[1-9]\d{0,21}$/.test(s)
 const day=86400000
 export function initAlerts(sql){
  initAccess(sql)
+ sql.exec('CREATE TABLE IF NOT EXISTS urgent_copy(post TEXT PRIMARY KEY,gid TEXT,body TEXT,stamp INTEGER)')
  sql.exec('CREATE TABLE IF NOT EXISTS alert_copy(gid TEXT PRIMARY KEY,body TEXT,seen INTEGER)')
  sql.exec('CREATE TABLE IF NOT EXISTS research_alerts(gid TEXT PRIMARY KEY, post TEXT UNIQUE, seen INTEGER, note TEXT)')
 }
-export function queueAlerts(sql,items,now=Date.now()){
+export function queueAlerts(sql,items,now=Date.now(),priorityOnly=false){
  if(!Array.isArray(items)||items.length>25)throw Error('Invalid batch')
  const accepted=[]
+ sql.exec('DELETE FROM urgent_copy WHERE stamp<=?',now-3600000)
  sql.exec('DELETE FROM access_reports WHERE stamp<=?',now-day)
  sql.exec('DELETE FROM alert_copy WHERE seen<?',now-day)
  sql.exec('DELETE FROM research_alerts WHERE seen<?',now-day)
  for(const item of items){
   if(!item||!id(item.post)||!id(item.gid)||!Number.isSafeInteger(item.seen)||item.seen<now-day||item.seen>now+30000||!types.has(item.kind)||!lanes.has(item.lane))continue
   if(item.access!==undefined){
-   if(saveAccess(sql,item,now))accepted.push(item.gid)
+   if(!priorityOnly&&saveAccess(sql,item,now))accepted.push(item.gid)
    continue
   }
   const market=item.market
@@ -50,7 +54,7 @@ export function queueAlerts(sql,items,now=Date.now()){
   const authorType=institutional(item.authorType)&&handleOf(item.byline)?item.authorType:undefined
   const trusted=verifiedSource(item.byline)||(authorType||bankAccounts.has(item.byline)?handleOf(item.byline):undefined)
   const note=[(trusted?'Verified source · @'+trusted:'Unverified X lead')+' · '+(countries[cc]?.[0]||sector||bank||'Bank unidentified'),item.kind+(aiClaims.has(item.ai)?' · '+item.ai:''),caution].join('\n')
-  const added=sql.exec('INSERT OR IGNORE INTO research_alerts VALUES(?,?,?,?) RETURNING gid',item.gid,item.post,item.seen,note).toArray()[0]
+  const added=priorityOnly?item:sql.exec('INSERT OR IGNORE INTO research_alerts VALUES(?,?,?,?) RETURNING gid',item.gid,item.post,item.seen,note).toArray()[0]
   if(added&&formatDraft(item.copy)){
    const {label,reason,text}=item.copy
    const reporter=bank&&bankAccounts.get(item.reporter)===bank?item.reporter:
@@ -59,7 +63,12 @@ export function queueAlerts(sql,items,now=Date.now()){
    const original=trusted&&item.original===true||undefined
    const edited=item.edited===true
    const citation=typeof item.citation==='string'&&item.citation.length<512?item.citation:undefined
-   sql.exec('INSERT INTO alert_copy VALUES(?,?,?)',added.gid,JSON.stringify({label,reason,text,kind:item.kind,lane:item.lane,bank,sector,cc,published,reporter,citation,byline,authorType,original,edited,market,spectator:item.spectator===true,ai:aiClaims.has(item.ai)?item.ai:undefined}),item.seen)
+   const body=JSON.stringify({label,reason,text,kind:item.kind,lane:item.lane,bank,sector,cc,published,reporter,citation,byline,authorType,original,edited,market,spectator:item.spectator===true,ai:aiClaims.has(item.ai)?item.ai:undefined})
+   if(!priorityOnly)sql.exec('INSERT INTO alert_copy VALUES(?,?,?)',added.gid,body,item.seen)
+   // Keep the trusted author's own reviewed copy even when a different account
+   // broke the story first. This never replaces the first public feed record.
+   if(original&&edited&&immediateReport(earlyCandidate({gid:item.gid,post:item.post,body},now),now))
+    sql.exec('INSERT OR IGNORE INTO urgent_copy VALUES(?,?,?,?)',item.post,item.gid,body,published)
   }
   accepted.push(item.gid)
  }
