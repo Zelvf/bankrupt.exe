@@ -46,7 +46,7 @@ const dailyOnly=[
 export function dailyArchive(sql,end){
  const previous=sql.exec('SELECT day,source FROM daily_archive WHERE day<=? ORDER BY day',end).toArray()
  const last=new Map()
- for(const r of sql.exec("SELECT source,attempted FROM news_x WHERE incident LIKE 'history:%' AND attempted<?").toArray()){
+ for(const r of sql.exec("SELECT source,attempted FROM news_x WHERE incident LIKE 'history:%' AND attempted<?",end).toArray()){
   last.set(r.source,r.attempted)
  }
  for(const {day,source} of previous)last.set(source,Math.max(day,last.get(source)||0))

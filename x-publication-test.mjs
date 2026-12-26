@@ -735,7 +735,12 @@ slotDb.close()
  assert.equal(review.art.heading,'DAILY SECURITY REVIEW')
  assert.equal(compose(review.art).duration,19+7*(review.art.stories-1))
  db.exec("UPDATE daily_copy SET body=json_set(body,'$.score',69)")
- const archive=dailyBrief(sql,midnight)
+ // Cloudflare rejects missing bindings where node:sqlite silently binds NULL.
+ const strictSql={exec(q,...args){
+  assert.equal(q.split('?').length-1,args.length)
+  return sql.exec(q,...args)
+ }}
+ const archive=dailyBrief(strictSql,midnight)
  assert.match(archive.caption,/^🏦 DAILY SECURITY REVIEW · .*\n\nFROM THE ARCHIVE · [0-9]{4}/)
  assert.doesNotMatch(archive.caption,/Routine Bank|Deutsche Bank|BREAKING|DAILY RECAP/)
  assert.match(archive.caption,/\?\n\nhttps:/)
