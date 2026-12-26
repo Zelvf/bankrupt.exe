@@ -26,7 +26,7 @@ async function render(job){
   await p.waitForFunction(()=>window.ready,null,{timeout:35000})
   state='rendering'
   const encoder=spawn(local?'../../ffmpeg':'node_modules/@ffmpeg-installer/linux-x64/ffmpeg',
-   ['-v','error','-y','-f','image2pipe','-framerate',String(fps),'-vcodec','mjpeg','-i','pipe:0','-f','s16le','-ar',String(sampleRate),'-ac','2','-i','score.pcm','-map','0:v:0','-map','1:a:0','-vf','scale=in_range=full:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p','-c:v','libx264','-preset','veryfast','-crf','17','-threads','3','-maxrate',daily?'1820k':'6300k','-bufsize',daily?'3M':'8M','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-c:a','aac','-b:a',daily?'128k':'192k','-t',String(duration),'-movflags','+faststart','clip.mp4'],{stdio:['pipe','ignore','pipe']})
+   ['-v','error','-y','-f','image2pipe','-framerate',String(fps),'-vcodec','mjpeg','-i','pipe:0','-f','s16le','-ar',String(sampleRate),'-ac','2','-i','score.pcm','-map','0:v:0','-map','1:a:0','-vf','scale=in_range=full:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p','-c:v','libx264','-preset','veryfast','-crf','17','-threads','3','-maxrate',daily?Math.min(4800,Math.floor(147000/duration)-145)+'k':'6300k','-bufsize',daily?'3M':'8M','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-c:a','aac','-b:a',daily?'128k':'192k','-t',String(duration),'-movflags','+faststart','clip.mp4'],{stdio:['pipe','ignore','pipe']})
   const end=once(encoder,'close')
   encoder.stderr.on('data',b=>error=b.toString().slice(0,160))
   encoder.stdin.on('error',()=>{})
@@ -50,7 +50,7 @@ http.createServer(async(req,res)=>{
  if(req.url==='/cover'&&first){res.setHeader('Content-Type','image/jpeg');return res.end(first)}
  if(req.url==='/start'&&req.method==='POST'&&state==='ready'){
   let raw=''
-  for await(const c of req){raw+=c;if(raw.length>30000){res.writeHead(400);return res.end()}}
+  for await(const c of req){raw+=c;if(raw.length>160000){res.writeHead(400);return res.end()}}
   if(state==='ready')render(JSON.parse(raw)).catch(e=>{error=error||String(e).slice(0,180);state='failed'})
  }
  res.setHeader('Content-Type','application/json')

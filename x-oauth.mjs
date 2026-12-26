@@ -121,7 +121,7 @@ export async function xRoute(request,env,desk){
  if(!/^Bearer [a-f0-9]{64}$/.test(auth))return hidden()
  const [a,b]=await Promise.all([digest(auth),digest('Bearer '+env.X_OWNER_KEY)])
  if(!crypto.subtle.timingSafeEqual(a,b))return hidden()
- if(u.pathname==='/api/x/recap-preview')return Response.json(await desk.recapPreview(request.headers.get('X-Recap-Day')==='current'),{headers})
+ if(u.pathname==='/api/x/recap-preview')return Response.json(await desk.recapPreview(request.headers.get('X-Recap-Day')==='current',request.headers.get('X-Recap-Period')==='weekly'),{headers})
  if(u.pathname==='/api/x/recap-replacement'){
   const remote=request.headers.get('X-Deleted-Post'),proof=request.headers.get('X-Recap-Digest')
   if(!/^[1-9]\d{0,21}$/.test(remote||'')||proof!==null&&!/^[a-zA-Z0-9_-]{43}$/.test(proof))return hidden()

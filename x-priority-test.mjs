@@ -51,11 +51,18 @@ assert(!available(sql,now+gap-1))
 assert(available(sql,now+gap))
 assert(available(sql,now+60000,true))
 assert(!available(sql,now+59999,true))
-assert.equal(recapArt([{text:'Unknown location'}],'26 DEC 2026',0),undefined)
+assert.equal(recapArt([{text:'Unknown location'}],'26 DEC 2026',0).cards[0].location,null)
 const art=recapArt([{cc:'US',name:'Sample Bank',text:'Sample Bank — Services restored.'}],'26 DEC 2026',1)
 assert.equal(compose(art).duration,19)
-assert.equal(art.motion.length,3)
-assert(art.motion.every(x=>x.length===6))
+assert.equal(art.cards.length,1)
+import {editionClock,expectedFrames} from './film/timing.mjs'
+for(const [count,duration] of [[1,19],[2,26],[3,33],[10,82],[20,120],[55,120]]){
+ const clock=editionClock(count)
+ assert.equal(clock.duration,duration)
+ assert.equal(clock.markers.length,count+3)
+ assert.equal(expectedFrames({adaptive:true,cards:Array(count)}),duration*24)
+}
+assert.equal(art.cards[0].place,"United States")
 console.log('Selective ranking, timing, image selection, discussion keywords, daily limits and 19-second recap passed.')
 
 import {entry,single,roundup,inWindow} from './x-roundup.mjs'

@@ -1,3 +1,5 @@
+import {editionClock} from './timing.mjs'
+import {dailyArchive} from '../x-history.mjs'
 import {impact} from '../x-impact.mjs'
 import {selective,available} from '../x-priority.mjs'
 // WAT has no daylight saving. Retain only edited summaries for the day,
@@ -12,10 +14,15 @@ import countries from '../public/countries.json' with {type:'json'}
 const one=(sql,q,...args)=>sql.exec(q,...args).toArray()[0]
 const midnight=t=>Math.floor((t+HOUR)/DAY)*DAY-HOUR
 const iso=t=>new Date(t+HOUR).toISOString()
+const monday=t=>midnight(t)-((new Date(t+HOUR).getUTCDay()+6)%7)*DAY
+const archiveSlot=(end,weekly)=>end+(weekly?8*HOUR:0)
+const weeklySlot=t=>t>=monday(t)+8*HOUR&&t<monday(t)+10*HOUR
+const editionId=(end,weekly)=>'recap:'+(weekly?'week:':'')+iso(end-DAY).slice(0,10)
 import {recapList} from './recap-list.mjs'
 import {recapText,sourceNames} from './recap-sources.mjs'
 const allowed=env=>!!(env.STUDIO&&env.X_PUBLICATION_ONGOING==='Bankruptexe:ongoing')
 export function initDaily(sql){
+ sql.exec('CREATE TABLE IF NOT EXISTS daily_archive(day INTEGER PRIMARY KEY,source TEXT)')
  sql.exec('CREATE TABLE IF NOT EXISTS daily_copy(incident TEXT PRIMARY KEY,stamp INTEGER,body TEXT)')
  sql.exec('CREATE TABLE IF NOT EXISTS daily_start(id INTEGER PRIMARY KEY, stamp INTEGER)')
 }
@@ -44,37 +51,41 @@ export function dailyStatus(sql,env,now=Date.now()){
  const gate=one(sql,'SELECT enabled FROM news_x_setting WHERE id=1')
  const start=one(sql,'SELECT stamp FROM daily_start WHERE id=1')
  const recent=one(sql,`SELECT n.incident,n.state,n.remote,m.progress,m.reason FROM news_x n
-  LEFT JOIN hourly_movies m USING(incident) WHERE n.incident LIKE 'recap:%' ORDER BY n.attempted DESC LIMIT 1`)
+  LEFT JOIN hourly_movies m USING(incident) WHERE n.incident LIKE 'recap:%' AND n.incident NOT LIKE 'recap:week:%' ORDER BY n.attempted DESC LIMIT 1`)
  return {enabled:!!(allowed(env)&&gate?.enabled&&start),started:start?.stamp,zone:'Africa/Lagos',
-  format:'institution-list',nextWindow:midnight(now)+DAY+120000,seconds:19,
+  format:'institution-list',reviewMinimum:70,archiveFallback:true,nextWindow:midnight(now)+DAY+120000,dynamicSeconds:[19,120],
+  weekly:{nextWindow:monday(now)+8*HOUR+(now>=monday(now)+8*HOUR?7*DAY:0),
+   last:one(sql,"SELECT incident,state,remote FROM news_x WHERE incident LIKE 'recap:week:%' ORDER BY attempted DESC LIMIT 1")||null},
   reports:one(sql,"SELECT count(*) n FROM daily_copy c JOIN news_x n USING(incident) WHERE n.state='sent' AND json_extract(c.body,'$.score')>=85 AND n.attempted>=?",midnight(now)).n,
   last:recent||null}
 }
 const sourceFor=row=>/^post:[1-9]\d{0,21}$/.test(row.source)?'https://x.com/i/status/'+row.source.slice(5):
  /^https:\/\/[^\s]+$/.test(row.source)?row.source:null
-// Use the studio's 570-frame template. Keep the complete list in the caption.
-export function recapArt(ranked,dateLabel,places){
- const pick=ranked.find(r=>countries[r.cc])
- if(!pick)return
- const [place,,numeric,lat,lon]=countries[pick.cc]
- const stories=ranked.length
- const split=pick.text.indexOf(' — ')
- const detail=split>=0?pick.text.slice(split+3):pick.text
- const words=detail.split(/\s+/),lines=['']
- for(const word of words){
-  if((lines.at(-1)+' '+word).length>32)lines.push(word)
-  else lines[lines.length-1]=(lines.at(-1)+' '+word).trim()
- }
- const copy=lines.length<=2?lines:['See the full report','in the caption.']
- const motion=[1,-1,1].map(dir=>[0,.1,.35,.65,.9,1].map(t=>[dir*(26*t-13),5-9*t,.9+.09*t,t,.6+.4*t]))
- return {recap:true,stories,places,dateLabel,iso:pick.cc,place,location:[lon,lat],numeric,early:pick.early,chip:'DAILY',
-  shots:['switch','files','fields'],motion,fields:[dateLabel,stories+' reports',place,'Daily recap'],
-  scenes:[
-   ['Daily recap',stories+(stories===1?' report':' reports'),dateLabel,'Banking and financial security',''],
-   [pick.early?'Reported · '+place:'Spotlight · '+place,pick.name||place,pick.label||'Security',copy[0],copy[1]||''],
-   ['Daily recap','Full roundup','in the caption','See the institutions covered','and reporting sources.']]}
+export function recapArt(ranked,dateLabel,places,review=false,weekly=false){
+ if(!ranked.length)return
+ const heading=(weekly?'WEEKLY':'DAILY')+(review?' SECURITY REVIEW':' RECAP')
+ const cards=ranked.map(r=>{
+  const [place,,,lat,lon]=countries[r.cc]||[]
+  return {place:place||'Worldwide',location:place?[lon,lat]:null,
+   text:r.text,label:r.credit||r.label||'Banking news',early:!!(r.early||r.credit)}
+ })
+ const stories=cards.length
+ return {daily:true,adaptive:true,weekly,heading,dateLabel,stories,places,cards,
+  iso:ranked.find(r=>countries[r.cc])?.cc||'',seconds:editionClock(stories).duration}
 }
-export function dailyBrief(sql,end,snapshot){
+function archiveReview(sql,end,dateLabel,weekly){
+ const pick=dailyArchive(sql,archiveSlot(end,weekly))
+ if(!pick)return
+ const {record,body,closing,source}=pick
+ const year=record.date.slice(0,4),cc=record.c[0]
+ const art=recapArt([{cc,label:year+' · '+record.cat,text:body}],dateLabel,1,true,weekly)
+ art.archive=true
+ const caption=['🏦 '+art.heading+' · '+dateLabel,'FROM THE ARCHIVE · '+year,
+  flag(cc)+' '+body,closing,source].join('\n\n')
+ return {caption,art,videoOnly:true,review:true,archiveSource:source}
+}
+export function dailyBrief(sql,end,snapshot,weekly=false){
+ const days=weekly?7:1
  const rows=sql.exec(`SELECT n.attempted,n.source,c.body,w.kind,w.phase,w.subject,
    json_extract(a.body,'$.byline') AS byline,json_extract(v.body,'$.article.source') AS outlet
    FROM daily_copy c
@@ -82,29 +93,40 @@ export function dailyBrief(sql,end,snapshot){
   LEFT JOIN alert_copy a ON n.incident LIKE 'social:%' AND a.gid=substr(n.incident,8)
   LEFT JOIN v_signals v ON n.source=v.link
   WHERE n.state='sent' AND n.remote IS NOT NULL AND n.attempted>=? AND n.attempted<?
-  ORDER BY n.attempted DESC`,end-DAY,end).toArray()
- const candidates=[],seen=new Set()
+  ORDER BY n.attempted DESC`,end-days*DAY,end).toArray()
+ const candidates=[]
  for(const row of rows){
   const link=sourceFor(row),r=JSON.parse(row.body)
-  if(!(r.score>=85))continue
+  if(!(r.score>=70))continue
   r.text=recapText(r.text)
   r.key=publicationTopic(r.text,{phase:row.phase,bank:row.subject})||r.key
-  const normalized=r.text.toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')
-  if(!link||seen.has(normalized))continue
-  candidates.push({...r,...row,link});seen.add(normalized)
+  if(link)candidates.push({...r,...row,link})
  }
- const items=recapList(candidates,snapshot,end)
- if(!items.length)return
- const day=iso(end-DAY).slice(0,10)
- const dateLabel=new Date(day).toUTCString().slice(5,16).toUpperCase()
+ // Complete filtering and deduplication separately so a smaller story
+ // can never displace an 85+ incident in the main recap.
+ const select=minimum=>{
+  const seen=new Set()
+  return recapList(candidates.filter(r=>{
+   if(r.score<minimum)return false
+   const key=r.text.toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')
+   if(seen.has(key))return false
+   seen.add(key)
+   return true
+  }),snapshot,end)
+ }
+ let items=select(85)
+ const review=!items.length
+ if(review)items=select(70)
+ const date=t=>new Date(t+HOUR).toUTCString().slice(5,16).toUpperCase()
+ const dateLabel=(weekly?date(end-7*DAY).slice(0,6)+' – ':'')+date(end-DAY)
+ if(!items.length)return archiveReview(sql,end,dateLabel,weekly)
  const places=new Set(items.map(r=>r.cc).filter(Boolean)).size
  const ranked=[...items].sort((a,b)=>b.score-a.score||Number(!!b.record)-Number(!!a.record)||Number(!!a.credit)-Number(!!b.credit)||Number(a.early)-Number(b.early)||b.attempted-a.attempted)
- const {question}=impact(ranked[0].line,Math.floor(end/DAY))
+ const {question}=impact(ranked[0].line,Math.floor(end/DAY)+Number(weekly))
  const topics=[...new Set(ranked.map(r=>impact(r.line,0).title))]
- const headline=topics.length>2?'MAJOR BANKING STORIES':topics.join(' & ')
- const text=['🚨 DAILY RECAP: '+headline+' · '+dateLabel]
- const art=recapArt(ranked,dateLabel,places)
- if(!art)return
+ const headline=topics.length>2?(review?'BANKING UPDATES':'MAJOR BANKING STORIES'):topics.join(' & ')
+ const art=recapArt(ranked,dateLabel,places,review,weekly)
+ const text=[(review?'🏦 ':'🚨 ')+art.heading+': '+headline+' · '+dateLabel]
  const ids=new Set(items.map(r=>r.record).filter(Boolean))
  const evidence=(snapshot?.articles||[]).filter(p=>ids.has(p.id)&&Date.parse(p.date)<end&&/^https:\/\//.test(p.link)&&!/(^|\.)x\.com$/.test(new URL(p.link).hostname)).map(p=>({source:p.link,outlet:p.source}))
  const names=sourceNames([...items,...evidence])
@@ -116,24 +138,24 @@ export function dailyBrief(sql,end,snapshot){
   if(used+line.length>22000){text.push('More reports are on our timeline.');break}
   text.push(line);used+=line.length+2
  }
- text.push(ranked[0].daily||question)
+ text.push((!weekly&&ranked[0].daily)||question)
  if(footer)text.push(footer)
- return {caption:text.join('\n\n'),videoOnly:true,art}
+ return {caption:text.join('\n\n'),videoOnly:true,art,review}
 }
 // Read-only owner preview. No reservation, studio request or publication.
-export function previewDaily(desk,current=false,now=Date.now()){
- const end=midnight(now)+(current?DAY:0)
- const brief=dailyBrief(desk.sql,end,desk.snapshotData?.())
- return {date:iso(end-DAY).slice(0,10),caption:brief?.caption||'',stories:brief?.art.stories||0}
+export function previewDaily(desk,current=false,now=Date.now(),weekly=false){
+ const end=weekly?monday(now)+(current?7*DAY:0):midnight(now)+(current?DAY:0)
+ const brief=dailyBrief(desk.sql,end,desk.snapshotData?.(),weekly)
+ return {seconds:brief?.art.seconds,heading:brief?.art.heading,date:iso(end-DAY).slice(0,10),caption:brief?.caption||'',stories:brief?.art.stories||0}
 }
 // The video worker starts two minutes after midnight. Do not let an
-// evergreen post take its slot while a major recap is waiting to be claimed.
+// evergreen post take its slot while the daily edition is waiting to be claimed.
 export function recapPending(desk,now,since){
- const {sql,env}=desk,end=midnight(now)
- if(!allowed(env)||since>=end||now>=end+2*HOUR)return false
+ const {sql,env}=desk,end=midnight(now),weekly=weeklySlot(now)
+ if(!allowed(env)||since>=end||(!weekly&&now>=end+2*HOUR))return false
  const start=one(sql,'SELECT stamp FROM daily_start WHERE id=1')
- if(!start||start.stamp>=end||one(sql,'SELECT 1 FROM news_x WHERE incident=?','recap:'+iso(end-DAY).slice(0,10)))return false
- return !!dailyBrief(sql,end,desk.snapshotData?.())
+ if(!start||start.stamp>=end||one(sql,'SELECT 1 FROM news_x WHERE incident=?',editionId(end,weekly)))return false
+ return !!dailyBrief(sql,end,desk.snapshotData?.(),weekly)
 }
 export async function queueDaily(desk,now,correction){
  const {sql,env}=desk
@@ -141,16 +163,16 @@ export async function queueDaily(desk,now,correction){
  const gate=one(sql,'SELECT owner,since FROM news_x_setting WHERE enabled=1')
  if(!gate)return
  bootstrap(sql,now)
- const end=midnight(now),edition='recap:'+iso(end-DAY).slice(0,10)
+ const end=midnight(now),weekly=!correction&&weeklySlot(now),edition=editionId(end,weekly)
  if(gate.since>=end||one(sql,'SELECT stamp FROM daily_start WHERE id=1').stamp>=end)return
  if(correction){
   // A single owner-requested replacement for yesterday's exact, previously
   // sent edition. Keep both receipts and never reset the scheduled claim.
   if(!one(sql,"SELECT 1 FROM news_x WHERE incident=? AND remote=? AND state='sent'",edition,correction.remote))return
- }else if(now<end+120000||now>=end+2*HOUR)return
+ }else if(!weekly&&(now<end+120000||now>=end+2*HOUR))return
  const id=correction?edition+':replacement':edition
  if(one(sql,'SELECT 1 FROM news_x WHERE incident=?',id))return
- const brief=dailyBrief(sql,end,desk.snapshotData?.())
+ const brief=dailyBrief(sql,end,desk.snapshotData?.(),weekly)
  if(!brief)return
  const digest=await fingerprint(id+' '+JSON.stringify(brief))
  if(correction){
@@ -164,9 +186,10 @@ export async function queueDaily(desk,now,correction){
     SELECT ?,?,?,?,'rendering' WHERE EXISTS(SELECT 1 FROM news_x_setting WHERE enabled=1 AND since=? AND owner=?)
     AND NOT EXISTS(SELECT 1 FROM hourly_movies WHERE state IN ('queued','planning','rendering','uploading'))
     RETURNING incident`,id,id,digest,now,gate.since,gate.owner))return
-  sql.exec("INSERT INTO wire_log VALUES(?,?,'recap','recap',?,'[]')",id,id,now)
+  if(brief.archiveSource)sql.exec('INSERT OR IGNORE INTO daily_archive VALUES(?,?)',archiveSlot(end,weekly),brief.archiveSource)
+  sql.exec("INSERT INTO wire_log VALUES(?,?,'recap',?,?,'[]')",id,id,weekly?'weekly':brief.review?'review':'recap',now)
   sql.exec("INSERT INTO hourly_movies VALUES(?,?,?,'queued',0,?,NULL,NULL)",id,now,gate.since,JSON.stringify(brief))
-  sql.exec('DELETE FROM daily_copy WHERE stamp<?',end-DAY)
+  sql.exec('DELETE FROM daily_copy WHERE stamp<?',end-9*DAY)
   return {queued:id}
  })
 }

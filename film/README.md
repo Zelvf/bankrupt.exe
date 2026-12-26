@@ -8,7 +8,7 @@ The video planner uses only VIDEO_ASTRA and receives the country code, a fixed t
 
 The Worker chooses three different 3D models per video. The opening favors the subject of the report. The previous selection is excluded and the one before it is deprioritized. The film_scenes table persists the rotation across Worker restarts. Upgrade the studio before deploying a new shot type to the publisher.
 
-The studio is a private service binding. It handles a single render with external networking disabled. It receives no publisher credentials. The 19-second 1080 × 1350 H.264 file is returned directly to the publishing Worker. The renderer exits after retrieval or an inactivity timeout. Do not commit audio, private test data or any secrets.
+The studio is a private service binding. It handles a single render with external networking disabled. It receives no publisher credentials. The 1080 × 1350 H.264 file is returned directly to the publishing Worker. The renderer exits after retrieval or an inactivity timeout. Do not commit audio, private test data or any secrets.
 
 ## Instrumental music
 
@@ -22,10 +22,14 @@ Use Node 22+ and the repository lockfile. Run npm ci, npm run check and node fil
 
 The authenticated owner status endpoint exposes automatic.movies. Look for queued, planning, rendering, uploading and sent. Video preparation failures can use the text fallback. A submission of unknown outcome stays locked for manual inspection. Pausing automatic posting cancels pending video submissions. Automatic X link notifications remain off.
 
-## Daily recap
+## Daily and weekly editions
 
-The owner status includes automatic.daily. The ongoing Bankruptexe publisher checks at 00:02 Africa/Lagos (UTC+1) and can wait for the hourly studio until 02:00. The first edition is for the day of activation. It includes only successfully published news and social reports from the preceding Lagos calendar day with an individual importance score of at least 85. Stories without a recorded score are excluded. A roundup can contribute multiple qualifying stories. It excludes private drafts, unsent items, surveys, previous recaps and discussion prompts. An empty day is skipped.
+The daily window runs from 00:02 to 02:00 Lagos time. The weekly window runs Mondays from 08:00 to 10:00 for the preceding Monday through Sunday. Both use the same publisher gate, spacing and studio lock. Separate edition IDs allow only one scheduled post per period. Published summaries stay available for nine days.
 
-One date-keyed job reserves one long post. The caption lists financial institutions and their updates by country with up to six plain source names. It uses reviewed case summaries and attributable statements. Additional claims are grouped under the source type, which is also shown on the corresponding video cards. Run the authenticated owner command `node x-owner.mjs recap-preview` for the last completed day or append `current` for the day in progress. Neither command reserves a job. The video omits time zone labels. The 19-second recap shows the daily count and one country spotlight using the standard studio template, with deterministic camera motion and no narration. A day without a known country is skipped. There is one scheduled recap slot independent of the two incident video slots. Failed renders cannot publish a text-only recap. Unknown X submission results stay closed.
+Recaps select successfully sent reports with individual scores of 85 or higher. A roundup can contribute multiple qualifying stories. If none qualify after filtering, a Security Review uses published reports and developments scoring 70 or more. When that selection is also empty, the review features a sourced historical incident with its year. Discussions, unsent drafts and previous editions are excluded.
+
+Each eligible item has its own animated globe card under bankruptdotexe.xyz branding. The clock uses 19 seconds for one story and seven extra seconds per additional story, up to 120 seconds. At the limit every card shares the remaining time evenly. The 24 fps video, instrumental cues and completion check use the same clock. Standalone incident videos remain 19 seconds at 30 fps.
+
+Run the authenticated owner command `node x-owner.mjs recap-preview` for the last completed day. Add `weekly` for the last completed week and `current` for an in-progress period. Previews make no reservations. The owner status includes `automatic.daily` and `automatic.daily.weekly`. Failed renders cannot publish a text-only edition. Unknown X submission results stay closed.
 
 After confirming that the owner deleted the prior day's post, use the private owner CLI with `recap-replacement POST_ID` to preview its corrected caption and cards. Passing the preview digest as the next argument queues one replacement with a newly rendered video. The original receipt remains locked. An uncertain result cannot be replayed.

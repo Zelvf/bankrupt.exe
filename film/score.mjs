@@ -1,3 +1,4 @@
+import {editionClock} from './timing.mjs'
 // Offline instrumental scoring. The same edit can be retried without changing
 // its arrangement. No samples or model requests are needed in the container.
 import {createHash} from 'node:crypto'
@@ -18,7 +19,8 @@ const voicings=[[0,3,7,14],[-4,0,3,7],[-2,2,5,12],[3,7,10,14],[-5,0,2,7],[5,8,12
 const progressions=[[0,1,2,4],[0,4,1,3],[1,0,3,2],[0,3,5,1],[5,1,0,2],[0,2,1,4]]
 
 export function compose(job){
- const daily=job.daily===true,duration=daily?72:19
+ const clock=job.adaptive?editionClock(job.cards.length):null
+ const daily=job.daily===true,duration=clock?.duration??(daily?72:19)
  const identity=daily?[job.dateLabel,job.cards]:[job.iso,job.dateLabel,job.scenes,job.shots]
  const digest=createHash('sha256').update(JSON.stringify(identity)).digest()
  let seed=digest.readUInt32LE(0)||1
@@ -72,11 +74,11 @@ export function compose(job){
   add(t,len,gain,pan,(s,u)=>Math.min(1,s*3,(1-u)*4)*
     (Math.sin(w*s)+.58*Math.sin(w*detune*s)+.19*Math.sin(w*2*s)))
  }
- const markers=daily?[0,5,15,25,35,45,55,65,72]:[...cuts,19]
+ const markers=clock?.markers??(daily?[0,5,15,25,35,45,55,65,72]:[...cuts,19])
  for(let section=0;section<markers.length-1;section++){
   const start=markers[section],span=markers[section+1]-start
   const ending=section===markers.length-2
-  const sparse=daily&&(section===0||section===4)
+  const sparse=daily&&(section===0||section===4||span<2)
   const phrases=daily&&span===10?2:1
   const eighth=span/phrases/(style.beats*2)
   if(section)air(start-.76,.76,.32,0,true)

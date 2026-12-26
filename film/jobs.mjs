@@ -1,3 +1,4 @@
+import {expectedFrames} from './timing.mjs'
 import {selective,filmRoom} from '../x-priority.mjs'
 import {initDaily} from './daily.mjs'
 import {sequence} from './sequence.mjs'
@@ -136,7 +137,7 @@ export async function advanceFilm(desk,now=Date.now(),plan=direct){
   const result=await (await run('status')).json()
   sql.exec('UPDATE hourly_movies SET progress=? WHERE incident=?',result.progress||0,id)
   if(result.state==='startup'||result.state==='rendering')return
-  if(result.state!=='complete'||result.progress!==(brief.art.daily?1728:570))throw Error('renderer unavailable')
+  if(result.state!=='complete'||result.progress!==expectedFrames(brief.art))throw Error('renderer unavailable')
   const file=await run('movie')
   if(!file.ok||file.headers.get('content-type')!=='video/mp4')throw Error('render response')
   const buf=await file.arrayBuffer()

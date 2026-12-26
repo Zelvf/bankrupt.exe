@@ -19,6 +19,7 @@ const copy=[
 ]
 export function archiveCandidates(sql,end){
  const used=new Set(sql.exec("SELECT source FROM news_x WHERE incident LIKE 'history:%'").toArray().map(r=>r.source))
+ for(const row of sql.exec('SELECT source FROM daily_archive').toArray())used.add(row.source)
  const items=[]
  for(const [key,body,closing] of copy){
   const record=historical.find(r=>r.id==='H_'+key)
@@ -32,4 +33,31 @@ export function archiveCandidates(sql,end){
    art:{headline:year+' · '+record.org+' · '+record.cat}})
  }
  return items
+}
+
+// Prefer records reserved for the daily film. Rotate by last use across both
+// schedules. A preview reads the same choice without consuming it.
+const dailyOnly=[
+ ['pac','In 2021, Pacific City Bank detected unusual network activity. Its SEC filing later said an outside party accessed or acquired data.','When should a bank warn customers about a possible data exposure?'],
+ ['aus','In 2015, Reuters documented USD 12 million in fraudulent international transfers from Banco del Austro’s account. That figure describes transfers, not the final loss.','Who should be able to stop a suspicious transfer before the money leaves the bank?'],
+ ['dd','The US Justice Department described recurring outages at US financial institutions during a denial-of-service campaign that began in 2011 and continued through 2013.','Which service should a bank keep available first when online banking goes down?'],
+ ['cay','In 2019, Cayman National reported data theft affecting its bank and trust operations in the Isle of Man.','How quickly should a bank tell customers which records were exposed?']
+]
+export function dailyArchive(sql,end){
+ const previous=sql.exec('SELECT day,source FROM daily_archive WHERE day<=? ORDER BY day',end).toArray()
+ const last=new Map()
+ for(const r of sql.exec("SELECT source,attempted FROM news_x WHERE incident LIKE 'history:%' AND attempted<?").toArray()){
+  last.set(r.source,r.attempted)
+ }
+ for(const {day,source} of previous)last.set(source,Math.max(day,last.get(source)||0))
+ const fixed=previous.find(r=>r.day===end)
+ const choices=[]
+ for(const [key,body,closing] of [...dailyOnly,...copy]){
+  const record=historical.find(r=>r.id==='H_'+key)
+  if(record?.confidence!=='Reviewed')continue
+  const source=publicSource(record.links[0])
+  if(!source||fixed&&fixed.source!==source)continue
+  choices.push({record,source,body,closing,used:last.get(source)||0})
+ }
+ return choices.sort((a,b)=>a.used-b.used)[0]
 }
