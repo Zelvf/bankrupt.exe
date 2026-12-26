@@ -288,7 +288,8 @@ async function search(sql,env,world,now,slot,topic,q,market,service,plan){
     }
    }else{
     const stats=stage(sql,world,data.articles,now,from,until,topic==='coverage-gap')
-    if(plan?.identity)sql.exec('INSERT OR REPLACE INTO investigation VALUES(?,?)',plan.identity,now)
+    const checks=plan?.identities||(plan?.identity?[plan.identity]:[])
+    for(const key of checks)sql.exec('INSERT OR REPLACE INTO investigation VALUES(?,?)',key,now)
     if(plan){
      const page=plan.page||1
      if(plan.page)sql.exec('DELETE FROM search_pages WHERE topic=?',topic)

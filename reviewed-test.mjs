@@ -164,3 +164,8 @@ const late=recapList([sampleCopy('Barclays reportedly suffered a US data breach 
  sampleCopy('Japan Post Bank reportedly suffered a data leak.','JP')],migrated,Date.parse('2026-12-26T23:00Z'))
 assert.equal(late.length,1)
 assert.match(late[0].line,/379 senders and 360 recipients/)
+const variants=recapList([sampleCopy('Reportedly, BOI faced a cyberattack attempt in India.','IN'),
+ sampleCopy('Bank of India reportedly paused digital transfers.','IN'),
+ sampleCopy('BOI reportedly suffered a cyberattack in Ireland.','IE')],migrated,Date.parse('2026-12-25T23:00Z'))
+assert.equal(variants.length,2)
+assert.ok(variants.some(row=>row.name==='BOI'&&row.cc==='IE'))

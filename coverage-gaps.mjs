@@ -25,10 +25,10 @@ export function findGaps(sql,snapshot,now){
  }
  // These jobs also run in offline tests without an X publisher.
  if(one(sql,"SELECT 1 FROM sqlite_master WHERE type='table' AND name='daily_copy'")){
-  const items=sql.exec(`SELECT c.body,n.source,w.phase FROM daily_copy c JOIN news_x n USING(incident)
+  const items=sql.exec(`SELECT c.body,c.stamp,n.source,w.phase FROM daily_copy c JOIN news_x n USING(incident)
    JOIN wire_log w USING(incident) WHERE c.stamp>? AND n.state='sent'
    ORDER BY c.stamp DESC LIMIT 400`,now-2*DAY).toArray().map(r=>({...r,...JSON.parse(r.body)}))
-  for(const line of recapList(items,null,now))if(line.name&&incident.test(line.text))add(line.name,now)
+  for(const line of recapList(items,null,now))if(line.name&&incident.test(line.text))add(line.name,line.stamp)
  }
  if(one(sql,"SELECT 1 FROM sqlite_master WHERE type='table' AND name='alert_copy'")){
   for(const row of sql.exec(`SELECT seen, json_extract(body,'$.bank') name FROM alert_copy
@@ -43,11 +43,20 @@ export function findGaps(sql,snapshot,now){
  sql.exec('INSERT OR REPLACE INTO gap_checks VALUES(1,?,?)',now,pending.size)
 }
 export function gapPlan(sql,now){
- const gap=one(sql,`SELECT g.identity,g.name FROM gap_names g LEFT JOIN investigation i ON i.identity='gap:'||g.identity
+ const gaps=sql.exec(`SELECT g.identity,g.name FROM gap_names g LEFT JOIN investigation i ON i.identity='gap:'||g.identity
   WHERE g.stamp>? AND (i.checked IS NULL OR i.checked<?)
-  ORDER BY i.checked IS NULL DESC,i.checked,g.stamp DESC,g.identity LIMIT 1`,now-3*DAY,now-6*HOUR)
- if(!gap||!valid(gap.name))return
- return {identity:'gap:'+gap.identity,topic:'coverage-gap',route:'coverage-gap',
-  q:'"'+gap.name+'" AND (cyberattack OR ransomware OR breach OR hacked OR ciberataque OR cyberattaque OR 不正アクセス OR 漏えい OR κυβερνοεπίθεση)',
-  from:now-7*DAY,until:now}
+  ORDER BY i.checked IS NULL DESC,i.checked,g.stamp DESC,g.identity LIMIT 4`,now-3*DAY,now-6*HOUR).toArray()
+ // Several institutions can share a search within the provider's query limit.
+ const names=[],identities=[]
+ const terms=' AND (cyberattack OR ransomware OR breach OR hacked OR ciberataque OR cyberattaque OR 不正アクセス OR 漏えい OR κυβερνοεπίθεση)'
+ const query=items=>(items.length===1?items[0]:'('+items.join(' OR ')+')')+terms
+ for(const gap of gaps){
+  if(!valid(gap.name))continue
+  const token='"'+gap.name+'"'
+  if(query([...names,token]).length>200)continue
+  names.push(token)
+  identities.push('gap:'+gap.identity)
+ }
+ if(!names.length)return
+ return {identities,topic:'coverage-gap',route:'coverage-gap',q:query(names),from:now-7*DAY,until:now}
 }

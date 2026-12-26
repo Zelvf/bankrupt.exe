@@ -142,7 +142,7 @@ export function recapList(items,snapshot,end){
   if(/\b(?:chip export controls|cricket|football match|match highlights)\b/i.test(text))continue
   if(r.cc==='IN'||/\b(?:India|Indian|RBI)\b/i.test(text)){
    if(/\bBOI and CSB\b/i.test(text)&&items.some(t=>/Bank of India/i.test(t.text))&&items.some(t=>/CSB Bank/i.test(t.text)))continue
-   text=text.replace(/^BOI /,'Bank of India ')
+   text=text.replace(/\bBOI\b/g,'Bank of India').replace(/\bCSB\b(?! Bank)/g,'CSB Bank')
   }
   const cc=r.cc||countryCodes(text)[0]
   const entry=supported(text,cc,rows,r.phase)||direct(text,r)

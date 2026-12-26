@@ -238,6 +238,10 @@ assert.equal(gnewsStatus(outage,env,now+24*min).today.requests,3)
  assert.equal(plan.topic,'coverage-gap')
  assert.ok(plan.q.startsWith('"Example Mutual"')&&!plan.q.includes('reportedly'))
  assert.equal(gaps.exec('SELECT * FROM v_cases').toArray().length,0)
+ gaps.exec("INSERT INTO gap_names VALUES('other','Other Mutual',?)",now)
+ const bundled=gapPlan(gaps,now)
+ assert.equal(bundled.identities.length,2)
+ assert.ok(bundled.q.includes(' OR "Other Mutual"')&&bundled.q.length<=200)
  payload=[];status=200
  const t=now+10*min
  await ingestGNews(gaps,env,startNews(gaps,t),t)
