@@ -36,9 +36,9 @@ assert.deepEqual(places({},'A bank asks us to check a payment.'),[])
 assert.deepEqual(places({},'🇸🇬 Singapore · Bank of China reports an outage.'),['SG'])
 assert.deepEqual(places({},'🇫🇷 🇩🇪'),['FR','DE'])
 sql.exec('INSERT INTO discussion_start VALUES(1,?)',now-1)
-for(const slot of [now,now+10800000]){
+for(const slot of [Date.parse('2026-12-26T20:15:00Z'),Date.parse('2026-12-27T08:15:00Z')]){
  const options=await discussionCandidates(desk,now-1,slot)
- assert(options.length>0&&options.every(i=>/\bbanks?\b/i.test(i.plain)))
+ assert(options.length>0&&options.every(i=>i.poll?.duration_minutes===7200&&i.plain.endsWith('?')&&/\bbanks?\b/i.test(i.plain)))
 }
 for(const id of ['a','b']){
  assert(filmRoom(sql,now))
@@ -100,24 +100,20 @@ assert.equal(headline(prompt,now),prompt.text)
 assert.equal(headline({...prompt,heading:undefined},now),prompt.text)
 assert.equal(headline({...prompt,text:'x'.repeat(255)},now),'x'.repeat(255))
 
-assert.match(bulletin.text,/\?$/)
+assert.deepEqual(bulletin.text.split('\n\n').slice(1),['🇨🇦 Canada\nA bank reports a breach.','🇮🇳 India\nA bank reports an outage.'])
 assert.equal(single({item:prompt}),prompt.text)
 const assessment='A bank should measure how long account recovery actually takes.'
 assert.equal(single({item:{...prompt,plain:assessment}}),assessment)
 assert.match(single({item:{...prompt,poll:{}}}),/^🚨 POLL: /)
 const outage={item:{source:article},text:'🚨 BREAKING 🇮🇳 India\n\nA bank has reportedly paused transfers.'}
-assert.match(single(outage,0),/^🚨 BREAKING: BANKING ACCESS\n\n🇮🇳 India[\s\S]*reportedly paused transfers\.\n\nYour pay[\s\S]*\?\n\nhttps:/)
-assert.notEqual(single(outage,0),single(outage,1))
-assert.doesNotMatch(single({item:{source:'https://x.com/a/status/123'},text:'A bank denies a breach.'},0),/BREAKING|x\.com|password/i)
-import {closingPair} from './x-impact.mjs'
-const pair={live:'Who covers the late fee when your transfer stalls?',daily:'What backup do you have when rent is due and your bank is offline?'}
-const writer=(answer,approved)=>({run:async(_,req)=>({response:JSON.stringify(JSON.parse(req.messages[1].content).avoid?answer:{approved})})})
-assert.deepEqual(await closingPair(writer(pair,true),'Transfer delays',[]),pair)
-assert.equal(await closingPair(writer(pair,false),'Transfer delays',[]),undefined)
-assert.equal(await closingPair(writer(pair,true),'Transfer delays',[pair.live]),undefined)
-assert.equal(await closingPair(writer({...pair,live:'My money is stuck in this bank. Where is my rent?'},true),'Transfer delays',[]),undefined)
-assert.match(single(outage,1,pair.live),/Who covers the late fee/)
-assert.match(roundup(stories,now,0,pair.live).text,/Who covers the late fee when your transfer stalls\?$/)
+const plainOutage='🚨 BREAKING: BANKING ACCESS\n\n🇮🇳 India\nA bank has reportedly paused transfers.\n\n'+article
+assert.equal(single(outage),plainOutage)
+assert.doesNotMatch(single({item:{source:'https://x.com/a/status/123'},text:'A bank denies a breach.'}),/BREAKING|x\.com|password|\?/i)
+const stale='Who covers the late fee when your transfer stalls?'
+assert.equal(single(outage,1,stale),plainOutage)
+assert.equal(roundup(stories,now,0,stale).text,roundup(stories,now).text)
+assert.doesNotMatch(roundup(stories,now).text,/\?/)
+assert.match(single({item:{...prompt,poll:{}}}),/Should it cover late fees\?$/)
 const lower=[69,55,0,70,85,10].map((score,i)=>({incident:'tier'+i,phase:i===1?'restored':'incident',stamp:now,plain:'Sample Bank paused transfers.',text:'Sample Bank paused transfers.',kind:'article'}))
 const tiers=await rankNews({sql,env:{AI:{run:async()=>({response:'[69,55,0,70,85,10]'})}}},lower,now)
 assert.deepEqual(tiers.map(i=>i.score),[85,70,55,69,10])
@@ -192,12 +188,13 @@ console.log('Kratos volume ranking passed for multiple posts, edits, removals, i
  assert.equal(art.stories[1].summary,'Data breach reported')
  assert.equal(art.stories[2].summary,'Claim disputed')
  assert.doesNotMatch(JSON.stringify(art),/30[ -]?min|roundup|Germany|\?/i)
- assert.doesNotMatch(text,/30[ -]?min|roundup/i)
+ assert.doesNotMatch(text,/30[ -]?min|roundup|Germany|\?/i)
  assert.match(text,/Test Bank restored card payments/)
  const pair={...group[1],item:{...group[1].item,customers:12456}}
  const caption=single(pair,0,'How will people in Spain get notified?')
  const graphic=storyArt(pair.item,caption)
  assert.deepEqual(graphic.codes,['GB'])
+ assert.doesNotMatch(caption,/Spain|\?/i)
  assert.match(graphic.headline,/Spring Bank .*Data breach reported .*12,456 customers affected/)
  assert.ok(graphic.headline.length<caption.length)
  assert.doesNotMatch(graphic.headline,/30[ -]?min|roundup|Spain|\?|https:/i)
@@ -274,4 +271,50 @@ console.log('Kratos volume ranking passed for multiple posts, edits, removals, i
  assert.deepEqual([superseded.score,superseded.rating,superseded.urgent],[70,76,false])
  assert.equal(calls,before)
  console.log('BSC News original source, impact, freshness, nonofficial attribution and unique post ratings passed.')
+}
+
+// A failed daily video leaves the rest of its half-hour available for one
+// ordinary story. A weekly video never claims the ordinary half-hour.
+{
+ const {dailyBrief,queueDaily,recapPending,remember}=await import('./film/daily.mjs')
+ const {advanceFilm}=await import('./film/jobs.mjs')
+ const hour=3600000,midnight=Date.parse('2027-01-03T23:00:00Z'),since=midnight-8*24*hour
+ const morning=midnight+8*hour,stamp=midnight-2*hour
+ const desk={sql,env:{X_PUBLICATION_ONGOING:'Bankruptexe:ongoing',X_EDITORIAL:'selective',
+  STUDIO:{run:async()=>Response.json({state:'failed'})}},ctx:{storage:{transactionSync:fn=>fn()}}}
+ db.exec('SAVEPOINT recap; CREATE TABLE IF NOT EXISTS alert_copy(gid TEXT PRIMARY KEY,body TEXT); CREATE TABLE IF NOT EXISTS v_signals(link TEXT PRIMARY KEY,body TEXT)')
+ sql.exec('INSERT INTO daily_start VALUES(1,?)',since)
+ sql.exec("INSERT INTO news_x_setting VALUES(1,'owner',?,1,NULL)",since)
+ sql.exec("INSERT INTO news_x(incident,source,attempted,state,remote) VALUES('social:121','post:121',?,'sent','123')",stamp)
+ sql.exec("INSERT INTO wire_log VALUES('social:121','centralbankofindia','scope','social',?,'[]')",stamp)
+ const plain='Police in India reportedly made five more arrests in the ₹13.96 crore cyber heist at Central Bank of India.'
+ const item={incident:'social:121',kind:'social',phase:'scope',subject:'Central Bank of India',plain,score:85}
+ const followup={item,text:'🚨 BREAKING\n\n'+plain}
+ assert.equal(single(followup),'🚨 BREAKING: ARRESTS REPORTED\n\n'+plain)
+ assert.match(roundup([followup,outage],stamp).text.split('\n')[0],/ARRESTS/)
+ remember(sql,item,stamp)
+ sql.exec("UPDATE daily_copy SET body=json_set(body,'$.live',?,'$.daily',?)",stale,stale)
+ for(const weekly of [true,false]){
+  const result=dailyBrief(sql,midnight,null,weekly)
+  assert.match(result.caption,/ARRESTS REPORTED/)
+  assert.doesNotMatch(result.caption,/\?/)
+  assert.match(result.art.cards[0].text,/INR 13\.96 crore/)
+  assert.equal(result.art.weekly,weekly)
+ }
+ assert.equal(recapPending(desk,midnight,since),true)
+ assert.ok((await queueDaily(desk,midnight+120000)).queued)
+ assert.equal(available(sql,midnight+180000),false)
+ await advanceFilm(desk,midnight+180000)
+ assert.equal(sql.exec("SELECT state FROM news_x WHERE incident LIKE 'recap:%'").toArray()[0].state,'preparation failed')
+ assert.equal(recapPending(desk,midnight+240000,since),false)
+ assert.equal(available(sql,midnight+240000),true)
+ assert.equal(await queueDaily(desk,midnight+240000),undefined)
+ for(const t of [midnight+240000,morning]){
+  sql.exec("INSERT INTO news_x(incident,source,attempted,state,remote) VALUES(?,?,?,'sent','111')",'regular:'+t,'site:'+t,t)
+  assert.equal(available(sql,t+60000),false)
+ }
+ assert.equal(recapPending(desk,morning,since),false)
+ assert.match((await queueDaily(desk,morning)).queued,/^recap:week:/)
+ db.exec('ROLLBACK TO recap; RELEASE recap')
+ console.log('Daily fallback, weekly independence, INR rendering and legacy caption suppression passed.')
 }

@@ -90,6 +90,8 @@ for(mode of ['unsafe','reject','outage']){
 mode='approve'
 // Migrating the old schedule must not create an additional first-hour message.
 sql.exec("INSERT INTO editorial_jobs(id,kind,created,subject,state,body) VALUES('hourly:last','hourly',?,'pulse','ready','{}')",now-HOUR)
+// A quiet X feed must never suppress an eligible Telegram news story.
+sql.exec("INSERT INTO news_x_setting VALUES(1,'demo',?,1,NULL)",now)
 const before=calls
 await queueScheduled(desk,now)
 await queueScheduled(desk,now+HOUR-1)
@@ -100,6 +102,9 @@ await deliverTelegram(desk,now+HOUR)
 assert.equal(sent.length,2)
 assert.equal(sent[1].chat_id,'-23456789')
 assert.equal(sent[1].reply_markup.inline_keyboard[0].length,1)
+const automatic=sent[1].reply_markup.inline_keyboard[0][0].copy_text.text
+assert.match(automatic,/North Bank.*CBC/)
+assert.doesNotMatch(automatic,/[?\n]|Which service|If my bank/)
 await queueScheduled(desk,now+2*HOUR)
 assert.equal(calls,before+2)
 await queueScheduled(desk,now+3*HOUR)
@@ -111,12 +116,12 @@ desk.env.EDITORIAL_AI='off'
 for(let i=0;i<12;i++){
  const time=now+DAY+2*i*HOUR
  const item=await composePost(desk,time,'group',true)
- assert.match(item.text,/Discussion idea/)
+ assert.equal(item,undefined)
  const prompt=await composePost(desk,time,'group',false,true)
  assert.match(prompt.buttons[0][0].copy_text.text,/^🚨 .+\?$/)
  assert.ok(prompt.buttons[0][0].copy_text.text.length<=140)
- quiet.add(item.topic)
- recordPick(sql,'group',item,time)
+ quiet.add(prompt.topic)
+ recordPick(sql,'group',prompt,time)
 }
 assert.equal(quiet.size,12)
 assert.equal(sql.exec('SELECT count(*) n FROM x_drafts').toArray()[0].n,0)
@@ -143,7 +148,7 @@ const bulletin=await composePost(desk,later,'group',true)
 assert.equal(bulletin.buttons[0][0].copy_text.text,'🇸🇬 CNA reports that Singapore raised its cyber alert level.')
 assert.equal(bulletin.buttons[1][0].url,alert.link)
 recordPick(sql,'group',bulletin,later)
-assert.notEqual(pick(desk,later+100,'group',true).topic,bulletin.topic)
+assert.equal(pick(desk,later+100,'group',true),undefined)
 assert.equal(headlines(desk,later+DAY-30000).length,0)
 desk.env.EDITORIAL_AI='on'
 const draftFetcher=globalThis.fetch;let proposed='Singapore raised its national cyber threat alert level, CNA reports.'
@@ -161,17 +166,24 @@ for(proposed of ['Singapore raised its alert after 52 attacks, CNA reports.', 'S
 }
 console.log('National alert brief, flag, untrusted text, freshness, deduplication and bank queue separation passed.')
 
-// In quiet periods the public insight uses the existing two model calls.
+// Retire stale automatic prompts without publishing, drafting or charging
+// for replacements. Explicit requests remain independent of the scheduler.
 desk.env.EDITORIAL_AI='on'
-sql.exec("INSERT INTO news_x_setting VALUES(1,'demo',?,1,NULL)",now)
-globalThis.fetch=draftFetcher;const startCalls=calls
+globalThis.fetch=draftFetcher
+const startCalls=calls
+sql.exec("INSERT INTO editorial_jobs(id,kind,created,subject,state,body) VALUES('legacy','two-hour',?,'question:Privacy','ready',?)",later-30000,JSON.stringify({expires:later+HOUR}))
+sql.exec("INSERT INTO editorial_jobs(id,kind,created,subject,state,body) VALUES('legacy-angle','two-hour',?,'headline:old','ready',?)",later-20000,JSON.stringify({buttons:[[{copy_text:{text:'Personal opinion.\n\nOld headline.'}}]]}))
 await queueScheduled(desk,later)
-const job=sql.exec("SELECT subject,body FROM editorial_jobs WHERE kind='two-hour' ORDER BY created DESC LIMIT 1").toArray()[0]
-assert.ok(job.subject.startsWith('question:'))
-assert.equal(JSON.parse(job.body).autoChecked,true)
-assert.equal(calls,startCalls+2)
-mode='reject'
+assert.equal(sql.exec("SELECT state FROM editorial_jobs WHERE id='legacy-angle'").toArray()[0].state,'held')
+assert.equal(sql.exec("SELECT state FROM editorial_jobs WHERE id='legacy'").toArray()[0].state,'held')
 await queueScheduled(desk,later+2*HOUR)
-const rejected=sql.exec("SELECT body FROM editorial_jobs WHERE kind='two-hour' ORDER BY created DESC LIMIT 1").toArray()[0]
-assert.equal(JSON.parse(rejected.body).autoChecked,false)
-console.log('Quiet hours reuse checked group AI drafts. Human-only fallbacks are excluded.')
+const job=sql.exec("SELECT subject,state,body FROM editorial_jobs WHERE kind='two-hour' ORDER BY created DESC LIMIT 1").toArray()[0]
+assert.equal(job.state,'held')
+assert.equal(job.body,null)
+assert.equal(job.subject,'')
+assert.equal(calls,startCalls)
+assert.equal(sql.exec("SELECT COUNT(*) n FROM editorial_jobs WHERE state='ready' AND subject LIKE 'question:%'").toArray()[0].n,0)
+assert.equal(await composePost(desk,later+2*HOUR,'group',true,false,true),undefined)
+const manual=await composePost(desk,later+DAY+HOUR,'private')
+assert.match(manual.topic,/^question:/)
+console.log('Scheduled Telegram drafts remain news-only. Quiet windows and stale prompts stay held, manual requests remain available.')

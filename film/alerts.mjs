@@ -5,20 +5,25 @@ import countries from '../public/countries.json' with {type:'json'}
 // Use the screened copy directly. The live feed is independently grouped and
 // can be several refreshes behind the private relay, or have no map pin.
 const topics=[
- [/\b(?:denies|denied|correction|refutes|retracted)\b/i,'Bank security','Claim','disputed','What does the original statement say?','Check the','statement','Read the full correction before sharing the original claim.'],
- [/\b(?:restored|resumed|reopened|back online)\b/i,'Service update','Services','resuming','Which services are back online?','Check your','last payment','Review pending transactions before trying a payment again.'],
- [/\bransomware\b/i,'Ransomware report','Ransomware','reported','What systems have been affected?','Watch for','impersonation','Use the official app to check messages about your account.'],
- [/\b(?:breach(?:es)?|leak\w*|exposed|data theft|stolen data|records)\b/i,'Data security','Data security','alert','Which records were affected?','Watch for','impersonation','A caller who knows your details may still be an impostor.'],
- [/\b(?:stole|stolen|theft|siphon\w*|drained)\b/i,'Payment update','Theft','reported','Which safeguards failed to stop the theft?','Check recent','transactions','Report unfamiliar transfers through your bank’s official channels.'],
- [/\b(?:unauthori[sz]ed|fraudulent)\b/i,'Payment update','Fraud','alert','What checks are in place to catch fraud?','Check recent','transactions','Report unfamiliar transfers through your bank’s official channels.'],
- [/\b(?:cyber.?attacks?|hack\w*|intrusion|ddos|malware|compromised)\b/i,'Bank security','Cyberattack','reported','Which systems were affected?','Check official','notices','Look for details on what happened and which services are affected.'],
- [/\b(?:limits?|caps?|restrict\w*)\b/i,'Payment update','Payment','restrictions','Which payments are affected?','Check your','limits','Check the latest limits in the official banking app before sending money.'],
- [/\b(?:outage|offline|access|disrupt\w*|unavailable|suspend\w*|halt\w*|paused)\b/i,'Service disruption','Service','disruption','When will customers regain access?','Before you','retry','Check the status of pending payments in the official app.'],
- [/./,'Bank security','Financial','alert','What happens next for customers?','Follow official','updates','Check the institution’s own notices for details on who is affected.']
+ [/\b(?:denies|denied|correction|refutes|retracted)\b/i,'Bank security','Claim','disputed'],
+ [/\b(?:arrested|arrests?)\b/i,'Investigation','Arrests','reported'],
+ [/\b(?:restored|resumed|reopened|back online)\b/i,'Service update','Services','resuming'],
+ [/\bransomware\b/i,'Ransomware report','Ransomware','reported'],
+ [/\b(?:breach(?:es)?|leak\w*|exposed|data theft|stolen data|records)\b/i,'Data security','Data security','alert'],
+ [/\b(?:stole|stolen|theft|siphon\w*|drained)\b/i,'Payment update','Theft','reported'],
+ [/\b(?:unauthori[sz]ed|fraudulent)\b/i,'Payment update','Fraud','alert'],
+ [/\b(?:cyber.?attacks?|hack\w*|intrusion|ddos|malware|compromised)\b/i,'Bank security','Cyberattack','reported'],
+ [/\b(?:limits?|caps?|restrict\w*)\b/i,'Payment update','Payment','restrictions'],
+ [/\b(?:outage|offline|access|disrupt\w*|unavailable|suspend\w*|halt\w*|paused)\b/i,'Service disruption','Service','disruption'],
+ [/./,'Bank security','Financial','alert'],
 ]
+// The studio's bundled fonts lack the rupee glyph. Keep the original
+// currency and amount in the caption and spell out INR on screen.
+export const screenText=text=>text.replace(/₹[ \t]*/g,'INR ')
+export const reportTime=date=>['Report time',date.toISOString().slice(11,16),'UTC',date.toUTCString().slice(5,16).toUpperCase(),'']
 const weight=s=>Array.from(s).reduce((n,c)=>n+(c.codePointAt(0)<=4351?1:2),0)
 function divide(s){
- if(s.length<=108)return [s,'']
+ if(s.length<=118)return [s,'']
  const cuts=Array.from(s.matchAll(/ /g),m=>m.index).filter(i=>i>=s.length*.33&&i<=s.length*.67)
  const cost=i=>Math.abs(s.length/2-i)-(/[.,:!?]$/.test(s.slice(0,i))?18:/^(?:and|as|after|while|when|but|with|affecting|including) /.test(s.slice(i+1))?12:0)
  const cut=cuts.sort((a,b)=>cost(a)-cost(b))[0]??Math.floor(s.length/2)
@@ -30,17 +35,20 @@ export function alertFilm(item){
  const iso=codes.length===1&&countries[codes[0]]?codes[0]:'XX'
  const [place,,numeric,lat,lon]=countries[iso]||['Global',null,0,15,0]
  const date=new Date(item.stamp)
- const [,category,a,b,question,c,d,action]=topics.find(([re])=>re.test(summary))
+ const [,category,a,b]=topics.find(([re])=>re.test(summary))
  const ai=/\b(?:AI(?:[- ](?:assisted|powered|driven|enabled))? (?:cyber.?attacks?|attacks?)|(?:hackers?|attackers?) .{0,25}(?:used|using|deployed) (?:AI|artificial intelligence))\b/i.test(summary)
  const title=ai&&(a==='Theft'||a==='Cyberattack')?['AI-assisted','cyberattack']:[a,b]
- const [lead,detail]=divide(summary)
+ const [lead,detail]=divide(screenText(summary))
+ const focus=category==='Investigation'&&summary.match(/(?:₹|INR )\s*([\d,.]+) (crore|lakh) cyber heist\b/i)
+ const context=focus?['Case details','INR '+focus[1],focus[2],'Reported value of the cyber heist.','']:
+  ['Report context',category,place,item.official?'Institution statement':'Published report','']
  const scenes=[
   [place,...title,lead,''],
-  detail?['Report details','What was','reported',detail,'']:['Key question','What comes','next?',question,''],
-  ['Customer guidance',c,d,action,'']]
+  detail?['Report details','What was','reported',detail,'']:context,
+  reportTime(date)]
  const intro='🚨 BREAKING: '+title.join(' ').toUpperCase()+(iso!=='XX'&&place.length<=24?' IN '+place.toUpperCase():'')
  const body=(flag(iso)?flag(iso)+' ':'')+summary
- const candidates=[intro+'\n\n'+body+'\n\n'+question,intro+'\n\n'+body,'🚨 BREAKING\n\n'+summary]
+ const candidates=[intro+'\n\n'+body,'🚨 BREAKING: '+title.join(' ').toUpperCase()+'\n\n'+summary,'🚨 BREAKING\n\n'+summary]
  const caption=candidates.find(s=>weight(s)<=280)
  if(!caption)throw Error('Alert exceeds post length')
  return {caption,category,videoOnly:true,art:{landscape:true,urgent:true,source:'',iso,place,numeric,

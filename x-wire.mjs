@@ -1,5 +1,4 @@
 // Outbound only. These candidates never participate in verification or globe counts.
-import {notes} from './security-notes.mjs'
 import {DAY,HOUR} from './fresh.mjs'
 import {canonical} from './incident.mjs'
 import {trustedPublisher} from './verification.mjs'
@@ -73,7 +72,7 @@ function report(s,matched,stamp){
  const restored=stage==='recovery'&&recovery.test(stem)&&!/\b(?:not|partially|partial|plans?|expects?|working to|aims?|will|yet)\b/i.test(stem)
  const scope=stage==='disclosure'&&/\b(?:expanded|revised|additional|more|increased|updated|newly|raised|lowered|notified|notification|now says|now reports)\b/i.test(stem)
  if(!restored&&!scope)return
- return story(org,restored?'restored':'scope','🚨 UPDATE '+tag+' · '+by+'\n'+stem,link,s.tweet,stamp,'update')
+ return story(org,restored?'restored':'scope','🚨 UPDATE '+tag+(s.official?' ':' · '+by+'\n')+stem,link,s.tweet,stamp,'update')
 }
 function headline(p,stamp){
  const link=publicSource(p.link)
@@ -86,45 +85,7 @@ function headline(p,stamp){
  if(phase==='restored'&&(!recovery.test(lead)||/\b(?:partial|partially|plans?|will|yet)\b/i.test(lead)))return
  return story(p.subject,phase,'🚨 '+p.source+' reports that '+p.subject+' '+lead.slice(p.subject.length+1).replace(/^./,v=>v.toLowerCase())+'.',link,null,stamp,phase==='restored'?'update':'breaking',undefined,p.cc)
 }
-function reserve(sql,job){
- // Each note can be used only once, even after a restart or a long outage.
- const issued=new Set(sql.exec("SELECT incident FROM news_x WHERE incident LIKE 'note:%'").toArray().map(r=>r.incident))
- const recent=new Set(sql.exec("SELECT subject FROM wire_log JOIN news_x USING(incident) WHERE phase='discussion' AND attempted>?",job.created-20*HOUR).toArray().map(r=>r.subject))
- const note=notes.find(([key])=>!issued.has('note:'+key)&&!recent.has(eventKey('question:'+key,'question:'+key)))
- if(!note)return
- const [key,plain]=note
- // A preflight failure consumed no publishing slot. Keep that note and
- // its hashes locked. A different note may fill the same slot once.
- const slot='discussion:'+job.id
- const invalid=one(sql,"SELECT 1 FROM news_x WHERE source=? AND state='invalid request' AND remote IS NULL",slot)
- return story('question:'+key,'discussion',plain,invalid?slot+':replacement':slot,plain,job.created,'insight','note:'+key)
-}
-function quiet(sql,since,now,scheduled){
- const job=one(sql,"SELECT id,subject,created,body FROM editorial_jobs WHERE kind='two-hour' AND state='ready' AND created>=? AND created<=? ORDER BY created DESC LIMIT 1",Math.max(since,now-2*HOUR),now)
- if(!job)return
- const item=JSON.parse(job.body),plain=item.buttons?.[0]?.[0]?.copy_text?.text
- // In scheduled mode only actual headlines may use this older path.
- if(scheduled&&(item.style==='source'||item.topic?.startsWith('question:')))return
- // The evergreen note only uses the two-hour slot. It never quotes a
- // private draft or inherits the expiry of that draft's news source.
- if(item.style==='source'&&job.created>now-2*HOUR)return reserve(sql,job)
- if(!(item.expires>now)||!plain||item.topic!==job.subject)return
- if(item.style!=='checked')return
- // Only the independently accepted first variant can be made public.
- if(item.autoChecked!==true)return
- if(item.topic.startsWith('question:')){
-  if(!clean(plain)||!plain.endsWith('?')||/\d|\b(?:hacked|breached|breach at|reported|confirms?|announced|currently)\b/i.test(plain))return
-  return story(job.subject,'discussion',plain,'discussion:'+job.id,plain,job.created,'insight',job.id)
- }
- if(!item.autoChecked||!item.topic.startsWith('headline:'))return
- const link=publicSource(item.buttons?.[1]?.[0]?.url)
- const row=link&&one(sql,'SELECT body,stamp FROM post_headlines WHERE link=?',link)
- if(!row||row.stamp<since||row.stamp<now-6*HOUR)return
- const h=JSON.parse(row.body),base=headline(h,row.stamp)
- if(base&&base.phase!=='restored'&&plain.includes(h.source)&&clean(plain.replace(/\n/g,' '))&&weight(plain)<=250)
-  return {...base,kind:'insight',plain,text:plain+'\n\n'+link,original:plain}
-}
-export function moreCandidates(sql,since,now,newsSince=since,scheduled=false){
+export function moreCandidates(sql,since,now,newsSince=since){
  const lower=Math.max(newsSince,now-6*HOUR)
  const list=[]
  for(const r of sql.exec(`SELECT link,published,draft FROM news_queue
@@ -164,10 +125,7 @@ export function moreCandidates(sql,since,now,newsSince=since,scheduled=false){
   const item=earlyCandidate(r,now)
   if(item)list.push({...item,kratosGroup:r.gid})
  }
- const fresh=list.filter(Boolean).sort((a,b)=>b.stamp-a.stamp)
- if(!one(sql,"SELECT 1 FROM news_x WHERE attempted>? AND state IS NOT 'invalid request'",now-2*HOUR)){
-  const insight=quiet(sql,since,now,scheduled)
-  if(insight)fresh.push(insight)
- }
- return fresh
+ // Telegram drafts are private. Only the dedicated native poll scheduler
+ // can add a question to the automatic publisher.
+ return list.filter(Boolean).sort((a,b)=>b.stamp-a.stamp)
 }

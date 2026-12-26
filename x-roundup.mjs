@@ -1,5 +1,5 @@
 import {brief} from './art/brief.mjs'
-import {impact,discussion} from './x-impact.mjs'
+import {topicTitle,discussion} from './x-impact.mjs'
 import {gap} from './x-priority.mjs'
 import {places} from './art/story.mjs'
 import {publicSource} from './x-wire.mjs'
@@ -41,8 +41,10 @@ export function entry(text,item={}){
 // Classify only the published wording. Never infer an attack from a service interruption.
 function category(item,line){
  const copy=line.replace(/https?:\/\/\S+/g,'')
- if(['correction','outlook','national','scope'].includes(item.phase)||
+ if(['correction','outlook','national'].includes(item.phase)||
     /\b(?:denies|denied|no evidence|ruled out|not a|unrelated|risk of|warning|prevented|attempted)\b/i.test(copy))return 'updates'
+ if(/\b(?:arrested|arrests?)\b/i.test(copy))return 'arrests'
+ if(item.phase==='scope')return 'updates'
  if(item.phase==='restored'||/\b(?:restored|resumed|back online|working again|reopened)\b/i.test(copy))return 'restoration'
  if(/\b(?:data (?:breach|leak|theft)|breach(?:es)?|exposed records)\b/i.test(copy))return 'breach'
  if(/\b(?:cyber[ -]?attacks?|ransomware|cyber intrusion|hacked|ddos)\b/i.test(copy))return 'attack'
@@ -53,7 +55,7 @@ function category(item,line){
 const labels={
  attack:['a cyberattack','cyberattacks'],breach:['a data breach','data breaches'],
  service:['a service disruption','service disruptions'],restoration:['service restoration','service restorations'],
- fraud:['suspected fraud','suspected fraud'],updates:['a banking update','banking updates']
+ arrests:['arrests','arrests'],fraud:['suspected fraud','suspected fraud'],updates:['a banking update','banking updates']
 }
 function lead(group,lines,codes){
  const types=new Map()
@@ -78,19 +80,19 @@ function lead(group,lines,codes){
  const news=topics.replace(/^an? /,'')
  return prefix+news[0].toUpperCase()+news.slice(1)+' reported'+where+'.'
 }
-export function single({item,text},turn=0,closing){
+export function single({item,text}){
  if(item.phase==='discussion')return discussion(item)
  const line=entry(text,item)
  const [body,source]=line.split(/\n(?=https:\/\/)/)
- const {title,question}=impact(body,turn)
+ const title=topicTitle(body)
  const label=text.startsWith('🚨 BREAKING')?'BREAKING':item.phase==='correction'?'CORRECTION':'UPDATE'
  const confirmedBreach=title==='DATA SECURITY'&&(item.kind==='verified'||item.official)&&
   /\b(?:data (?:breach|leak|theft)|leaked data|exposed (?:personal|customer) data)\b/i.test(body)&&
   !/\b(?:may|might|could|suspected|potential|alleged|possible|unconfirmed|reportedly|claims?|under investigation)\b/i.test(body)
  const org=item.org&&body.includes(item.org)&&item.org.length<=48?' AT '+item.org.toUpperCase():''
- return ['🚨 '+label+': '+(item.phase==='correction'?'CORRECTION · ':'')+(confirmedBreach?'BANK DATA BREACH':title+org),body,closing||question,source].filter(Boolean).join('\n\n')
+ return ['🚨 '+label+': '+(item.phase==='correction'?'CORRECTION · ':'')+(confirmedBreach?'BANK DATA BREACH':title+org),body,source].filter(Boolean).join('\n\n')
 }
-export function roundup(group,end,turn=Math.floor(end/gap),closing){
+export function roundup(group,end){
  const codes=new Set(),lines=[]
  for(const {item,text} of group){
   const line=entry(text,item)
@@ -105,7 +107,7 @@ export function roundup(group,end,turn=Math.floor(end/gap),closing){
   return {codes:tags,bank:subject,summary:subject?fact:headline}
  })
  return {
-  text:[lead(group,lines,codes).replace(/\.$/,'').toUpperCase(),...lines,closing||impact(lines[0],turn).question].join('\n\n'),
+  text:[lead(group,lines,codes).replace(/\.$/,'').toUpperCase(),...lines].join('\n\n'),
   art:{world:true,layout:0,codes:[...codes],label:'Breaking',dateOnly:true,stamp:new Date(end).toISOString().slice(0,16).replace('T',' '),
    headline:stories.map(s=>[s.bank,s.summary].filter(Boolean).join(' · ')).join(' / '),stories,more:group.length-stories.length,meta:''}
  }

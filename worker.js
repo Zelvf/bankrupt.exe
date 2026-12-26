@@ -128,7 +128,7 @@ export class Desk extends DurableObject{
  }
  async tickFilm(scheduled=true){
   try{
-   await dispatchImmediate(this)
+   try{await dispatchImmediate(this)}catch{console.warn('Priority claim deferred. Continuing queued video work.')}
    if(scheduled)try{await queueDaily(this,Date.now())}catch{console.warn('Daily recap check failed')}
    if(scheduled||urgentPending(this.sql))await advanceFilm(this)
   }finally{
@@ -150,7 +150,7 @@ export class Desk extends DurableObject{
   WHERE a.seen>? ORDER BY a.seen DESC LIMIT 200`,Date.now()-86400000).toArray()
  const confirmedDelivery=this.sql.exec("SELECT t.id,t.state,m.state AS image FROM tg_delivery t LEFT JOIN tg_media m ON m.id=t.id WHERE t.id LIKE '%verified:%' ORDER BY t.attempt DESC LIMIT 30").toArray()
  const automatic=publicationStatus(this.sql,this.env)
- return {automatic,telegramPostLinksEnabled:false,postLinks:publicationReceipts(this.sql),contextDelivery,confirmedDelivery,coverage:coverageStatus(this.sql),commands:commandStatus(this.sql),editorial:editorialStatus(this.sql),gnews:gnewsStatus(this.sql,this.env),...await inspect(this),...(automatic.enabled?{mode:'Automatic news and insights'}:{}),monitor:monitorStatus(this),telegram:telegramStatus(this),news:newsStatus(this.sql),verification:verificationStatus(this.sql)}}
+ return {automatic,telegramPostLinksEnabled:false,postLinks:publicationReceipts(this.sql),contextDelivery,confirmedDelivery,coverage:coverageStatus(this.sql),commands:commandStatus(this.sql),editorial:editorialStatus(this.sql),gnews:gnewsStatus(this.sql,this.env),...await inspect(this),...(automatic.enabled?{mode:'Automatic news and polls'}:{}),monitor:monitorStatus(this),telegram:telegramStatus(this),news:newsStatus(this.sql),verification:verificationStatus(this.sql)}}
  async excludedAuthor(){return (await this.ctx.storage.get('x:grant'))?.owner||null}
  async alarm(){
   await Promise.all([this.dispatchResearch(),this.tickFilm(false)])

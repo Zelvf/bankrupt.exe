@@ -6,7 +6,19 @@ export const dayStart=t=>Math.floor((t+HOUR)/DAY)*DAY-HOUR
 export const thresholds=[70,60,50,40,30,20,10,1]
 export const gap=30*60000
 export function available(sql,now,urgent=false){
- return !sql.exec("SELECT 1 FROM news_x WHERE attempted>? OR (state='rendering' AND attempted>?) LIMIT 1",now-(urgent?60000:gap),now-gap).toArray().length
+ // Use the reservation clock for films. Their upload can finish in a later slot.
+ const start=Math.floor(now/gap)*gap
+ if(urgent)return !sql.exec(`SELECT 1 FROM news_x WHERE attempted>? AND coalesce(source,'') NOT LIKE 'discussion:%' LIMIT 1`,now-60000).toArray().length
+ return !sql.exec(`SELECT 1 FROM news_x n LEFT JOIN hourly_movies m USING(incident)
+  LEFT JOIN wire_log w USING(incident)
+  WHERE n.attempted>=? AND coalesce(m.created,n.attempted)>=? AND coalesce(m.created,n.attempted)<?
+   AND n.state NOT IN ('preparation failed','invalid request','canceled','superseded')
+   AND coalesce(n.source,'') NOT LIKE 'discussion:%' AND n.incident NOT LIKE 'recap:week:%'
+   AND n.incident NOT LIKE 'recap:%:replacement'
+   AND coalesce(w.phase,'') NOT IN ('discussion','outlook','history')
+   AND n.incident NOT IN (SELECT incident FROM movie_alerts)
+   AND n.incident NOT IN (SELECT incident FROM x_extras)
+   AND n.incident NOT IN (SELECT incident FROM x_members) LIMIT 1`,start,start,start+gap).toArray().length
 }
 export function filmRoom(sql,now){
  // Charge the reservation and actual submission day if a render crosses midnight.

@@ -8,7 +8,7 @@ import {activate} from './verification.mjs'
 import {enablePublishedLinks} from './published-links.mjs'
 import {queueAlerts} from './research-alerts.mjs'
 import {receiveMentions} from './kratos-rank.mjs'
-import {controlPublication,dispatchNews} from './x-publication.mjs'
+import {controlPublication,dispatchImmediate,dispatchNews} from './x-publication.mjs'
 import {available,filmRoom} from './x-priority.mjs'
 import {updatesForNews} from './live-news.mjs'
 import {frontPage} from './film/plan.mjs'
@@ -121,11 +121,20 @@ async function exercise(overrides,check,{failures=0,uncertain=false,earlierLead=
   const wire=()=>one('SELECT * FROM wire_log WHERE incident=?',incident)
   if(rollback){
    db.exec("CREATE TEMP TRIGGER reject_film BEFORE INSERT ON hourly_movies BEGIN SELECT RAISE(ABORT,'simulated storage error'); END")
-   await assert.rejects(dispatch(),/simulated storage error/)
+   await assert.rejects(dispatchImmediate(desk,clock),/simulated storage error/)
    assert.equal(receipt(),undefined)
    assert.equal(wire(),undefined)
    assert.equal(one('SELECT count(*) n FROM daily_copy').n,0)
    db.exec('DROP TRIGGER reject_film')
+   // During a partial outage a second, unrelated alert must still reserve a
+   // film. Roll back this subcase before testing the original retry below.
+   db.exec("SAVEPOINT partial; CREATE TEMP TRIGGER reject_one BEFORE INSERT ON hourly_movies WHEN NEW.incident='social:"+post+"' BEGIN SELECT RAISE(ABORT,'one failed claim'); END")
+   deliver({...lead,gid:'710',post:'710',published:now-2000,
+    copy:{label:'alert',reason:'attribution',text:'A payment firm in Canada reportedly restored card services after an outage.'}})
+   await assert.rejects(dispatchImmediate(desk,clock),/one failed claim/)
+   assert.equal(receipt(),undefined)
+   assert.equal(one("SELECT state FROM hourly_movies WHERE incident='social:710'").state,'queued')
+   db.exec('ROLLBACK TO partial; RELEASE partial')
   }
   await Promise.all([dispatch(),dispatch()])
   assert.deepEqual(sent,[],'No text or image post may precede the video')
@@ -142,6 +151,7 @@ async function exercise(overrides,check,{failures=0,uncertain=false,earlierLead=
 function assertVideo({sent,uploads,receipt,movie,wire}){
  assert.equal(sent.length,1)
  assert.equal(sent[0].method,'POST')
+ assert.doesNotMatch(sent[0].body.text,/\?/)
  assert.deepEqual(sent[0].body.media,{media_ids:['784']})
  assert.deepEqual(uploads,[{media_type:'video/mp4',media_category:'tweet_video',total_bytes:mp4.length},mp4.length,'finalized'])
  assert.equal(receipt().remote,'901')
@@ -170,6 +180,40 @@ await exercise({},async test=>{
  assert.match(sent[0].body.text,/Chinese payment firms/i)
  assert.doesNotMatch(sent[0].body.text,/watcher\s*guru|x\.com/i)
 },{rollback:true})
+
+// Older queue entries can still have a question in the caption and
+// second scene after a deployment. Keep their factual wording and footer.
+await exercise({},async test=>{
+ const {one,movie,tick,starts,sent}=test
+ const brief=JSON.parse(movie().brief)
+ const original=brief.caption
+ const footer='Sources · Public statement'
+ brief.caption+='\n\nWhat happens next?\n\n'+footer
+ brief.art.scenes[1]=['Key question','What comes','next?','Which systems were affected?','']
+ brief.art.scenes[2]=['Customer guidance','Click','here','','']
+ one('UPDATE hourly_movies SET brief=? WHERE incident=? RETURNING incident',JSON.stringify(brief),incident)
+ await tick();await tick()
+ assertVideo(test)
+ assert.equal(sent[0].body.text,original+'\n\n'+footer)
+ assert.doesNotMatch(JSON.stringify(starts[0].body.scenes),/\?|click/i)
+})
+
+// The new development is the arrest, not the earlier heist. Use INR in
+// the render while keeping the reported currency in the caption.
+const arrests='Police in India reportedly made five more arrests in the ₹13.96 crore cyber heist at Central Bank of India.'
+await exercise({byline:'BSCNews',bank:'Central Bank of India',sector:undefined,lane:'Bank lead',
+ copy:{label:'update',reason:'change',text:arrests}},async test=>{
+ const {starts,sent,tick}=test
+ await tick();await tick()
+ assertVideo(test)
+ assert.equal(sent[0].body.text,'🚨 BREAKING: ARRESTS REPORTED IN INDIA\n\n🇮🇳 '+arrests)
+ const {landscape,scenes,iso}=starts[0].body
+ assert.equal(iso,'IN')
+ assert.equal(landscape,true)
+ assert.equal(scenes.length,3)
+ assert.match(scenes[0].join(' '),/Arrests reported .*INR 13\.96 crore.*Central Bank of India/)
+ assert.doesNotMatch(JSON.stringify(scenes),/₹|\?|click|share|follow|customer guidance/i)
+})
 
 // A later trusted original can cover a group whose initial report lacked edited copy.
 await exercise({byline:'PaymentDesk',authorType:'business'},async test=>{

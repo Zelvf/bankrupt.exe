@@ -1,5 +1,6 @@
+import {screenText} from './alerts.mjs'
 import {editionClock} from './timing.mjs'
-import {impact} from '../x-impact.mjs'
+import {topicTitle} from '../x-impact.mjs'
 import {selective,available} from '../x-priority.mjs'
 // WAT has no daylight saving. Retain only edited summaries for the day,
 // never raw social posts, unreviewed headlines, or Telegram conversations.
@@ -64,7 +65,7 @@ export function recapArt(ranked,dateLabel,places,review=false,weekly=false){
  const cards=ranked.map(r=>{
   const [place,,,lat,lon]=countries[r.cc]||[]
   return {place:place||'Worldwide',location:place?[lon,lat]:null,
-   text:r.text,label:r.credit||r.label||'Banking news',early:!!(r.early||r.credit)}
+   text:screenText(r.text),label:r.credit||r.label||'Banking news',early:!!(r.early||r.credit)}
  })
  const stories=cards.length
  return {daily:true,adaptive:true,weekly,heading,dateLabel,stories,places,cards,
@@ -108,8 +109,7 @@ export function dailyBrief(sql,end,snapshot,weekly=false){
  if(!items.length)return
  const places=new Set(items.map(r=>r.cc).filter(Boolean)).size
  const ranked=[...items].sort((a,b)=>b.score-a.score||Number(!!b.record)-Number(!!a.record)||Number(!!a.credit)-Number(!!b.credit)||Number(a.early)-Number(b.early)||b.attempted-a.attempted)
- const {question}=impact(ranked[0].line,Math.floor(end/DAY)+Number(weekly))
- const topics=[...new Set(ranked.map(r=>impact(r.line,0).title))]
+ const topics=[...new Set(ranked.map(r=>topicTitle(r.line)))]
  const headline=topics.length>2?(review?'BANKING UPDATES':'MAJOR BANKING STORIES'):topics.join(' & ')
  const art=recapArt(ranked,dateLabel,places,review,weekly)
  const text=[(review?'🏦 ':'🚨 ')+art.heading+': '+headline+' · '+dateLabel]
@@ -117,14 +117,13 @@ export function dailyBrief(sql,end,snapshot,weekly=false){
  const evidence=(snapshot?.articles||[]).filter(p=>ids.has(p.id)&&Date.parse(p.date)<end&&/^https:\/\//.test(p.link)&&!/(^|\.)x\.com$/.test(new URL(p.link).hostname)).map(p=>({source:p.link,outlet:p.source}))
  const names=sourceNames([...items,...evidence])
  const footer=names?'Sources · '+names:''
- let used=text.join('\n\n').length+footer.length+100
+ let used=text[0].length+(footer?footer.length+2:0)
  let section=''
  for(const {line,credit} of items){
+  if(used+line.length+2+(credit!==section?credit.length+2:0)>22000)break
   if(credit!==section){text.push(credit);section=credit;used+=credit.length+2}
-  if(used+line.length>22000){text.push('More reports are on our timeline.');break}
   text.push(line);used+=line.length+2
  }
- text.push((!weekly&&ranked[0].daily)||question)
  if(footer)text.push(footer)
  return {caption:text.join('\n\n'),videoOnly:true,art,review}
 }
@@ -134,14 +133,14 @@ export function previewDaily(desk,current=false,now=Date.now(),weekly=false){
  const brief=dailyBrief(desk.sql,end,desk.snapshotData?.(),weekly)
  return {seconds:brief?.art.seconds,heading:brief?.art.heading,date:iso(end-DAY).slice(0,10),caption:brief?.caption||'',stories:brief?.art.stories||0}
 }
-// The video worker starts two minutes after midnight. Do not let an
-// evergreen post take its slot while the daily edition is waiting to be claimed.
+// Only the daily edition reserves a regular slot. A failed preparation has
+// a receipt but no publication, so available() can admit a replacement story.
 export function recapPending(desk,now,since){
- const {sql,env}=desk,end=midnight(now),weekly=weeklySlot(now)
- if(!allowed(env)||since>=end||(!weekly&&now>=end+2*HOUR))return false
+ const {sql,env}=desk,end=midnight(now)
+ if(!allowed(env)||since>=end||now>=end+2*HOUR)return false
  const start=one(sql,'SELECT stamp FROM daily_start WHERE id=1')
- if(!start||start.stamp>=end||one(sql,'SELECT 1 FROM news_x WHERE incident=?',editionId(end,weekly)))return false
- return !!dailyBrief(sql,end,desk.snapshotData?.(),weekly)
+ if(!start||start.stamp>=end||one(sql,'SELECT 1 FROM news_x WHERE incident=?',editionId(end,false)))return false
+ return !!dailyBrief(sql,end,desk.snapshotData?.())
 }
 export async function queueDaily(desk,now,correction){
  const {sql,env}=desk
@@ -167,7 +166,7 @@ export async function queueDaily(desk,now,correction){
  }
  // Serialize with hourly films and recheck the owner after the hash await.
  return desk.ctx.storage.transactionSync(()=>{
-  if(selective(env)&&!correction&&!available(sql,now))return
+  if(selective(env)&&!weekly&&!correction&&!available(sql,now))return
   if(!one(sql,`INSERT OR IGNORE INTO news_x(incident,source,digest,attempted,state)
     SELECT ?,?,?,?,'rendering' WHERE EXISTS(SELECT 1 FROM news_x_setting WHERE enabled=1 AND since=? AND owner=?)
     AND NOT EXISTS(SELECT 1 FROM hourly_movies WHERE state IN ('queued','planning','rendering','uploading'))

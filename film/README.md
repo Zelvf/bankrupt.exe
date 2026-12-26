@@ -4,9 +4,9 @@ The private Kratos relay wakes the Desk immediately for fresh, reviewed original
 
 A single active studio render finishes before another starts. Priority videos go first among waiting jobs. The Desk polls every three seconds while priority work is pending, and the minute cron provides recovery. Each report gets up to three preparation attempts. The publisher rechecks the source, original publication time and owner immediately before posting. Withdrawal or a superseding edit cancels the stale job. An uncertain X submission stays locked. Check the latest priority job under automatic.movies.urgent.
 
-Regular standalone incident videos still require a score of 85 or higher and a place among the first five grouped home-page stories. They use up to two slots per Lagos calendar day, at least an hour apart. Urgent web alerts retain their existing rules. Other automatic posts share a 30-minute interval, including three-hour discussions and polls. Videos replace their corresponding posts. The website feed is independent.
+Regular standalone incident videos require a score of 85 or higher and a place among the first five grouped home-page stories. They use up to two slots per Lagos calendar day, at least an hour apart. Videos replace their corresponding posts. The website feed is independent.
 
-Regular X posts use the most recently completed half hour, with boundaries at :00 and :30 UTC. Each eligible story in that interval gets a separate entry, with source links where available. Multiple entries share a map and a single X receipt. A single entry can use a film. Source and topic deduplication still apply to each entry. A poll, recap or critical alert can consume a slot. Expired windows are not replayed.
+Regular X posts have one slot per half hour, starting at :00 and :30 UTC. For videos, the reservation time determines the slot. Multiple stories can share a map and a single X receipt. Source and topic deduplication apply to each story. News and recaps use factual captions without engagement questions. Standalone five-day polls run at 09:15 and 21:15 Lagos time. Polls, urgent alerts and weekly recaps have their own slots.
 
 The video planner uses only VIDEO_ASTRA and receives the country code, a fixed topic, the early-report flag and three fixed scene descriptions. It returns camera settings. The approved summary and country are inserted directly into the film. No model-supplied code, external resources or URLs run in the container.
 
@@ -28,9 +28,9 @@ The authenticated owner status endpoint exposes automatic.movies. Look for queue
 
 ## Daily and weekly editions
 
-The daily window runs from 00:02 to 02:00 Lagos time. The weekly window runs Mondays from 08:00 to 10:00 for the preceding Monday through Sunday. Both use the same publisher gate, spacing and studio lock. Separate edition IDs allow only one scheduled post per period. Published summaries stay available for nine days.
+The daily window runs from 00:02 to 02:00 Lagos time. The daily edition reserves a regular half-hour slot. A failed render releases that slot for a regular report. The weekly window runs Mondays from 08:00 to 10:00 for the preceding Monday through Sunday. Both use the same publisher gate and studio lock. Separate edition IDs allow only one scheduled post per period. Published summaries stay available for nine days.
 
-Recaps select successfully sent reports with individual scores of 85 or higher. A roundup can contribute multiple qualifying stories. If none qualify after filtering, a Security Review uses published reports and developments scoring 70 or more. When that selection is also empty, the review features a sourced historical incident with its year. Discussions, unsent drafts and previous editions are excluded.
+Recaps select successfully sent reports with individual scores of 85 or higher. A roundup can contribute multiple qualifying stories. If none qualify after filtering, a Security Review uses published reports and developments scoring 70 or more. When that selection is also empty, the edition is skipped. Archive items, polls, unsent drafts and previous editions are excluded.
 
 Each eligible item has its own animated globe card under bankruptdotexe.xyz branding. The clock uses 19 seconds for one story and seven extra seconds per additional story, up to 120 seconds. At the limit every card shares the remaining time evenly. The 24 fps video, instrumental cues and completion check use the same clock. Standalone incident videos remain 19 seconds at 30 fps.
 

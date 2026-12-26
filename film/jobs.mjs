@@ -1,4 +1,4 @@
-import {alertFilm} from './alerts.mjs'
+import {alertFilm,reportTime,screenText} from './alerts.mjs'
 import {expectedFrames} from './timing.mjs'
 import {selective,filmRoom} from '../x-priority.mjs'
 import {initDaily} from './daily.mjs'
@@ -11,6 +11,21 @@ import {accessForPosting} from '../x-oauth.mjs'
 const one=(sql,q,...args)=>sql.exec(q,...args).toArray()[0]
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))
 const live="state IN ('queued','planning','rendering','uploading')"
+// Outstanding films can span a deployment. Remove only the old standalone
+// question paragraph, retaining the summary and any source footer verbatim.
+function movieBrief(job){
+ const brief=JSON.parse(job.brief),{art}=brief
+ const parts=brief.caption.split('\n\n')
+ const tail=parts.length-(/^(?:https:\/\/|Sources · )/.test(parts.at(-1))?2:1)
+ if(tail>=2&&parts[tail].trim().endsWith('?'))parts.splice(tail,1)
+ brief.caption=parts.join('\n\n')
+ if(job.state==='queued'&&art.scenes?.[1]?.[0]==='Key question'){
+  art.scenes[1]=['Report context',art.place,brief.category,art.dateLabel,'']
+  if(job.post)art.scenes[2]=reportTime(new Date(job.published))
+  art.scenes=art.scenes.map(scene=>scene.map(screenText))
+ }
+ return brief
+}
 export function initFilm(sql){
  initDaily(sql)
  sql.exec('CREATE TABLE IF NOT EXISTS movie_alerts(incident TEXT PRIMARY KEY,post TEXT,gid TEXT,published INTEGER,tries INTEGER)')
@@ -90,7 +105,7 @@ export async function advanceFilm(desk,now=Date.now(),plan=direct){
  const job=one(sql,"SELECT m.*,a.post,a.gid,a.published,a.tries FROM hourly_movies m LEFT JOIN movie_alerts a USING(incident) WHERE "+live+" ORDER BY m.state='queued',a.post IS NULL,m.created,m.incident LIMIT 1")
  if(!job)return
  desk.filming=true
- const id=job.incident,brief=JSON.parse(job.brief)
+ const id=job.incident,brief=movieBrief(job)
  const daily=brief.art?.daily===true||brief.art?.recap===true
  const run=(action,body)=>env.STUDIO.run(id,action,body)
  const stop=()=>run('stop').then(r=>r.text()).catch(()=>{})

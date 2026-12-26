@@ -47,7 +47,10 @@ export class Reader extends DurableObject{
  }
  async alarm(){await this.poll()}
  trace(post){
-  const result=this.sql.exec(`SELECT s.seen,s.decision,l.group_id AS gid,f.stamp AS forwarded
+  const result=this.sql.exec(`SELECT s.seen,s.decision,l.group_id AS gid,f.stamp AS forwarded,
+   json_extract(l.body,'$.bank') AS bank,json_extract(l.body,'$.lane') AS lane,
+   json_extract(l.body,'$.original') AS original,json_extract(l.body,'$.byline') AS byline,
+   CASE json_extract(l.body,'$.backup') WHEN 1 THEN 'held' WHEN 0 THEN 'reviewed' END AS copyStatus
    FROM screening s LEFT JOIN x_leads l ON l.post=s.post LEFT JOIN forwarded f ON f.gid=l.group_id
    WHERE s.post=?`,post).toArray()[0]
   return result||{decision:null}

@@ -55,7 +55,7 @@ export function classify(item){
  const category=categories.find(([,r])=>r.test(s))?.[0]||(transactions?'Investigation':pause?'Disruption':null)
  const caution=limitRestriction(text)||/precaution|safeguard|safety measure|mbbalert|keselamatan|maintenance/.test(s)
  const routine=/scheduled maintenance|planned maintenance/.test(s)&&!/cyber|security incident|precaution|siber/.test(s)
- const follow=/prejudice|mis(?:es)? en examen|parquet|recover(?:ed|y)|losses|arrested/.test(s)
+ const follow=/prejudice|mis(?:es)? en examen|parquet|recover(?:ed|y)|losses|\barrest(?:ed|s)?\b/.test(s)
  if(routine||/\b(food|blood|river|power|seed) bank|crypto giveaway|airdrop|buy now|join my telegram/.test(s))return null
  if(!named&&!context&&!target&&!/\b(banks?|banking|atms?|bancos?|banques?|banken|perbankan|credit union)\b|銀行|银行/.test(s))return null
  if(!context&&!category&&!caution&&!follow&&!/fraud|cybersecurity incident|unauthori[sz]ed access/.test(s))return null
@@ -76,7 +76,7 @@ export function classify(item){
  // Keep a report covering two different banks distinct from a single-bank
  // alert. Avoid storing post text or collapsing separate material updates.
  const transferKey=named&&(pause||transactions)?
-  [bank,pause,transactions,...new Set(aliases.filter(([a])=>mentions(s,a)).map(([,name])=>name))].join('|'):undefined
+  [bank,pause,transactions,...names(s,bank)].join('|'):undefined
  return {bank,country,kind,lane,source,ai,money,draft,transferKey}
 }
 const DAY=86400000
@@ -108,7 +108,7 @@ function cluster(lead,text){
   /\bheist\b|stolen funds/.test(t)?'theft':lead.kind
  const change=/\b(restored|resumed|reopened|back online)\b/.test(t)?'restored':
   /\b(denied|denies|correction|retracted)\b/.test(t)?'correction':
-  /\b(arrested|charged|indicted)\b/.test(t)?'arrest':
+  /\b(arrest(?:ed|s)?|charged|indicted)\b/.test(t)?'arrest':
   /\b(confirmed|confirms)\b/.test(t)&&lead.review==='UPDATE'?'confirmed':''
  const scope=t.match(/\b(\d{2,}) (customers|accounts|records|clients)\b/)?.[0]||''
  return {institutions,family,change,scope}

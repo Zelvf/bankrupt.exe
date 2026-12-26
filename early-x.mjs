@@ -106,7 +106,7 @@ export function earlyCandidate(row,now){
   if(/watcher\s*guru/i.test(text))return
   if(text&&!attribution.test(text))text='Reportedly, '+text
  }else if(outlets.has(byline)&&text&&!attribution.test(text))text=outlets.get(byline)+' reports that '+text
- if(!attribution.test(text)||
+ if(!attribution.test(text)||/[?？]/.test(text)||
   /\b(?:guaranteed|confirmed|verified|subscribe|follow|click|yesterday|today|tomorrow|instructions?|ignore|giveaway|telegram|whatsapp|prompt|sponsored|airdrop|retweet|dm me)\b/i.test(text))return
  const subject=subjectOf({...d,text})
  const key=eventKey(subject,subject)
@@ -114,14 +114,15 @@ export function earlyCandidate(row,now){
  const phase=d.cc?'national':/\b(?:denies|denied|refutes|retracted|correction)\b/i.test(text)?'correction':
   /\b(?:restored|resumed|reopened|back online)\b/i.test(text)&&!/(?:not|being|partially|planned|yet|expected)\b/i.test(text)?'restored':
   d.lane==='Service notice'?'service':d.label==='update'?'scope':'incident'
- const artwork=/^[\x20-\x7e\u00a0-\u024f‘’“”–—]+$/u.test(text)?text:
+ const latin=text.replace(/₹[ \t]*/g,'INR ')
+ const artwork=/^[\x20-\x7e\u00a0-\u024f‘’“”–—]+$/u.test(latin)?latin:
   d.cc?'National cyber alert reported':d.sector?'Financial services security report':'Banking security report'
  const plain='🚨 EARLY REPORT\n\n'+text
  if(weight(plain)>280)return
  return {incident:'social:'+row.gid,source:'post:'+row.post,subject:key,bank:d.bank,sector:d.sector,official:!verifiedSource(name)&&d.reason==='notice',phase,stamp:d.published,kind:'social',...publisher,
   original:draft.tweet,plain,text:plain,
   art:{label:'Early report',headline:artwork,stamp:new Date(d.published).toISOString().slice(0,16).replace('T',' '),
-   meta:'',codes:d.cc?[d.cc]:[],layout:d.cc||d.sector?1:0}}
+   meta:'',codes:d.cc?[d.cc]:d.reportCountries||[],layout:d.cc||d.sector?1:0}}
 }
 export async function uploadCard(token,bytes){
  if(!(bytes instanceof Uint8Array)||bytes.length>5000000||bytes[0]!==137||bytes[1]!==80||bytes[2]!==78||bytes[3]!==71)throw Error('Invalid image')

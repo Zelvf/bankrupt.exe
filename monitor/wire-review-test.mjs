@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
 import {initScreen,screen,worthy} from './screen.mjs'
-import {compose} from './editor.mjs'
-import {initLeads,ingest,privateGroups,reviewQueue} from './x-leads.mjs'
+import {candidate,compose} from './editor.mjs'
+import {classify,initLeads,ingest,privateGroups,reviewQueue} from './x-leads.mjs'
 import {initRelay,flush} from './relay.mjs'
 import {initAlerts,queueAlerts} from '../research-alerts.mjs'
 import {initKratos,receiveMentions} from '../kratos-rank.mjs'
@@ -236,3 +236,40 @@ assert.deepEqual(validPlaces([['CN'],'UK','GB','FR','GB','__proto__','ZZ','cn'])
  assert.equal(receiver.exec('SELECT * FROM v_cases').toArray().length,0)
 }
 console.log('Raw country tags, fallback copy, multi-country search, geography-only reports, actor exclusions and expiration passed.')
+
+// Simulate a fresh dispatch of the BSCNews arrest example. The private
+// editor in deliver() supplies unrelated copy, forcing the grounded fallback.
+{
+ const text='🇮🇳 HACK ARRESTS: Indian police arrested five more people yesterday over a ₹13.96 crore (about $1.5M) cyber heist at Central Bank of India. Hackers got into the bank’s system in October and move…'
+ const p={...packet,data:{...packet.data,id:'2136909159971082320',text}}
+ const update=await deliver(p,'UPDATE')
+ const lead=update.leads[0]
+ assert.equal(lead.bank,'Central Bank of India')
+ assert.equal(lead.edited,true)
+ assert.equal(lead.copy.label,'update')
+ assert.equal(lead.copy.text,'Police in India reportedly made five more arrests in the ₹13.96 crore cyber heist at Central Bank of India.')
+ assert.equal(earlyCandidate(update.row(),now).trustedOriginal,true)
+ assert.equal(update.receiver.exec("SELECT count(*) AS n FROM urgent_copy WHERE post=?",p.data.id).toArray()[0].n,1)
+ const msg=lead.copy.text
+ const edit=s=>candidate(draft(s),text,'UPDATE','',now-1000,now)
+ assert.equal(edit(msg)?.text,msg)
+ assert.ok(edit(msg.replace('five','5')))
+ for(const s of [msg.replace('Central ',''),msg.replace('Central ','Union '),msg.replace('five','7'),
+  msg.replace('five','six'),msg.replace(' more',''),msg.replace('13.96','13.69'),msg.replace('crore','lakh'),
+  msg.replace('arrests','arrests yesterday'),msg.replace('arrests','arrests today')])assert.ok(!edit(s),s)
+ const failed={run:async()=>{throw Error('No reviewed draft')}}
+ const getCopy=async data=>(await compose(failed,data,'UPDATE',now)).draft
+ assert.deepEqual(await getCopy(p),lead.copy)
+ assert.equal(await getCopy({...p,matching_rules:[mixed]}),null)
+ assert.equal(await getCopy({...p,data:{...p.data,referenced_tweets:[{type:'quoted'}]}}),null)
+ assert.equal(await getCopy({...p,data:{...p.data,text:text+' Correction: Police denied the arrests.'}}),null)
+ for(const bank of ['Central Bank of India','State Bank of India','Union Bank of India','Reserve Bank of India','Bank of India']){
+  const record={...p,data:{...p.data,text:text.replace('Central Bank of India',bank)}}
+  assert.equal(classify(record).bank,bank)
+  const sql=store(initLeads)
+  ingest(sql,record,now,'UPDATE')
+  const stored=JSON.parse(sql.exec('SELECT body FROM x_leads').toArray()[0].body)
+  assert.deepEqual(stored.event.institutions,[bank])
+ }
+}
+console.log('Trusted arrest update, amount, timing, full bank name, qualifier, quote exclusion and urgent relay passed.')
