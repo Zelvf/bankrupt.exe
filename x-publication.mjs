@@ -55,7 +55,7 @@ export function publicationStatus(sql,env){
  const exhausted=maxAttempts!==null&&stats.attempts>=maxAttempts
  const earlyArticles=one(sql,`SELECT count(*) attempted,coalesce(sum(state='sent'),0) sent
   FROM news_x WHERE incident LIKE 'article:%'`)
- return {policy:selective(env)?{ranking,spacingMinutes:30,incidentVideos:2,recaps:1,ai:!!env.AI}:null,discussions:discussionStatus(sql,env,!!s?.enabled&&!exhausted),check,slot,byKind,earlyArticles,daily:dailyStatus(sql,env||{}),movies:movieStatus(sql,env),unlimited:maxAttempts===null,enabled:!!s?.enabled&&!exhausted,since:s?.since||null,reason:exhausted?'Existing credit allowance reached':s?.reason||null,...stats,limit:maxAttempts,last:last||null}
+ return {policy:selective(env)?{ranking,images:"world-map",spacingMinutes:30,incidentVideos:2,recaps:1,ai:!!env.AI}:null,discussions:discussionStatus(sql,env,!!s?.enabled&&!exhausted),check,slot,byKind,earlyArticles,daily:dailyStatus(sql,env||{}),movies:movieStatus(sql,env),unlimited:maxAttempts===null,enabled:!!s?.enabled&&!exhausted,since:s?.since||null,reason:exhausted?'Existing credit allowance reached':s?.reason||null,...stats,limit:maxAttempts,last:last||null}
 }
 export async function controlPublication(desk,enable,now=Date.now()){
  const {sql}=desk

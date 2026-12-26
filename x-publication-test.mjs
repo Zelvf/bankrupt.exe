@@ -93,7 +93,12 @@ assert.equal(pick([{...a,official:true}]),undefined)
  db.exec('SAVEPOINT curated')
  env.X_EDITORIAL='selective'
  env.AI={run:async(_,req)=>({response:JSON.stringify(JSON.parse(req.messages[1].content).map(()=>85))})}
- await dispatchNews(desk,t+30,d=>renderImage(wasm,d))
+ await dispatchNews(desk,t+30,async d=>{
+  assert.deepEqual(d.codes,['GB'])
+  const png=await renderImage(wasm,d)
+  assert.equal(Buffer.from(png).readUInt32BE(20),800)
+  return png
+ })
  assert.match(sent[0],/^🚨 BREAKING 🇬🇧 United Kingdom\n\nNorth Bank/)
  assert.equal(media.length,1)
  submit('New Bank',t+70000)

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
 import {available,rankNews,headline,filmRoom,dayStart,gap} from './x-priority.mjs'
-import {storyArt,emblem} from './art/story.mjs'
+import {storyArt,places} from './art/story.mjs'
 import {recapArt} from './film/daily.mjs'
 import {compose} from './film/score.mjs'
 import {initPublication} from './x-publication.mjs'
@@ -31,7 +31,10 @@ assert(!headline(news[3],now+3600001).includes('BREAKING'))
 assert.equal(storyArt(news[1],news[1].text).symbol,'files')
 assert.equal(storyArt(news[2],news[2].text).symbol,'pulse')
 assert.equal(storyArt({...news[1],poll:{}},''),undefined)
-assert(emblem('lock')!==emblem('files'))
+assert.deepEqual(places({},'🇮🇳 India and Canada https://example.test/brazil'),['IN','CA'])
+assert.deepEqual(places({},'A bank asks us to check a payment.'),[])
+assert.deepEqual(places({},'🇸🇬 Singapore · Bank of China reports an outage.'),['SG'])
+assert.deepEqual(places({},'🇫🇷 🇩🇪'),['FR','DE'])
 sql.exec('INSERT INTO discussion_start VALUES(1,?)',now-1)
 for(const slot of [now,now+10800000]){
  const options=await discussionCandidates(desk,now-1,slot)

@@ -1,8 +1,7 @@
-import {emblem} from './story.mjs'
 import {layoutFor} from './layout.mjs'
 // All illustrations are local. Headline text can never create SVG links, fonts or markup.
 import {initWasm,Resvg} from '@resvg/resvg-wasm'
-import {geoOrthographic,geoPath,geoGraticule10} from 'd3-geo'
+import {geoNaturalEarth1,geoOrthographic,geoPath,geoGraticule10} from 'd3-geo'
 import {feature} from 'topojson-client'
 import atlas from 'world-atlas/countries-110m.json' with {type:'json'}
 import countries from '../public/countries.json' with {type:'json'}
@@ -62,6 +61,41 @@ function globe(codes){
  }
  return out
 }
+// Full-world projection keeps every affected region visible, including in multi-country stories.
+let atlasLayer
+function worldCard(d){
+ const projection=geoNaturalEarth1().fitExtent([[585,130],[1560,680]],{type:'Sphere'})
+ const path=geoPath(projection).digits(1)
+ if(!atlasLayer){
+  land??=feature(atlas,atlas.objects.countries).features
+  const outlines=land.filter(f=>f.id!=='010').map(f=>[f.id,path(f)])
+  const grid='<path d="'+path(geoGraticule10())+'" fill="none" stroke="#215142" opacity=".55"/>'
+  const base=outlines.map(([,shape])=>'<path d="'+shape+'" fill="#136044" stroke="#58bc8d" stroke-width="1"/>').join('')
+  atlasLayer={grid,base,outlines}
+ }
+ const ids=new Set(d.codes.map(cc=>countries[cc][2]))
+ const names=d.codes.map(cc=>countries[cc][0])
+ let map=atlasLayer.grid+atlasLayer.base
+ for(const [id,shape] of atlasLayer.outlines)if(ids.has(id))
+  map+='<path d="'+shape+'" fill="#61ff89" stroke="#dcffde" stroke-width="2"/>'
+ for(const cc of d.codes){
+  const [name,,,lat,lon]=countries[cc],[x,y]=projection([lon,lat])
+  map+=circle(x,y,46,'#5dff9533')+circle(x,y,27,'none','#78ffac',2)+circle(x,y,13,'#011c14',paper,3)+circle(x,y,5,'#71ff8e')
+  if(d.codes.length===1){
+   const dx=x>1230?-64:64,dy=y<270?65:-65
+   map+=line(x,y,x+dx,y+dy,paper,2)+line(x+dx,y+dy,x+dx*1.6,y+dy,paper,2)
+   const bx=x+dx*1.6-(dx<0?106:0)
+   map+=rect(bx,y+dy-25,106,50,'#78ffa7')+mono(cc,bx+53,y+dy+10,30,'#001810',90,'middle')
+  }
+ }
+ const legend=names.length>5?d.codes.join('  /  '):names.join('  /  ')
+ return rect(0,0,1600,800,'#020e0c')+'<g opacity=".42">'+circle(1080,397,652,'url(#halo)')+rect(0,0,1600,800,'url(#dots)')+'</g>'+
+  brand(54,43,mint)+mono(d.stamp+' UTC',1544,78,23,paper,440,'end')+line(55,126,1545,126)+
+  rect(55,191,11,20,'#6fff92')+mono(d.label.toUpperCase(),82,210,21,mint,500)+
+  title(d.headline,53,410,495,308,61,paper)+(d.meta?mono(d.meta,55,632,22,'#a6ccbe',484):'')+
+  map+line(55,681,1545,681)+mono('bankruptdotexe.xyz',55,747,24,mint,482)+
+  (legend?rect(613,726,18,18,'#70ff95')+text(legend,655,747,32,paper,'Space',884):'')
+}
 function body(d,i){
  const label=d.label.toUpperCase(),stamp=d.stamp+' UTC',meta=d.meta
  if(i===0){
@@ -69,7 +103,7 @@ function body(d,i){
   for(let x=760;x<1850;x+=37)grid+=line(x,0,x-215,640,'#285b49')
   for(let y=0;y<700;y+=36)grid+=line(800,y,1600,y,'#285b49')
   return rect(0,0,1600,640,'#02110f')+circle(1280,295,615,'url(#halo)')+'<g opacity=".45">'+grid+'</g>'+
-   (emblem(d.symbol)||'<image x="802" y="10" width="827" height="652" xlink:href="'+bank+'"/>')+
+   '<image x="802" y="10" width="827" height="652" xlink:href="'+bank+'"/>'+
    brand(58,47,mint)+line(60,127,801,127)+rect(60,169,12,20,mint)+mono(label,89,187,22,mint,696)+
    title(d.headline,57,meta?338:373,744,meta?247:289,76,paper)+(meta?mono(meta,60,507,23,'#b2ebd4',735):'')+line(60,550,799,550)+
    mono(stamp,60,598,21,paper,350)+mono('bankruptdotexe.xyz',798,598,21,mint,330,'end')
@@ -97,7 +131,8 @@ export async function renderImage(module,d){
  fonts??=Object.values(type).map(f=>Uint8Array.from(atob(f.bytes),c=>c.charCodeAt(0)))
  // Render only the layout that fits this draft.
  const layout=layoutFor(d)
- const svg='<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1600" height="640" viewBox="0 0 1600 640">'+defs+body(d,layout)+'</svg>'
+ const height=d.world?800:640
+ const svg='<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1600" height="'+height+'" viewBox="0 0 1600 '+height+'">'+defs+(d.world?worldCard(d):body(d,layout))+'</svg>'
  const renderer=new Resvg(svg,{font:{fontBuffers:fonts,defaultFontFamily:'DeskSpace'}})
  let img
  try{img=renderer.render();return img.asPng()}finally{img?.free();renderer.free()}
