@@ -448,8 +448,7 @@ export async function globe(el,C,choose,tip,blurSearch){
   if(!w||!H||w!==el.clientWidth||H!==el.clientHeight)resize()
   const [la,lo]=val.point
   const radius=256*2**val.level/(2*Math.PI*Math.max(.085,Math.cos(rad*la)))
-  const narrow=w<510
-  const dx=val.offset&&!narrow?-Math.min(110,w*.17):0,dy=val.offset&&narrow?55:0
+  const [dx,dy]=val.offset||[0,0]
   lat=clamp(la-dy/radius/rad,-85,85);lon=lo+dx/radius/rad/Math.max(.085,Math.cos(rad*la))
   z=clamp(radius/(R||290),1,400000)
   goal=[lat,lon,z]

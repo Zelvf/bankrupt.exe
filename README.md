@@ -204,7 +204,7 @@ The automatic X publisher and Telegram /tweet previews share a 14-day check for 
 
 ## Satellite globe and loss explorer
 
-Open `/#satellite` for satellite imagery on the globe. Esri supplies the imagery and road tiles, and search queries go to Photon. Bank details use credited building photos where available and a labeled 3D illustration otherwise. Map positions can be approximate.
+Open `/#satellite` for satellite imagery on the globe. Esri supplies the imagery and road tiles, and search queries go to Photon. Bank details use credited building photos where available and a labeled 3D illustration otherwise. Explore map opens street-scale satellite imagery. Bank cards also offer nearby Google Street View imagery when a point is known. If only a published address is available, Explore map opens an address search in Google Maps. Unlocated records offer a general area view. Coordinates in `bank-sites.json` are sourced office or building locations, including © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). A report-specific office takes priority over the parent bank, and photo positions are labeled as approximate. No street position establishes an incident location.
 
 Open `/#finance` to group gross amounts by country or date. Amounts stay in their original currencies. Estimates are striped and itemized separately. The chart counts a case once and replaces its estimate when a documented amount becomes available. The country is the institution’s location. Report dates are labeled where the event date is unknown.
 
