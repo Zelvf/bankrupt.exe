@@ -135,8 +135,10 @@ function groupsTogether(a,b){
 export function ingest(sql,item,now,decision,copy){
  const d=item.data,root=d.edit_history_tweet_ids?.[0]||d.id
  if(!/^\d{1,22}$/.test(root)||!/^\d{1,22}$/.test(d.id))return
- const old=sql.exec('SELECT post,group_id FROM x_leads WHERE root=?',root).toArray()[0]
+ if(d.in_reply_to_user_id||d.referenced_tweets?.some(t=>['replied_to','retweeted'].includes(t.type)))return
+ const old=sql.exec('SELECT post,group_id,body FROM x_leads WHERE root=?',root).toArray()[0]
  if(old&&BigInt(old.post)>=BigInt(d.id))return
+ const previous=old&&JSON.parse(old.body)
  let lead=classify(item)
  const place=alertPlace(item)
  if(decision==='ACCESS'){
@@ -163,7 +165,11 @@ export function ingest(sql,item,now,decision,copy){
  if(lead&&decision){
   if(spectator(item)){lead.spectator=true;lead.source='News account'}
   const published=Date.parse(d.created_at)
-  if(Number.isFinite(published)&&published<=now+30000)lead.published=Math.min(now,published)
+  if(Number.isFinite(published)&&published<=now+30000){
+   // A later edit must not move the same report into a new publication window.
+   const original=root!==d.id&&root.length>=18?Number((BigInt(root)>>22n)+1288834974657n):now
+   lead.published=Math.min(now,published,previous?.published??now,original)
+  }
   if(!lead.access&&(financialDecision(decision)||lead.sector&&worthy(decision))){
    const target=financeTarget(d.note_tweet?.text||d.text||'')
    lead.bank=''
@@ -214,7 +220,11 @@ export function ingest(sql,item,now,decision,copy){
   return !prior.some(r=>r.group_id===row.group_id&&
    (r.seen<now-DAY||(!lead.event&&lead.bank&&JSON.parse(r.body).bank&&JSON.parse(r.body).bank!==lead.bank)))
  })
- sql.exec('INSERT OR REPLACE INTO x_leads VALUES(?,?,?,?,?)',root,d.id,lead.disclosure?d.id:decision==='NATIONAL'&&old?old.group_id:related?.group_id||(old?d.id:root),now,JSON.stringify(lead))
+ // A wording edit may be the only row in its group. Preserve that alert's
+ // receipt even when there is no other root for the related search to find.
+ const sameGroup=old&&(decision==='NATIONAL'||previous.backup===false&&groupsTogether(lead,previous))
+ const group=lead.disclosure?d.id:sameGroup?old.group_id:related?.group_id||(old?d.id:root)
+ sql.exec('INSERT OR REPLACE INTO x_leads VALUES(?,?,?,?,?)',root,d.id,group,now,JSON.stringify(lead))
 }
 export function privateGroups(sql,now=Date.now()){
  const groups=new Map()

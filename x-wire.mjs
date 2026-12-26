@@ -156,10 +156,13 @@ export function moreCandidates(sql,since,now,newsSince=since,scheduled=false){
  for(const r of sql.exec(`SELECT a.gid,a.post,c.body FROM research_alerts a JOIN alert_copy c USING(gid)
   WHERE a.seen BETWEEN ? AND ? AND (?=1 OR EXISTS(SELECT 1 FROM tg_delivery t WHERE t.state='delivered'
     AND t.id IN ('research:'||a.gid,'group:research:'||a.gid)))
+  AND NOT EXISTS(SELECT 1 FROM kratos_mentions k WHERE k.root=a.post AND (k.published=0 OR k.gid<>a.gid))
   AND NOT EXISTS(SELECT 1 FROM news_x n WHERE n.incident='social:'||a.gid OR n.source='post:'||a.post)
   ORDER BY a.seen DESC LIMIT 150`,Math.max(lower,cutover||0),now,Number(!!cutover)).toArray()){
   const {published}=JSON.parse(r.body)
-  if(eligible(published,newsSince,now))list.push(earlyCandidate(r,now))
+  if(!eligible(published,newsSince,now))continue
+  const item=earlyCandidate(r,now)
+  if(item)list.push({...item,kratosGroup:r.gid})
  }
  const fresh=list.filter(Boolean).sort((a,b)=>b.stamp-a.stamp)
  if(!one(sql,"SELECT 1 FROM news_x WHERE attempted>? AND state IS NOT 'invalid request'",now-2*HOUR)){

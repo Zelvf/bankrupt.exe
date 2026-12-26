@@ -37,3 +37,71 @@ for(const [i,name] of [...trustedHandles,null].entries()){
  assert.equal(row.byline,name||undefined)
  assert.equal(row.edited,true)
 }
+// The first notice has already been delivered by the time two independent
+// posts about the same event arrive. Neither may trigger a second notice.
+db.exec('DELETE FROM x_leads;DELETE FROM sent_mentions;DELETE FROM forwarded')
+const messages=[],batches=[]
+let acknowledged=false
+d.env.ALERTS.accept=async (items,evidence,mentions)=>{
+ messages.push(...items)
+ batches.push(mentions.map(r=>({...r})))
+ return {ack:items.map(i=>i.gid),privateReady:true,groupReady:true,received:true,mentions:acknowledged}
+}
+const submitted=now-60000
+function incident(id,{root=id,published=submitted,review='INCIDENT',ref,backup=false,text='HSBC bank ransomware untrusted'}={}){
+ const data={id:String(id),edit_history_tweet_ids:[String(root)],text,created_at:new Date(published).toISOString()}
+ if(ref)data.referenced_tweets=[{type:ref,id:'1'}]
+ ingest(sql,{data},now,review,backup?null:{label:'alert',reason:'attribution',text:'HSBC reportedly suffered a ransomware attack.'})
+}
+const mention=id=>({root:String(id),post:String(id),gid:'301',published:submitted})
+incident(301)
+await flush(d)
+assert.equal(messages.length,1)
+assert.deepEqual(batches[0],[mention(301)])
+assert.equal(sql.exec('SELECT * FROM sent_mentions').toArray().length,0)
+acknowledged=true
+await flush(d)
+assert.deepEqual(batches[1],batches[0])
+incident(302)
+incident(303)
+await Promise.all([flush(d),flush(d)])
+assert.equal(messages.length,1)
+assert.equal(batches.length,3)
+assert.deepEqual(batches[2],[mention(302),mention(303)])
+assert.equal(sql.exec('SELECT * FROM sent_mentions').toArray().length,3)
+incident(304,{root:302,published:now})
+await flush(d)
+assert.deepEqual(batches.at(-1),[{...mention(302),post:'304'}])
+assert.equal(messages.length,1)
+incident(305,{root:302,review:'UNCLEAR'})
+await flush(d)
+assert.deepEqual(batches.at(-1),[{...mention(302),post:'305',published:0}])
+sql.exec('DELETE FROM x_leads WHERE root=?','303')
+await flush(d)
+assert.deepEqual(batches.at(-1),[{...mention(303),published:0}])
+incident(303)
+await flush(d)
+assert.equal(batches.length,6)
+assert.equal(messages.length,1)
+incident(306,{backup:true})
+incident(307,{review:'OTHER'})
+incident(308,{text:'HSBC bank denies ransomware breach'})
+incident(309,{published:now-3600001})
+incident(310,{ref:'retweeted'})
+incident(311,{ref:'replied_to'})
+await flush(d)
+assert.ok(batches.slice(6).every(row=>!row.length))
+assert.equal(sql.exec('SELECT * FROM sent_mentions WHERE published>0').toArray().length,1)
+for(let id=401;id<=427;id++)incident(id)
+await flush(d)
+await flush(d)
+assert.deepEqual(batches.slice(-2).map(b=>b.length),[25,2])
+assert.equal(sql.exec('SELECT * FROM sent_mentions WHERE published>0').toArray().length,28)
+incident(501,{text:'Maybank bank ransomware untrusted'})
+await flush(d)
+const beforeEdit=messages.length
+incident(502,{root:501,published:now,text:'Maybank bank ransomware untrusted revised punctuation.'})
+await flush(d)
+assert.equal(messages.length,beforeEdit)
+assert.deepEqual(batches.at(-1),[{root:'501',post:'502',gid:'501',published:submitted}])
+console.log('Independent Kratos counts, no duplicate alerts, edits, retractions, retries and batch limits passed.')

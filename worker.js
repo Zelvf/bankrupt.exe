@@ -1,3 +1,4 @@
+import {receiveMentions} from './kratos-rank.mjs'
 import {monitoringStats} from './monitoring-stats.mjs'
 import {queueDaily,previewDaily} from './film/daily.mjs'
 import {advanceFilm} from './film/jobs.mjs'
@@ -147,18 +148,19 @@ export class Desk extends DurableObject{
    if(!existing||existing>due)await this.ctx.storage.setAlarm(due)
   }
  }
- async researchBatch(items,evidence=[]){
+ async researchBatch(items,evidence=[],mentions=[]){
   let received=false
   const ack=this.ctx.storage.transactionSync(()=>{
    activate(this.sql)
    received=receiveReports(this.sql,evidence)
    const ids=queueAlerts(this.sql,items)
+   receiveMentions(this.sql,mentions)
    for(const item of items)if(item&&!item.access&&ids.includes(item.gid))xSignal(this.sql,item)
    return ids
   })
   if(ack.length)this.liveNews=null
   const status=telegramStatus(this)
-  return {ack,received,privateReady:!!status.configured,groupReady:!!status.group}
+  return {ack,received,mentions:true,privateReady:!!status.configured,groupReady:!!status.group}
  }
  async pairTelegramGroup(){return pairBankrupt(this)}
  async xMonitor(){return tick(this)}
@@ -237,7 +239,7 @@ const desk=e=>e.DB.getByName('news')
 // Only available to explicitly bound Cloudflare services. No public HTTP route.
 export class ResearchRelay extends WorkerEntrypoint {
  async excludedAuthor(){return desk(this.env).excludedAuthor()}
- async accept(items,evidence=[]){return desk(this.env).researchBatch(items,evidence)}
+ async accept(items,evidence=[],mentions=[]){return desk(this.env).researchBatch(items,evidence,mentions)}
 }
 export default {async scheduled(c,e){
  const jobs=[desk(e).refresh(new Date(c.scheduledTime).toISOString())]

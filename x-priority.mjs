@@ -1,3 +1,4 @@
+import {base,rankCoverage} from './kratos-rank.mjs'
 import {HOUR,DAY} from './fresh.mjs'
 export const selective=env=>env?.X_EDITORIAL==='selective'
 export const dayStart=t=>Math.floor((t+HOUR)/DAY)*DAY-HOUR
@@ -26,7 +27,8 @@ export async function rankNews({sql,env},items,now){
  sql.exec('CREATE TABLE IF NOT EXISTS x_scores_v2(id TEXT PRIMARY KEY,score INTEGER,expires INTEGER,reviewed INTEGER)')
  sql.exec('DELETE FROM x_scores_v2 WHERE expires<=?',now)
  const cache=new Map(sql.exec('SELECT id,score FROM x_scores_v2').toArray().map(r=>[r.id,r.score]))
- const news=items.filter(i=>i.phase!=='discussion')
+ // Kratos already screened and edited its leads. Only the web queue uses AI scoring here.
+ const news=items.filter(i=>i.phase!=='discussion'&&i.kind!=='social')
  const batch=new Map()
  for(const i of news){
   if(!cache.has(i.incident)&&batch.size<12)batch.set(i.incident,i)
@@ -41,13 +43,16 @@ export async function rankNews({sql,env},items,now){
  }
  for(const i of items){
   const facts=i.plain+' '+(i.evidence||'')
-  i.score=i.phase==='discussion'?90:cache.get(i.incident)??0
+  i.score=i.phase==='discussion'?90:i.kind==='social'?base:cache.get(i.incident)??0
   if(i.phase==='correction')i.score=Math.max(70,i.score)
   i.urgent=i.score===95&&(i.kind==='verified'||i.official===true)&&['incident','service'].includes(i.phase)&&now-i.stamp<=HOUR&&
     large.test(facts)&&!doubt.test(facts)&&(security.test(facts)||/outage|disrupted services|offline|service disruption/i.test(facts))
  }
+ rankCoverage(sql,items,now,gap)
  const priority=i=>i.urgent?0:i.phase==='discussion'?1:i.score>=70?2:['restored','scope'].includes(i.phase)?3:4
- return items.filter(i=>i.score>=thresholds.at(-1)).sort((a,b)=>priority(a)-priority(b)||b.score-a.score||b.stamp-a.stamp)
+ return items.filter(i=>i.score>=thresholds.at(-1)).sort((a,b)=>priority(a)-priority(b)||
+  b.rating-a.rating||b.score-a.score||Number(a.kind==='social')-Number(b.kind==='social')||
+  Number(!!b.official)-Number(!!a.official)||b.stamp-a.stamp)
 }
 export function headline(item,now){
  if(item.phase==='discussion'){

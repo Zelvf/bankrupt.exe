@@ -159,6 +159,30 @@ assert.equal(pick([{...a,official:true}]),undefined)
  assert.deepEqual(publicationStatus(sql,env).policy.quietThresholds,[70,60,50,40,30,20,10,1])
  assert.equal(publicationStatus(sql,env).discussions.last,null)
  assert.equal(db.prepare("SELECT count(*) n FROM daily_copy WHERE incident LIKE 'insight:%'").get().n,0)
+ // A reviewed Kratos event and an unrelated web story can share one post.
+ const {queueAlerts}=await import('./research-alerts.mjs')
+ const {receiveMentions}=await import('./kratos-rank.mjs')
+ const {enablePublishedLinks}=await import('./published-links.mjs')
+ const issued=slot+11000000
+ enablePublishedLinks(sql,issued-1)
+ const make=(id,name,edited=true,lane='Bank lead')=>({gid:id,post:id,seen:issued,published:issued,byline:'NBCNews',edited,lane,
+  kind:'Data exposure',copy:{text:name+' reportedly disclosed a customer data breach.',label:'alert',reason:'attribution'}})
+ queueAlerts(sql,[make('301','Ocean Bank'),make('302','Pine Bank'),make('303','Blocked Bank',false),make('304','Dubious Bank',true,'Check claim')],issued)
+ receiveMentions(sql,['302','351','352'].map(root=>({root,post:root,gid:'302',published:issued})),issued)
+ submit('Coral Bank',issued+5)
+ env.AI={run:async(_,req)=>{
+  const rows=JSON.parse(req.messages[1].content)
+  if(!Array.isArray(rows))return {}
+  assert(!rows.some(r=>r[0]==='social'))
+  return {response:JSON.stringify(rows.map(()=>70))}
+ }}
+ await dispatchNews(desk,slot+12610000)
+ assert.equal(sent.length,8)
+ assert.match(sent[7],/^🚨 BREAKING:/)
+ assert.match(sent[7],/Pine Bank[\s\S]*Coral Bank[\s\S]*Ocean Bank/)
+ assert.match(sent[7],/https:\/\/(one|two).example/)
+ assert.doesNotMatch(sent[7],/x\.com|Blocked Bank|Dubious Bank/)
+ assert.equal(db.prepare("SELECT count(*) n FROM news_x WHERE incident IN ('social:301','social:302') AND state='sent'").get().n,2)
  console.log('Quiet windows passed. Stepped fallback, minor, primary, spacing, and separate discussion fallback.')
  db.exec('ROLLBACK TO curated; RELEASE curated')
  delete storage.transactionSync

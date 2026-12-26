@@ -1,3 +1,4 @@
+import {initKratos,kratosStatus} from './kratos-rank.mjs'
 import {closingPair} from './x-impact.mjs'
 import {boundary,inWindow,roundup,single,separate} from './x-roundup.mjs'
 import {selective,available,rankNews,headline,gap,thresholds} from './x-priority.mjs'
@@ -21,6 +22,7 @@ const one=(sql,q,...args)=>sql.exec(q,...args).toArray()[0]
 const attemptLimit=env=>env?.X_PUBLICATION_ONGOING==='Bankruptexe:ongoing'?null:100
 const labels=new Map([['Intrusion','a cyber intrusion'],['Data breach','a data breach'],['Data theft','data theft'],['Ransomware','a ransomware attack'],['Disruption','a cyberattack that disrupted services']])
 export function initPublication(sql){
+ initKratos(sql)
  initFilm(sql)
  initDiscussions(sql)
  sql.exec(`CREATE TABLE IF NOT EXISTS news_x (
@@ -56,11 +58,11 @@ export function publicationStatus(sql,env){
  const check=one(sql,'SELECT started,checked,result,eligible FROM wire_health WHERE id=1')
  const slot=one(sql,"SELECT created,state,json_extract(body,'$.style') style,json_extract(body,'$.expires') expires, json_extract(body,'$.topic')=subject sameTopic FROM editorial_jobs WHERE kind='two-hour' ORDER BY created DESC LIMIT 1")
  const byKind=sql.exec("SELECT kind,count(*) n FROM wire_log JOIN news_x USING(incident) WHERE state='sent' AND incident NOT IN (SELECT incident FROM x_members) GROUP BY kind").toArray()
- const ranking=selective(env)&&one(sql,"SELECT 1 FROM sqlite_master WHERE name='x_scores_v2'")?one(sql,"SELECT count(*) cached,sum(reviewed) reviewed,sum(score>=70) selected,sum(score BETWEEN 1 AND 69) secondary FROM x_scores_v2"):null
+ const ranking=selective(env)&&one(sql,"SELECT 1 FROM sqlite_master WHERE name='x_scores_v2'")?one(sql,"SELECT count(*) cached,sum(reviewed) reviewed,sum(score>=70) selected,sum(score BETWEEN 1 AND 69) secondary FROM x_scores_v2 WHERE id NOT LIKE 'social:%' AND id NOT LIKE 'survey:%'"):null
  const exhausted=maxAttempts!==null&&stats.attempts>=maxAttempts
  const earlyArticles=one(sql,`SELECT count(*) attempted,coalesce(sum(state='sent'),0) sent
   FROM news_x WHERE incident LIKE 'article:%'`)
- return {policy:selective(env)?{ranking,roundupFormat:"global-breaking",impactQuestions:true,roundupMinutes:30,quietMinimum:thresholds.at(-1),quietThresholds:thresholds,quietArchive:false,quietDiscussion:true,recapMinimum:85,images:"world-map",spacingMinutes:30,incidentVideos:2,recaps:1,ai:!!env.AI}:null,discussions:discussionStatus(sql,env,!!s?.enabled&&!exhausted),check,slot,byKind,earlyArticles,daily:dailyStatus(sql,env||{}),movies:movieStatus(sql,env),unlimited:maxAttempts===null,enabled:!!s?.enabled&&!exhausted,since:s?.since||null,reason:exhausted?'Existing credit allowance reached':s?.reason||null,...stats,limit:maxAttempts,last:last||null}
+ return {policy:selective(env)?{ranking,kratos:kratosStatus(sql),roundupFormat:"global-breaking",impactQuestions:true,roundupMinutes:30,quietMinimum:thresholds.at(-1),quietThresholds:thresholds,quietArchive:false,quietDiscussion:true,recapMinimum:85,images:"world-map",spacingMinutes:30,incidentVideos:2,recaps:1,ai:!!env.AI}:null,discussions:discussionStatus(sql,env,!!s?.enabled&&!exhausted),check,slot,byKind,earlyArticles,daily:dailyStatus(sql,env||{}),movies:movieStatus(sql,env),unlimited:maxAttempts===null,enabled:!!s?.enabled&&!exhausted,since:s?.since||null,reason:exhausted?'Existing credit allowance reached':s?.reason||null,...stats,limit:maxAttempts,last:last||null}
 }
 export async function controlPublication(desk,enable,now=Date.now()){
  const {sql}=desk

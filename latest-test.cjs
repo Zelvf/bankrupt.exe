@@ -2,7 +2,7 @@ const {chromium}=require('playwright')
 const assert=require('node:assert/strict'),fs=require('node:fs')
 const root='https://bankruptdotexe.xyz'
 ;(async()=>{
- const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
+ const browser=await chromium.launch({channel:'chrome',args:[process.platform==='darwin'?'--use-angle=metal':'--enable-unsafe-swiftshader']})
  try{
  const p=await browser.newPage({viewport:{width:1556,height:900},serviceWorkers:'block',reducedMotion:'reduce'})
  const errors=[]
@@ -10,7 +10,13 @@ const root='https://bankruptdotexe.xyz'
  p.setDefaultTimeout(12000)
  const live=!!process.env.LIVE
  if(!live){
-  const s=await fetch(root+'/api',{headers:{'X-Intel':'initial'}}).then(r=>r.json())
+  const s=process.env.FEED_FIXTURE?JSON.parse(fs.readFileSync(process.env.FEED_FIXTURE,'utf8')):await fetch(root+'/api',{headers:{'X-Intel':'initial'}}).then(r=>r.json())
+  // Test an early report before it becomes part of a verified record.
+  // Keep the scenario stable as the live feed ages and gains new cases.
+  const {diasReport}=await import('./reports.mjs')
+  s.intel.events=s.intel.events.filter(r=>r.id!=='F_dias_20261224')
+  s.intel.articles=s.intel.articles.filter(r=>r.id!=='F_dias_20261224'&&r.link!==diasReport.link)
+  s.updates=[{...diasReport,date:new Date(Date.now()-5000).toISOString()},...s.updates.filter(r=>r.cc!=='GR')]
   let count=0
   await p.route(root+'/**',route=>{
    const path=new URL(route.request().url()).pathname

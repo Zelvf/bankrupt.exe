@@ -20,7 +20,7 @@ const env={X_EDITORIAL:'selective',X_DISCUSSIONS:'three-hour',AI:{run:async()=>{
  return {response:'[0,85,95,95]'}
 }}}
 const desk={sql,env}
-const news=['A single customer reports a delay.','A bank reports a data breach.','A bank discloses a nationwide outage.','Reports suggest a nationwide outage.'].map((plain,k)=>({plain,text:plain,incident:String(k),stamp:now,phase:'incident',kind:k===2?'verified':'social'}))
+const news=['A single customer reports a delay.','A bank reports a data breach.','A bank discloses a nationwide outage.','Reports suggest a nationwide outage.'].map((plain,k)=>({plain,text:plain,incident:String(k),stamp:now,phase:'incident',kind:k===2?'verified':'breaking'}))
 const ranked=await rankNews(desk,news,now)
 assert.deepEqual(ranked.map(i=>i.incident),['2','3','1'])
 assert.deepEqual(ranked.map(i=>i.urgent),[true,false,false])
@@ -130,3 +130,41 @@ for(const phase of ['scope','restored','national','correction']){
  assert.doesNotMatch(text,/UPDATE/)
  assert(!headline(item,now+3600001).includes('BREAKING'))
 }
+
+// Only web articles enter the scoring model. Rank repeated, screened Kratos
+// coverage within its original half hour without changing severity or urgency.
+import {receiveMentions,kratosStatus} from './kratos-rank.mjs'
+const mention=(n,gid='501',published=now-1000)=>({root:String(n),post:String(n),gid,published})
+const fromX=(name,gid,phase='incident',stamp=now-1000)=>({
+ incident:'social:'+gid,kind:'social',source:'post:'+gid,kratosGroup:gid,phase,stamp,subject:name,
+ plain:name+' reportedly disclosed a data breach affecting customers.'
+})
+const waves=()=>[fromX('North Bank','502'),fromX('Maple Bank','501')]
+const rate=async()=>rankNews(desk,waves(),now)
+const beforeCalls=calls
+receiveMentions(sql,[mention(501),mention(502,'502')],now)
+assert.equal((await rate())[0].rating,70)
+receiveMentions(sql,[mention(503),mention(503),mention(504,'501',now-gap-1),mention(505,'501',now)],now)
+assert.equal((await rate())[0].rating,73)
+receiveMentions(sql,[mention(506),{...mention(503),post:'507'}],now)
+assert.deepEqual((await rate()).map(i=>[i.kratosGroup,i.score,i.rating]),[['501',70,76],['502',70,70]])
+assert.equal(kratosStatus(sql,now).topRating,76)
+receiveMentions(sql,[{...mention(503),post:'507',published:0},mention(503),{...mention(503),post:'507'}],now)
+assert.equal((await rate())[0].rating,73)
+receiveMentions(sql,[{...mention(503),post:'508'},...Array.from({length:7},(_,i)=>mention(520+i))],now)
+const hot=(await rate())[0]
+assert.equal(hot.rating,97)
+assert.equal(hot.score,70)
+assert.equal(hot.urgent,false)
+assert.equal(calls,beforeCalls)
+const mixed=await rankNews({sql,env:{AI:{run:async(_,r)=>{
+ const input=JSON.parse(r.messages[1].content)
+ assert.deepEqual(input.map(i=>i[0]),['article'])
+ return {response:'[70]'}
+}}}},[...waves(),{...fromX('Maple Bank','610'),kind:'article',incident:'article:maple',source:'https://example.org/maple'},
+ fromX('Maple Bank','611','restored'),fromX('Maple Bank','612','incident',now)],now)
+assert.equal(mixed[0].kind,'article')
+assert.equal(mixed[0].rating,97)
+assert.equal(mixed.find(i=>i.kratosGroup==='611').rating,70)
+assert.equal(mixed.find(i=>i.kratosGroup==='612').rating,70)
+console.log('Kratos volume ranking passed for multiple posts, edits, removals, independent windows, recovery and matching news.')
