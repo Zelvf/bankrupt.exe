@@ -1,3 +1,4 @@
+import {gapPlan,relevantFinance} from './coverage-gaps.mjs'
 import {nationalAlert,queueAlert} from './cyber-briefs.mjs'
 // https://gnews.io/docs/search-endpoint · https://gnews.io/docs/error-handling
 // Essential only. Configure GNEWS_API_KEY as a Worker secret after activation.
@@ -30,7 +31,7 @@ const moreBanks=/בנק|बँक|బ్యాంక|ബാങ്ക|ਬੈਂ�
 const moreCyber=/סייבר|דליפת מידע|כופרה|सायबर|హ్యాక్|సైబర్|ഹാക്ക്|സൈബർ|ਹੈਕ|ਸਾਈਬਰ|κυβερνοεπίθεση|διαρροή δεδομένων|scurgere de date|dataangrep|dataintrång|кібер|злам|витік/iu
 const blocked=/(^|\.)(?:x\.com|twitter\.com|t\.co|facebook\.com|reddit\.com|instagram\.com|youtube\.com|tiktok\.com|news\.google\.com|gnews\.io|t\.me|linkedin\.com|localhost|local|internal)$/i
 const normalizeHost=h=>h.replace(/^(?:www|m|amp)\./,'')
-function article(a,from,now,service=false){
+function article(a,from,now,service=false,targeted=false){
  try{
   const title=cleanText(a.title,400),summary=cleanText(a.description,780)
   const text=title+' '+summary
@@ -43,7 +44,7 @@ function article(a,from,now,service=false){
      blocked.test(domain)||blocked.test(host)||host!==domain&&!host.endsWith('.'+domain)||
      u.pathname==='/'&&!u.search)return
   const source=cleanText(a.source.name,100)||domain
-  if(!service&&!relevant({title,summary})&&!(moreCyber.test(text)&&(/bank|банк|banca/iu.test(text)||moreBanks.test(text)))
+  if(!service&&!relevantFinance(text)&&!(targeted&&/breach|hack|attack|ransomware|unauthorized access|ciberataque|cyberattaque|不正アクセス|漏えい|κυβερνοεπίθεση/i.test(text))&&!relevant({title,summary})&&!(moreCyber.test(text)&&(/bank|банк|banca/iu.test(text)||moreBanks.test(text)))
      &&!(moreBanks.test(text)&&relevant({title,summary,search:true})))return
   const link=canonical(u.href)
   return {title,summary,link,source,date:new Date(stamp).toISOString(),lang:a.lang,
@@ -61,7 +62,7 @@ function init(sql){
  CREATE INDEX IF NOT EXISTS gnews_on ON gnews_sources(at)`)
 }
 const titleKey=t=>t.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')
-function stage(sql,world,articles,now,from,until){
+function stage(sql,world,articles,now,from,until,targeted){
  const known=new Set(),titles=new Set()
  for(const i of world.items){
   // Prefer a direct, full publisher link over an index redirect.
@@ -70,7 +71,7 @@ function stage(sql,world,articles,now,from,until){
  }
  let added=0,overlap=0
  for(const a of articles){
-  const item=article(a,from,until)
+  const item=article(a,from,until,false,targeted)
   if(!item)continue
   const k=titleKey(item.title)
   if(known.has(item.link)||titles.has(k)||one(sql,'SELECT 1 FROM news_queue WHERE link=? OR titlekey=? LIMIT 1',item.link,k)){
@@ -158,6 +159,7 @@ export const marketSearches=[['Bank search','en','(bank OR banks OR banking) AND
 const regions=[1,3,5,7,9,11,13,15,17]
 export function schedule(j){
  if(j%20===19)return serviceSearches[Math.floor(j/20)%serviceSearches.length]
+ if(j%40===12)return ['en','(bank OR insurer OR "payment network" OR "payment processor" OR "investment platform" OR "financial services" OR "crypto exchange" OR fintech OR brokerage) AND (cyberattack OR breach OR ransomware)']
  if(j%4===0)return topics[0]
  if(j%4===2){
   const m=marketSearches[Math.floor(j/4)%marketSearches.length]
@@ -189,7 +191,9 @@ export async function ingestGNews(sql,env,world,now=Date.now()){
   return
  }
  const j=Math.floor(slot/3)*2+slot%3
- const plan=outagePlan(sql,j,now)||recoveryPlan(j,now)||([7,17].includes(j%20)&&investigate(sql,now))
+ // Reserve one of the follow-up slots per half hour for a missing name.
+ const plan=outagePlan(sql,j,now)||recoveryPlan(j,now)||(j%20===7&&gapPlan(sql,now))||
+  ([7,17].includes(j%20)&&investigate(sql,now))||(j%20===17&&gapPlan(sql,now))
  if(plan)return search(sql,env,world,now,slot,plan.topic,plan.q,null,false,plan)
  const [topic,q,market]=schedule(j)
  await search(sql,env,world,now,slot,topic,q,market,j%20===19)
@@ -283,7 +287,7 @@ async function search(sql,env,world,now,slot,topic,q,market,service,plan){
      if(item)stageService(sql,item)
     }
    }else{
-    const stats=stage(sql,world,data.articles,now,from,until)
+    const stats=stage(sql,world,data.articles,now,from,until,topic==='coverage-gap')
     if(plan?.identity)sql.exec('INSERT OR REPLACE INTO investigation VALUES(?,?)',plan.identity,now)
     if(plan){
      const page=plan.page||1
@@ -310,5 +314,6 @@ export function gnewsStatus(sql,env,now=Date.now()){
  const backups=sql.exec("SELECT substr(identity,6) source,checked FROM investigation WHERE identity LIKE 'feed:%' AND checked>? ORDER BY checked DESC",now-day).toArray()
  const watchSearch=one(sql,"SELECT at,status,seen,added FROM gnews_log WHERE topic='disclosure-watch' ORDER BY at DESC LIMIT 1")
  const replacements=watch.filter(name=>one(sql,'SELECT 1 FROM coverage_routes WHERE source=? AND fails>=2',name)).map(source=>({source,via:'GNews disclosure watch',...watchSearch}))
- return {configured:true,quota,today,backups,replacements,serviceGroups:serviceWatch(sql,now).length,last:one(sql,'SELECT * FROM gnews_log ORDER BY at DESC LIMIT 1'),last10Days:recent}
+ const gaps=one(sql,"SELECT count(*) searches, count(CASE WHEN status=200 THEN 1 END) success, max(at) last,coalesce(sum(added),0) candidates FROM gnews_log WHERE topic='coverage-gap' AND at>=?",now-day)
+ return {configured:true,quota,today,gaps,backups,replacements,serviceGroups:serviceWatch(sql,now).length,last:one(sql,'SELECT * FROM gnews_log ORDER BY at DESC LIMIT 1'),last10Days:recent}
 }

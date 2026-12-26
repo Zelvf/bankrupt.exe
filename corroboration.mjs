@@ -59,7 +59,7 @@ export function corroborate(sql,index,now,minimum){
  }
  for(const {body} of sql.exec('SELECT body FROM v_signals WHERE matched IS NULL AND stamp>? AND stamp<=? ORDER BY stamp',now-day,now).toArray()){
   const s=JSON.parse(body)
-  if(s.screened)add({...s,signature:signature(s.article.title)})
+  if(s.screened&&!s.sector)add({...s,signature:signature(s.article.title)})
  }
  for(const {body} of sql.exec('SELECT body FROM v_sources WHERE stamp<=? ORDER BY stamp,ref',now).toArray())add(JSON.parse(body))
  let changed=false

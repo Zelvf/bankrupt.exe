@@ -83,11 +83,31 @@ function amounts(f,text){
  return values
 }
 const isNamedBank=(org,title)=>isBank({id:'new',org,title})&&!/^(several |multiple |many )?banks (in|of) | banks$/i.test(org)
+// Financial institutions must pass both language reviews, a literal sector
+// check and independent direct articles before they reach the map.
+const sectors=new Map([
+ ['Insurance',/insur(?:er|ance)|aseguradora|assureur|保険|보험/iu],
+ ['Payment network',/payments? (?:operator|network|system)|interbank|διατραπεζ|決済網/iu],
+ ['Payment processor',/payments? (?:processor|processing|provider)|procesador de pagos|決済代行/iu],
+ ['Investment platform',/invest(?:ing|ment) (?:platform|firm|provider)|asset manager|plataforma de inversi[oó]n/iu],
+ ['Brokerage',/brokerage|stockbroker|broker.dealer|証券/iu],
+ ['Financial services',/financial services|retirement (?:provider|services)|servicios financieros/iu],
+ ['Fintech',/fintech|digital wallet|financial technology/iu],
+ ['Crypto exchange',/crypto(?:currency)? exchange|exchange for digital assets|exchange de criptomonedas/iu]
+])
 function articleIdentity(f,item,raw){
  if(typeof f.bank!=='string'||typeof f.name!=='string')return false
  const known=aliases.get(fold(f.name))
  const country=known?.c||f.country
  if(!Object.hasOwn(countries,country)||!/^([A-Z]{2})$/.test(country)||known&&f.country&&f.country!==country)return false
+ if(f.sector&&f.sector!=='Bank'){
+  if(known||f.aggregate||!item.screened||!directArticle(item)||!sectors.has(f.sector)||
+   !supported(f.industry,raw)||!sectors.get(f.sector).test(f.industry)||
+   !supported(f.name,f.evidence)||fold(f.name)!==fold(f.bank)||!countryMention(country,raw,item.lang,f.place)||
+   !/^[\p{L}\p{M}\d &'’().-]{3,75}$/u.test(f.bank)||isNamedBank(f.bank,item.title)||
+   /^(?:a |the )?(?:company|unknown|unnamed|insurer|payment network|brokerage|fintech|financial services|crypto exchange)$/i.test(f.bank))return false
+  return {org:f.bank,country,aggregate:false,sector:f.sector}
+ }
  const aggregate=f.aggregate===true
  if(aggregate){
   // A sector event requires a country, an identified authority and two reports.
@@ -152,7 +172,7 @@ export function newsSignal(sql,item,answer,language){
  const attackDate=/^\d{4}-\d\d-\d\d$/.test(f.attackDate)&&raw.includes(f.attackDate)?f.attackDate:''
  if(attackDate&&!(Date.parse(attackDate)<=Date.parse(item.date)))return false
  const article={title:item.title,source:item.source,link:item.link,date:item.date,lang:item.lang,...(item.dateOnly?{dateOnly:true}:{})}
- save(sql,{org,country,aggregate,directArticle:directArticle(item),official:direct,document:direct,screened:item.screened,newDisclosure:item.newDisclosure,cat:f.category,attackDate,publisher:publisherId,stage:f.stage,article,language,
+ save(sql,{org,country,aggregate,sector:identity.sector,directArticle:directArticle(item),official:direct,document:direct,screened:item.screened,newDisclosure:item.newDisclosure,cat:f.category,attackDate,publisher:publisherId,stage:f.stage,article,language,
   ...amounts(f,raw),tweet:answer.text})
  return true
 }
@@ -178,14 +198,14 @@ export function xSignal(sql,item,now=Date.now()){
   tweet:draft?.mode==='quote'&&item.copy.text.includes(org)?draft.tweet:'🚨 ALERT\n\n'+org+' has disclosed a cyberattack in a statement on X.'})
  return true
 }
-const compatible=(a,b)=>a.country===b.country&&(!a.attackDate||!b.attackDate||a.attackDate===b.attackDate)
+const compatible=(a,b)=>a.country===b.country&&a.sector===b.sector&&(!a.attackDate||!b.attackDate||a.attackDate===b.attackDate)
 const sameTitle=(a,b)=>fold(a.article.title)===fold(b.article.title)
 const corroborates=(a,b)=>a.publisher!==b.publisher&&a.cat===b.cat&&compatible(a,b)&&!sameTitle(a,b)&&
  Math.abs(Date.parse(a.article.date)-Date.parse(b.article.date))<=3*day
 function summary(group){
  const best=group.find(s=>s.official)||group[0]
  const reports=group.map(s=>s.article).sort((a,b)=>b.date.localeCompare(a.date))
- const evidence=best.document?'The bank published a disclosure on its own website.':best.official?'The monitored bank account explicitly disclosed an attack on its own systems.':
+ const evidence=best.sector?'Independent publications report the same incident at this financial institution.':best.document?'The bank published a disclosure on its own website.':best.official?'The monitored bank account explicitly disclosed an attack on its own systems.':
   best.matchedReports?'Reporting about this bank and incident was cross-checked across sources. Details may change.':
   'Two distinct publishers reported the same bank, country and attack category within 72 hours. Automated corroboration cannot rule out shared sourcing.'
  const facts={}
@@ -194,7 +214,7 @@ function summary(group){
   if(a)facts[field]=a[field]
  }
  if(facts.money)facts.loss=facts.money[0]+' '+facts.money[1].toLocaleString('en-US')
- return {org:best.org,c:[best.country],cat:best.cat,sector:'Finance',coverage:'Feed',actor:'Unknown',motive:'Unknown',
+ return {org:best.org,c:[best.country],cat:best.cat,sector:best.sector||'Finance',...(best.sector?{websiteOnly:true,financialReview:true}:{}),coverage:'Feed',actor:'Unknown',motive:'Unknown',
   aggregate:!!best.aggregate,attackDate:group.find(s=>s.attackDate)?.attackDate,verified:true,confidence:best.official?'Bank disclosure':best.matchedReports?'Verified':'Corroborated',evidence,publishers:new Set(group.map(s=>s.publisher)).size,
   title:best.org+' · '+best.cat,date:reports.at(-1).date.slice(0,10),reports,
   impact:best.org+' · '+best.cat+'. '+evidence,...facts}
@@ -254,7 +274,7 @@ export function reconcile(sql,previous,now=Date.now(),minimum){
    // A story already sent by the previous Telegram editor must not be replayed.
    const sent=one(sql,"SELECT 1 FROM news_queue q JOIN tg_delivery t ON t.id IN ('news:'||q.id,'group:news:'||q.id) WHERE q.event=? AND q.ready>=? AND t.state='delivered'",row.identity,now-3*day)
    const related=one(sql,'SELECT post FROM v_context WHERE identity=? AND cat=? AND stamp BETWEEN ? AND ? ORDER BY stamp DESC LIMIT 1',row.identity,first.cat,row.stamp-6*3600000,row.stamp+6*3600000)
-   sql.exec('INSERT INTO v_cases VALUES(?,?,?,?,?)',id,row.identity,now,JSON.stringify(group),sent?null:JSON.stringify(notice(group,id,related?.post)))
+   sql.exec('INSERT INTO v_cases VALUES(?,?,?,?,?)',id,row.identity,now,JSON.stringify(group),sent||first.sector?null:JSON.stringify(notice(group,id,related?.post)))
   }
   changed=true
  }

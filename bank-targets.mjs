@@ -13,9 +13,10 @@ const financialCases=new Map([
  ['L37',['Fidelity UK','Investment platform']],['L3',['Voya Financial','Financial services']],
  ['L28',['Allstate','Insurance']],['L1',['Sompo','Insurance']]
 ])
-const nonBankSectors=new Set([...financialCases.values()].map(([,sector])=>sector))
+const nonBankSectors=new Set([...financialCases.values()].map(([,sector])=>sector).concat('Payment processor','Brokerage','Fintech'))
 export function isTracked(r){
  const entry=financialCases.get(r?.id)
+ if(r?.financialReview&&r.verified&&r.websiteOnly&&r.coverage==='Feed'&&/^V[a-f0-9]{32}$/.test(r.id)&&nonBankSectors.has(r.sector)&&r.publishers>=2)return true
  return isBank(r)||!!(entry&&r.org===entry[0]&&r.sector===entry[1]&&r.verified&&r.websiteOnly)
 }
 export function isBank(r){

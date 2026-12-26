@@ -3,7 +3,7 @@
 import {flag} from '../cyber-briefs.mjs'
 import {countryCodes} from '../x-flags.mjs'
 import {isTracked} from '../bank-targets.mjs'
-import {DAY} from '../fresh.mjs'
+import {DAY,resurfaced} from '../fresh.mjs'
 
 const normalize=s=>s.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\d]+/gu,' ').trim()
 const capitalize=s=>s.replace(/^[a-z]/,c=>c.toUpperCase())
@@ -27,6 +27,9 @@ function category(text){
 // Concise editorial summaries for reviewed cases, usable only when the day's
 // published copy matches both the institution and the development.
 const summaries=new Map([
+ ['B_japan_post_20261225',[/data|leak|breach|remittance|transfer|exposed|access/i,'The breach exposed information about 379 senders and 360 recipients. The bank found no unauthorized international transfers.']],
+ ['B_snappi_20261225',[/data|breach|security|access/i,'A breach put 20,737 customers’ data at risk. The bank found no impact on customer funds.']],
+ ['B_credibom_20261224',[/data|attack|breach|access/i,'Intruders accessed customer data on a supplier’s platform.']],
  ['B_arkea',[/attack|divert|transfer/i,'The bank said the transfers came from its own account and customer accounts were untouched.']],
  ['F_coinbase_20261225',[/\b(?:corporate|company) (?:funds|cash|money)\b/i,'Company funds were stolen. Analysts put the loss at $80 million. Customer funds were unaffected.']],
  ['B_caja_social_20261225',[/data|access|breach/i,'Intruders accessed customer data at the bank and Colmena Seguros. Login credentials stayed protected.']],
@@ -41,6 +44,7 @@ const summaries=new Map([
  ['L27',[/NRB Bank.*(?:reclaim|recover|refund)/i,'An NRB Bank official said the bank recovered most of the stolen money and refunded customers.']]
 ])
 const aliases=[
+ [/\bFrench credit Akéa Bank\b/ig,'Crédit Mutuel Arkéa'],
  [/^Sumeria, run by Lydia Solutions, /,'Sumeria '],[/^Credibom /,'Banco Credibom '],
  [/\b(?:Bank OfIndia|bankofindia)\b/ig,'Bank of India'],[/\b(?:Yucho Bank|Japan Post Bank)\b/gi,'Japan Post Bank'],
  [/\bbankofbaroda\b/ig,'Bank of Baroda'],
@@ -56,7 +60,17 @@ function direct(text,r){
   .replace(/ reportedly (?=said |says |disclosed |announced |warned |denied )/i,' ')
  const m=sentence.match(speech)
  if(m&&validName(m[1])&&!hearsay.test(m[2])){
-  const name=cleanName(m[1])
+  const source=cleanName(m[1])
+  const target=m[2].match(subject)
+  if(/\b(?:News|Times|Post|Reuters|Bloomberg|Press|Journal|Tribune|BBC|CNBC|Herald|Guardian)$/i.test(source)&&!source.endsWith(' Bank')){
+   if(target&&validName(target[1])){
+    const name=cleanName(target[1])
+    const detail=target[2].replace(/^suffered a breach that exposed /i,'a breach exposed ')
+    return {name,detail:source+' reports '+(detail===target[2]?'it ':'')+detail,priority:2}
+   }
+   return {name:'',detail:sentence,priority:2}
+  }
+  const name=source
   return {name,detail:capitalize(sentence.slice(m[1].length+1)),priority:2}
  }
  const copy=sentence.replace(/\breportedly /ig,'').replace(/, (?:prompting (?:advice|worries|concerns|users)|raising (?:concerns|questions)|showing progress)\b[^.]*\.$/,'.').replace(/^The (?=Bank of India)/,'')
@@ -77,7 +91,7 @@ function direct(text,r){
  if(account&&validName(account[1]))return claimed(account[1],account[2].replace('customer data online','Customer data posted online'))
  const named=copy.match(/^(?:a cyber ?attack on|a breach at) (.{2,48}?) (exposed|diverted|affected|forced|halted) (.+)$/i)
  if(named&&validName(named[1]))return claimed(named[1],'A '+(/breach at/i.test(copy)?'breach':'cyberattack')+' '+named[2]+' '+named[3])
- const region=copy.match(/^Cybercriminals breached the (.+?) in (.{2,35}), causing (.+)\.$/)
+ const region=copy.match(/^Cybercriminals breached the (.+?) in (.{2,35}), causing (.+)\.$/i)
  if(region)return claimed(region[1]+' in '+region[2],'A breach caused '+region[3]+'.')
  const court=copy.match(/^A Lagos court (.+) for unauthorized access to (.+?)’s API, ordering restitution to the bank\./)
  if(court)return claimed(court[2],'A Lagos court '+court[1]+' for unauthorized API access and ordered restitution.')
@@ -115,7 +129,7 @@ function supported(text,cc,rows,phase){
  const summary=summaries.get(r.id)
  if(summary ? !summary[0].test(text) : category(text)!==category(r.impact))return
  const detail=summary?.[1]||r.impact.split(/(?<=\.) /)[0]
- if(!detail||detail.length>215||hearsay.test(detail)||/[<>@]|https?:/i.test(detail))return
+ if(!detail||detail.startsWith(r.org+' · ')||detail.length>215||hearsay.test(detail)||/[<>@]|https?:/i.test(detail))return
  return {name:r.org,detail:capitalize(detail.startsWith(r.org+' ')?detail.slice(r.org.length+1):detail),cc:r.c[0],record:r.id,priority:3}
 }
 export function recapList(items,snapshot,end){
@@ -124,15 +138,20 @@ export function recapList(items,snapshot,end){
   let text=r.text
   for(const [from,to] of localNames)text=text.replaceAll(from,to)
   for(const [from,to] of aliases)text=text.replace(from,to)
-  if(!activity.test(text)||/\b(?:early reports?|survey of investors|top market threat|crypto trading|bitcoin and ethereum trading)\b/i.test(text))continue
+  if(resurfaced(text,end)||!activity.test(text)||/\b(?:early reports?|survey of investors|top market threat|crypto trading|bitcoin and ethereum trading)\b/i.test(text))continue
+  if(/\b(?:chip export controls|cricket|football match|match highlights)\b/i.test(text))continue
+  if(r.cc==='IN'||/\b(?:India|Indian|RBI)\b/i.test(text)){
+   if(/\bBOI and CSB\b/i.test(text)&&items.some(t=>/Bank of India/i.test(t.text))&&items.some(t=>/CSB Bank/i.test(t.text)))continue
+   text=text.replace(/^BOI /,'Bank of India ')
+  }
   const cc=r.cc||countryCodes(text)[0]
   const entry=supported(text,cc,rows,r.phase)||direct(text,r)
   if(!entry)continue
   const {name,detail}=entry
-  const code=entry.cc||cc||places.get(name)||((!name||name.includes(' in '))&&[...places].find(([alias])=>text.includes(alias))?.[1])
+  const code=entry.cc||cc||places.get(name)||((!name||name.includes(' in '))?[...places].find(([alias])=>text.includes(alias))?.[1]:undefined)
   const focus=/\bPrincipal Financial\b/.test(text)?'principal financial':/\bcash shortages?|panic withdrawals/i.test(text)?'cash access':''
   const topic=name||focus||r.key||detail
-  const id=[focus?'':code,normalize(topic),r.phase==='correction'?'correction':'incident'].join('/')
+  const id=[focus||name==='Coinbase'?'':code,normalize(topic),r.phase==='correction'?'correction':'incident'].join('/')
   const prior=groups.get(id)
   if(prior&&(['restored','scope'].includes(prior.phase)||(prior.priority||0)>=(entry.priority||0)))continue
   const body=name?name+' — '+detail:detail

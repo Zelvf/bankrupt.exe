@@ -156,3 +156,11 @@ assert.match(lines.find(r=>r.record==='F_coinbase_20261225').line,/Analysts put 
 assert.equal(lines.find(r=>r.name==='State Bank of India').credit,'From X')
 assert.equal(lines.find(r=>r.name==='Bank of India').record,'B_boi_20261224')
 assert.equal(lines.filter(r=>r.name==='Japan Post Bank').length,1)
+const byline=recapList([sampleCopy('Sankei News says ゆうちょ銀行 suffered a breach that exposed account numbers.','JP'),sampleCopy('Japan Post Bank reportedly suffered a data leak.','JP')],null,Date.now())
+assert.equal(byline.length,1)
+assert.equal(byline[0].name,'Japan Post Bank')
+assert.match(byline[0].line,/Sankei News reports/)
+const late=recapList([sampleCopy('Barclays reportedly suffered a US data breach affecting card applicants.','US'),
+ sampleCopy('Japan Post Bank reportedly suffered a data leak.','JP')],migrated,Date.parse('2026-12-26T23:00Z'))
+assert.equal(late.length,1)
+assert.match(late[0].line,/379 senders and 360 recipients/)

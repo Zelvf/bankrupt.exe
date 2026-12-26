@@ -220,3 +220,47 @@ for(const n of [12,24]){
  assert.equal(outage.exec("SELECT count(*) n FROM news_feeds JOIN news_routes USING(source) WHERE via='Direct' AND success IS NOT NULL").toArray()[0].n,0)
 }
 assert.equal(gnewsStatus(outage,env,now+24*min).today.requests,3)
+
+// Find missing institutions, use a scheduled search, and require a second
+// independent direct article. No legacy alert or payment service escalation.
+{
+ const {findGaps,gapPlan}=await import('./coverage-gaps.mjs')
+ const {isTracked,isBank}=await import('./bank-targets.mjs')
+ const {initPublication}=await import('./x-publication.mjs')
+ const {newsSignal}=await import('./verification.mjs')
+ const gaps=database()
+ activate(gaps,now);initPublication(gaps);gnewsStatus(gaps,env,now)
+ gaps.exec("INSERT INTO news_x(incident,source,attempted,state) VALUES('x:demo','post:1',?,'sent')",now)
+ gaps.exec("INSERT INTO wire_log VALUES('x:demo','test','incident','social',?,'[]')",now)
+ gaps.exec("INSERT INTO daily_copy VALUES('x:demo',?,?)",now,JSON.stringify({text:'Example Mutual reportedly suffered a data breach.',early:true,cc:'GB'}))
+ findGaps(gaps,{events:[]},now)
+ const plan=gapPlan(gaps,now)
+ assert.equal(plan.topic,'coverage-gap')
+ assert.ok(plan.q.startsWith('"Example Mutual"')&&!plan.q.includes('reportedly'))
+ assert.equal(gaps.exec('SELECT * FROM v_cases').toArray().length,0)
+ payload=[];status=200
+ const t=now+10*min
+ await ingestGNews(gaps,env,startNews(gaps,t),t)
+ assert.equal(gnewsStatus(gaps,env,t).last.topic,'coverage-gap')
+ assert.equal(gapPlan(gaps,t),undefined)
+ function add(domain,lead,screened=true,sector='Insurance'){
+  const title=lead+' Example Mutual confirms a data breach at the British insurer'
+  const item={title,summary:title,date:new Date(now).toISOString(),link:'https://'+domain+'/story',lang:'en',domain,source:domain,screened,investigate:true,newDisclosure:true}
+  const facts={sector,name:'Example Mutual',bank:'Example Mutual',industry:'insurer',evidence:title,category:'Data breach',stage:'incident',country:'GB',place:'British'}
+  return newsSignal(gaps,item,{facts,text:'Example Mutual disclosed a data breach.'},'English')
+ }
+ assert.equal(add('invalid.example','Headline',false),false)
+ assert.equal(add('wrong.example','Headline',true,'Brokerage'),false)
+ assert(add('first.example','News'))
+ assert(!reconcile(gaps,null,t))
+ assert(add('second.example','London'))
+ assert(reconcile(gaps,null,t))
+ const cases=publicCases(gaps)
+ assert.equal(cases.length,1)
+ assert(isTracked(cases[0])&&!isBank(cases[0])&&cases[0].websiteOnly)
+ assert.equal(gaps.exec('SELECT notice FROM v_cases').toArray()[0].notice,null)
+ assert(!reconcile(gaps,{events:cases,articles:[]},t))
+ findGaps(gaps,{events:cases},t)
+ assert.equal(gaps.exec('SELECT count(*) n FROM gap_names').toArray()[0].n,0)
+ console.log('Automatic coverage gap search, financial evidence checks, map eligibility and backfill isolation passed.')
+}

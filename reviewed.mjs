@@ -14,7 +14,7 @@ function entry(id,org,c,cat,confidence,impact,reports,fields={}){
   evidence:confidence==='Disclosed'?'Reviewed bank or regulator disclosure. Dates follow the linked publications.':'Reviewed coverage from multiple publishers. Dates follow the linked publications.',
   ...fields}
 }
-export const reviewVersion='2026-12-26.1'
+export const reviewVersion='2026-12-26.2'
 export const reviewed=[
  entry('indian_bank','Indian Bank','IN','Disruption','Corroborated',
   'Indian Bank took internet banking offline after a surge of malicious bot traffic. It restored access on December 23. Mobile banking remained available.',[
@@ -168,6 +168,24 @@ export const reviewed=[
   source('2026-12-21T14:51:00Z','en','CNBC-TV18','https://www.cnbctv18.com/business/companies/bank-of-india-reports-second-cyber-incident-in-overseas-operations-in-three-days-20058384.htm','Bank of India reports another overseas security incident'),
   source('2026-12-22','en','HelloBanker','https://hellobanker.in/after-kenya-bank-of-india-suspends-mobile-app-in-uganda/','Bank of India pauses Uganda mobile banking following the Kenya disclosure')
  ],{verified:true,websiteOnly:true,aliases:['BOI Uganda','Bank of India Uganda','Bank of India (Uganda)'],evidence:'The December 21 filing identifies the Ugandan subsidiary. It confirms an attempt and a precautionary interruption.'}),
+ entry('japan_post_20261225','Japan Post Bank','JP','Data breach','Disclosed',
+  'Japan Post Bank confirmed that intruders accessed its international remittance website. Information about 379 senders and 360 recipients leaked. The bank found no unauthorized international transfers.',[
+  source('2026-12-25','ja','Japan Post Bank','https://www.jp-bank.japanpost.jp/aboutus/press/2026/pdf/pr26122501.pdf','Japan Post Bank details exposure of sender and recipient information'),
+  source('2026-12-25','ja','Japan Post Bank','https://www.jp-bank.japanpost.jp/news/2026/news_id002656.html','Japan Post Bank reports unauthorized access to its international transfer service')
+ ],{verified:true,websiteOnly:true,aliases:['ゆうちょ銀行','郵貯銀行','Yucho Bank'],records:'379 senders and 360 recipients',attackDate:'2026-12-20'}),
+ entry('snappi_20261225','Snappi','GR','Data breach','Disclosed',
+  'Snappi reported a December 24 security breach that put personal information of 20,737 customers at risk. It said services continued normally and it found no impact on customer funds.',[
+  source('2026-12-25','el','Snappi','https://www.snappibank.com/el/blog/snappi-anakoinosi-peristatiko-paraviasis-asfaleias-dedomenon/','Snappi discloses a security breach involving customer information'),
+  source('2026-12-25','en','Ink','https://ink.com/en/articles/693969/cyberattack-snappi-data-20737-customers-may-have-been-affected','Snappi investigates exposure risk for 20,737 customers')
+ ],{verified:true,websiteOnly:true,aliases:['Snappi Bank'],attackDate:'2026-12-24',records:'20,737 customers at risk'}),
+ entry('credibom_20261224','Banco Credibom','PT','Data breach','Disclosed',
+  'Banco Credibom confirmed unauthorized access to customers’ personal information on an external provider’s platform. The bank identified the incident on December 17.',[
+  source('2026-12-24','pt','RTP','https://www.rtp.pt/noticias/economia/credibom-confirma-que-ciberataque-a-prestador-externo-expos-informacao-de-clientes_n1787631','Banco Credibom confirms customer data exposure at a supplier')
+ ],{verified:true,websiteOnly:true,aliases:['Credibom'],evidence:'Banco Credibom confirmed the exposure to Lusa. The affected platform belonged to a supplier.'}),
+ entry('barclays_us_20261124','Barclays Bank Delaware','US','Data breach','Disclosed',
+  'Barclays detected suspicious activity on November 4 in its credit card application status service. A third party obtained records containing applicants’ personal information.',[
+  source('2026-11-24','en','Barclays via Massachusetts','https://www.mass.gov/doc/2026-2098-barclays-bank-delaware/download','Barclays Bank Delaware notifies credit card applicants of a breach')
+ ],{verified:true,websiteOnly:true,aliases:['Barclays US','Barclays U.S.'],evidence:'The letter to applicants is dated November 24. Recent social coverage concerns that earlier disclosure.'}),
  entry('caja_social_20261225','Banco Caja Social','CO','Data breach','Corroborated',
   'Fundación Grupo Social said someone accessed databases containing customer information from Banco Caja Social and Colmena Seguros. The group said login credentials were protected and services continued.',[
   source('2026-12-25T19:09:46Z','es','El Tiempo','https://www.eltiempo.com/economia/finanzas-personales/banco-caja-social-y-colmena-fueron-victimas-de-ciberataque-el-incidente-incluyo-acceso-no-autorizado-a-bases-que-contenian-algunos-datos-3611911','Banco Caja Social and Colmena report unauthorized database access'),

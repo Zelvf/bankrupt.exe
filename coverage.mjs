@@ -1,11 +1,14 @@
 // Persistent health, daily comparison and private alerts. No article bodies in diagnostics.
 import {canonical} from './incident.mjs'
 import {eventKey} from './news-editor.mjs'
-import {isBank} from './bank-targets.mjs'
+import {findGaps} from './coverage-gaps.mjs'
+import {isTracked} from './bank-targets.mjs'
 const hour=3600000,day=24*hour
 const one=(sql,q,...a)=>sql.exec(q,...a).toArray()[0]
 export function initCoverage(sql){
- sql.exec(`CREATE TABLE IF NOT EXISTS coverage_routes(source TEXT PRIMARY KEY,started INTEGER,fails INTEGER,warned INTEGER);
+ sql.exec(`CREATE TABLE IF NOT EXISTS gap_names(identity TEXT PRIMARY KEY,name TEXT,stamp INTEGER);
+ CREATE TABLE IF NOT EXISTS gap_checks(id INTEGER PRIMARY KEY,at INTEGER,waiting INTEGER);
+ CREATE TABLE IF NOT EXISTS coverage_routes(source TEXT PRIMARY KEY,started INTEGER,fails INTEGER,warned INTEGER);
  CREATE TABLE IF NOT EXISTS coverage_alerts(id TEXT PRIMARY KEY,at INTEGER,expires INTEGER,body TEXT);
  CREATE TABLE IF NOT EXISTS coverage_audit(date TEXT PRIMARY KEY,at INTEGER,signals INTEGER,matched INTEGER,waiting INTEGER,cases_count INTEGER,reviewed INTEGER);
  CREATE TABLE IF NOT EXISTS coverage_history(link TEXT PRIMARY KEY,seen INTEGER,outcome TEXT);
@@ -39,7 +42,7 @@ export function monitorFeeds(sql,checks,now){
  }
 }
 export function indexCases(snapshot){
- const events=(snapshot?.events||[]).filter(isBank)
+ const events=(snapshot?.events||[]).filter(isTracked)
  const ids=new Set(events.map(r=>r.id))
  const links=new Map()
  for(const p of snapshot?.articles||[])if(ids.has(p.id))links.set(canonical(p.link),p.id)
@@ -54,6 +57,7 @@ export function priorCase(index,s){
  return event?.id
 }
 export function coverageReview(sql,intel,now=Date.now()){
+ try{findGaps(sql,intel,now)}catch{console.warn('Coverage gap check deferred')}
  const date=new Date(now).toISOString().slice(0,10)
  const due=!one(sql,'SELECT 1 FROM coverage_audit WHERE date=?',date)
  const index=indexCases(intel)
@@ -66,7 +70,7 @@ export function coverageReview(sql,intel,now=Date.now()){
    sql.exec('UPDATE v_signals SET matched=? WHERE link=? AND matched IS NULL',previous,row.link)
    linked++;continue
   }
-  if(!s.screened||!s.newDisclosure||s.official||row.stamp<=now-day||s.stage!=='incident'||s.article.dateOnly||s.aggregate)continue
+  if(s.sector||!s.screened||!s.newDisclosure||s.official||row.stamp<=now-day||s.stage!=='incident'||s.article.dateOnly||s.aggregate)continue
   if(one(sql,'SELECT 1 FROM v_cases WHERE identity=? AND created>?',row.identity,now-14*day))continue
   const id='early:'+s.country+':'+row.identity
   if(one(sql,'SELECT 1 FROM coverage_alerts WHERE id=?',id))continue
@@ -93,7 +97,7 @@ export function nextCoverage(sql,prefix,since,now,healthOnly=false){
  if(r)return {id:prefix+r.id,...JSON.parse(r.body)}
 }
 export function coverageStatus(sql){
- return {audit:one(sql,'SELECT * FROM coverage_audit ORDER BY at DESC LIMIT 1'),
+ return {gaps:one(sql,'SELECT at,waiting FROM gap_checks WHERE id=1'),audit:one(sql,'SELECT * FROM coverage_audit ORDER BY at DESC LIMIT 1'),
   issues:sql.exec('SELECT * FROM coverage_routes ORDER BY fails DESC LIMIT 20').toArray(),
   reviews:sql.exec('SELECT outcome,count(*) n FROM coverage_history GROUP BY outcome').toArray(),
   receipts:sql.exec("SELECT state,count(*) n FROM tg_delivery WHERE id LIKE '%early:%' OR id LIKE '%health:%' GROUP BY state").toArray()}
