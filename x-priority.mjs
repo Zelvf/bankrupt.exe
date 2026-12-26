@@ -56,10 +56,10 @@ export function headline(item,now){
   const full=heading+'\n\n'+item.text
   return Array.from(full).reduce((n,c)=>n+(c.codePointAt(0)<=4351?1:2),0)<=280?full:item.text
  }
- const fresh=now>=item.stamp&&now-item.stamp<=HOUR&&['incident','service'].includes(item.phase)
+ const fresh=now>=item.stamp&&now-item.stamp<=HOUR&&['incident','service','restored','scope','national','correction'].includes(item.phase)
  const prefix=fresh?'🚨 BREAKING\n\n':''
  const clean=item.text.replace(/^🚨 EARLY REPORT\s+/u,'')
- const body=fresh?clean.replace(/^🚨\s*/u,''):clean
+ const body=fresh?clean.replace(/^🚨\s*(?:UPDATE|ALERT|BREAKING)?\s*/u,''):clean
  const banking=item.bank&&!/\bbanks?\b|banking/i.test(item.plain)&&!item.sector
  const tag=banking?'Banking news · ':''
  return prefix+tag+body.replace(/\ba cyber intrusion\b/i,'a cyberattack').replace(/\ba ransomware attack\b/i,'a ransomware cyberattack')

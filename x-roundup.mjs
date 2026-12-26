@@ -70,7 +70,7 @@ function lead(group,lines,codes){
  const parts=Object.keys(labels).filter(k=>types.has(k)).map(k=>labels[k][Number(types.get(k)>1)])
  const last=parts.pop()
  const topics=parts.length?parts.join(', ')+' and '+last:last
- const prefix=group.every(({item})=>['scope','restored','correction'].includes(item.phase))?'🚨 UPDATE: ':'🚨 BREAKING: '
+ const prefix='🚨 BREAKING: '
  if(definite&&banks&&codes.size>1)return prefix+'Banks'+where+' hit by '+topics+'.'
  if(types.size===1&&types.has('updates'))return prefix+'Financial news'+where+'.'
  if(types.size>1)return prefix+'Reports of '+topics+where+'.'
@@ -82,12 +82,12 @@ export function single({item,text},turn=0,closing){
  const line=entry(text,item)
  const [body,source]=line.split(/\n(?=https:\/\/)/)
  const {title,question}=impact(body,turn)
- const label=item.phase==='correction'?'CORRECTION':text.startsWith('🚨 BREAKING')?'BREAKING':'UPDATE'
+ const label=text.startsWith('🚨 BREAKING')?'BREAKING':item.phase==='correction'?'CORRECTION':'UPDATE'
  const confirmedBreach=title==='DATA SECURITY'&&(item.kind==='verified'||item.official)&&
   /\b(?:data (?:breach|leak|theft)|leaked data|exposed (?:personal|customer) data)\b/i.test(body)&&
   !/\b(?:may|might|could|suspected|potential|alleged|possible|unconfirmed|reportedly|claims?|under investigation)\b/i.test(body)
  const org=item.org&&body.includes(item.org)&&item.org.length<=48?' AT '+item.org.toUpperCase():''
- return ['🚨 '+label+': '+(confirmedBreach?'BANK DATA BREACH':title+org),body,closing||question,source].filter(Boolean).join('\n\n')
+ return ['🚨 '+label+': '+(item.phase==='correction'?'CORRECTION · ':'')+(confirmedBreach?'BANK DATA BREACH':title+org),body,closing||question,source].filter(Boolean).join('\n\n')
 }
 export function roundup(group,end,turn=Math.floor(end/gap),closing){
  const codes=new Set(),lines=[]

@@ -122,3 +122,11 @@ assert.deepEqual(tiers.map(i=>i.score),[85,70,55,69,10])
 assert(headline(lower[0],now).includes('BREAKING'))
 assert(headline(lower[3],now).includes('BREAKING'))
 assert(!tiers.some(i=>i.urgent))
+
+for(const phase of ['scope','restored','national','correction']){
+ const item={phase,stamp:now,plain:'Example Bank restored service.',text:'🚨 UPDATE Example Bank restored service.'}
+ const text=headline(item,now)
+ assert.match(single({item,text}),/^🚨 BREAKING: /)
+ assert.doesNotMatch(text,/UPDATE/)
+ assert(!headline(item,now+3600001).includes('BREAKING'))
+}
