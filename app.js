@@ -1,6 +1,6 @@
 import {installChartMotion} from './chart-motion'
 import {installMetricMotion} from './metric-motion'
-import {reportCards,slideSelection,revealPanel} from './report-motion'
+import {reportCards,slideSelection,revealPanel,installGlassLight} from './report-motion'
 import {actionLabel} from './action-labels.mjs'
 import {replayGuide,replayName} from './replay.mjs'
 import {background} from './report-history.mjs'
@@ -1224,6 +1224,7 @@ async function start(){
  setupCenter();ingest();render(!location.hash)
  cards.install($('#latest'))
  installChartMotion()
+ installGlassLight()
  installMetricMotion(()=>({forecast:projected(),index:indexFor(banksNow())}))
  if(!data.intel?.created&&!data.rows?.length)knownAlerts=undefined
  const revealIncident=id=>{

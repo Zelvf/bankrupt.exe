@@ -91,3 +91,45 @@ export function slideSelection(root,selector,draw){
 export function revealPanel(el){
  play(el,{opacity:[.4,1],transform:['translateY(12px) scale(.98)','translateY(0) scale(1)']},.25)
 }
+
+// Only paint the hovered control. No animation loop on the map or on touch.
+export function installGlassLight(){
+ const enabled=matchMedia('(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference)')
+ const solid=matchMedia('(prefers-reduced-transparency:reduce), (prefers-contrast:more), (forced-colors:active)')
+ const controls='#toolbar .namedAction,#nav .namedAction,#dock .namedAction,#tools .tool,#modes .tool,#latest .wireItem,#latest .streamTabs button,#observatory .obTile,#observatory .obTabs button,#summary .stats button,#summary .mmCard'
+ let target,frame,x,y
+ function reset(){
+  if(!target)return
+  cancelAnimationFrame(frame)
+  target.classList.remove('lensLight')
+  target.style.removeProperty('--lens-x')
+  target.style.removeProperty('--lens-y')
+  target=null
+  frame=0
+ }
+ function paint(){
+  frame=0
+  if(!target.isConnected||!target.matches(':hover'))return reset()
+  const rect=target.getBoundingClientRect()
+  if(!rect.width||!rect.height)return reset()
+  const percent=n=>Math.round(Math.max(0,Math.min(1,n))*100)+'%'
+  target.style.setProperty('--lens-x',percent((x-rect.left)/rect.width))
+  target.style.setProperty('--lens-y',percent((y-rect.top)/rect.height))
+  target.classList.add('lensLight')
+ }
+ document.addEventListener('pointermove',e=>{
+  if(!enabled.matches||solid.matches||e.pointerType==='touch'||e.buttons)return reset()
+  const next=e.target.closest(controls)
+  if(target!==next)reset()
+  if(!next)return
+  target=next
+  x=e.clientX
+  y=e.clientY
+  if(!frame)frame=requestAnimationFrame(paint)
+ },{passive:true})
+ enabled.addEventListener('change',reset)
+ solid.addEventListener('change',reset)
+ document.addEventListener('pointerleave',reset)
+ document.addEventListener('scroll',reset,{capture:true,passive:true})
+ window.addEventListener('blur',reset)
+}

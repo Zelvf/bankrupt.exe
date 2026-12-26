@@ -1,0 +1,144 @@
+/* Shared material. Tint keeps labels readable even over light imagery. */
+body {
+ --pane:linear-gradient(145deg,rgba(22,54,49,.66),rgba(4,24,21,.74) 55%,rgba(9,32,30,.69));
+ --pane-light:linear-gradient(136deg,#defff211 0%,#e2fff903 24%,transparent 50%,#99ffec08 90%);
+ --pane-rim:inset 0 1px 0 #effffb37,inset 1px 0 0 #cefaff12,inset 0 -1px 0 #cbfff01c,
+  inset 0 0 11px #c5ffed08,0 8px 26px #0003,0 2px 4px #00100e33;
+ --pane-edge:#d2fff834 #a6efd523 #a6f8df33 #c5fff12b;
+ --press-surface:linear-gradient(165deg,#e2fff61b,#b1fff907 56%,#a1f2ed12),#0a2420b5;
+ --press-hot:linear-gradient(155deg,#d6fff531,#c0fff411 60%,#ddfff516),#10352feb;
+ --press-line:#c3fff436;
+ --press-shadow:inset 0 1px #edfffc32,inset 0 -1px 2px #aeffed19,inset 1px 0 1px #dcfff50d,0 3px 8px #0002;
+ --press-mint:radial-gradient(ellipse 90% 46% at 35% 0%,#ebfffc91,transparent 90%),
+  linear-gradient(160deg,#9affd0fa,#56f6adf2 61%,#60e7aceb);
+ --press-glow:inset 0 1px #fff9,inset 0 -2px 3px #13846044,inset 1px 0 2px #e0fff866,0 2px 6px #020e0d66,0 0 16px #48eb991f
+}
+#hero:not(:has(#orbit)):not(.war){
+ background:radial-gradient(ellipse 43% 63% at 49% 53%,#0c55436b,transparent),
+  radial-gradient(ellipse 54% 84% at 100% 12%,#10404259,transparent),
+  radial-gradient(ellipse 42% 67% at -2% 88%,#0d462f57,transparent)
+}
+body header,body #toolbar{
+ background:linear-gradient(108deg,#1027229c,#0a1d1bd9 46%,#102925aa),#04100e;
+ border-bottom-color:#c0ffed22;box-shadow:inset 0 1px 0 #d5ffef07
+}
+body #contract{background:linear-gradient(100deg,#071613,#081916 64%,#081514);border-color:#baf9e81b}
+body #dock,body:has(#orbit) #dock{
+ background:linear-gradient(158deg,#1f4c433d,transparent 42%,#0c292ba1),#071915da;
+ border-color:#cfffee21;box-shadow:inset -1px 0 #e0fff308,6px 0 32px #0001
+}
+body #ticker:not([hidden]),body #chatBubble{
+ background:linear-gradient(145deg,#23504763,#0c27221f),#041612da;
+ border-color:#cbfff02b;box-shadow:inset 0 1px #ddfff213,0 -5px 18px #01070426
+}
+body #chatBubble:hover{background:#143b30}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+ body #ticker:not([hidden]),body #chatBubble,body:has(#orbit) #dock{
+  -webkit-backdrop-filter:blur(16px) saturate(135%);backdrop-filter:blur(16px) saturate(135%)
+ }
+}
+
+/* Blur only the outer surfaces. Nested rows share the parent's backdrop. */
+#hero #latest,#hero #modes,#hero #replaySlot .replay,
+#summary.mmReady .mmCard,#summary.mmReady .stats button,
+#orbit .finder,#orbit .matches,#orbit .mapLayers,#orbit .mapCard,#orbit .tileNotice,
+#hub[open],#detail[open],#drawer[open],#prPanel{
+ background:radial-gradient(ellipse 105% 80% at 8% -32%,#cdfff319,transparent 79%),var(--pane-light),var(--pane);
+ border-color:var(--pane-edge);box-shadow:var(--pane-rim);
+ -webkit-backdrop-filter:blur(19px) saturate(146%);backdrop-filter:blur(19px) saturate(146%)
+}
+#hero #latest{border-radius:24px}
+#hero #modes{border-radius:25px}
+#hero #replaySlot .replay{border-radius:21px}
+#hero #replaySlot .transport .tool:not([data-a=replay]){background:#0e241f36}
+#hero #replaySlot .transport .tool:not([data-a=replay]):hover{background:#b6fedd1c}
+#replaySlot #replayDays{background:#05181370;border-color:#dcfff52e;border-radius:11px}
+#hero:has(#orbit),#hub[open],#detail[open],#drawer[open],#prPanel{
+ --pane:linear-gradient(136deg,#0d2d29c5,#041512d8 65%,#071e1bd1)
+}
+#hub[open],#detail[open],#drawer[open],#prPanel{
+ border-radius:23px;box-shadow:var(--pane-rim),0 28px 95px #0006
+}
+#hub[open]>.line{background:linear-gradient(115deg,#193932fa,#0b1f1efc);border-bottom-color:#d5fff428}
+#hero #tools .tool,#hero #exploreMap,#orbit .returnEarth,.bankPhoto .mapOpen{
+ -webkit-backdrop-filter:blur(13px) saturate(140%);backdrop-filter:blur(13px) saturate(140%)
+}
+#hero:has(#orbit) #tools .tool,#hero:has(#orbit) #orbit .returnEarth,.bankPhoto .mapOpen{
+ --press-surface:var(--pane-light),#041813d9
+}
+#hero #tools .tool{border-radius:17px}
+#hero #exploreMap{
+ background:linear-gradient(145deg,#a8ffe525,#a6ffeb03 66%),#07231ebf;
+ color:#c2ffe3;border-color:#aaffde73 #71fbbb42 #74ffca50 #afffde59;
+ box-shadow:var(--press-shadow),0 6px 14px #0003
+}
+#orbit .finder input::placeholder{color:#c5dcda;opacity:1}
+#orbit .finder:focus-within{border-color:#99f9d3;box-shadow:var(--pane-rim),0 0 0 2px #07251edd}
+#toolbar .field{box-shadow:inset 0 2px 6px #01090680}
+body #toolbar .field:not(:focus-within){background:#010e0b66;border-color:#b9fdea2e;box-shadow:inset 0 3px 8px #0004,0 1px #ddffef0d}
+#nav .tool.namedAction.active,#dock .dockGroup [data-a="hub:watchdesk"].namedAction{
+ background:linear-gradient(145deg,#cbffec1c,transparent 65%),#19523e8c;
+ border-color:#afffd859 #8af4c433 #85fac23b #aafddb42;box-shadow:var(--press-shadow)
+}
+body #right .tool.namedAction,#observatory .obMore{
+ background:var(--press-surface);border-color:var(--press-line);box-shadow:var(--press-shadow)
+}
+#latest .streamTabs,#observatory .obTabs{
+ background:#00150f73;border-color:#caffef22;box-shadow:inset 0 2px 5px #0003,0 1px #c4ffef0f
+}
+#latest .wireItem{
+ background:linear-gradient(136deg,#defff508,#e4fff502),#04181461;
+ border-color:#c9ffef1c;box-shadow:inset 0 1px #edfff809
+}
+#latest .wireItem.isOpen{
+ background:linear-gradient(138deg,#aeffda21,transparent 72%),#12413474;
+ border-color:#9dfdd551 #afffd52e #a4ffdc36 #a6ffd942;
+ box-shadow:inset 0 1px 0 #d9fff321,0 7px 14px #0002
+}
+#latest .wireItem:hover,#latest .wireItem:focus-within,#summary.mmReady .mmCard:is(:hover,:focus-visible){
+ border-color:#a4feda78
+}
+#summary.mmReady .stats button:is(:hover,:focus-visible),#summary.mmReady .mmCard:is(:hover,:focus-visible){
+ background-color:#174437;box-shadow:var(--pane-rim)
+}
+#summary.mmReady .mmPeek{background:linear-gradient(135deg,#174338fa,#061814fa)}
+#below,#page{background:radial-gradient(ellipse 56% 550px at 81% 330px,#0f4a493d,transparent),radial-gradient(ellipse 65% 540px at 4% 16%,#104a3338,transparent)}
+#observatory .obTile,#observatory .obBox,#below .card,#page .card,.dxBox{
+ background:var(--pane-light),linear-gradient(150deg,#11372e93,#081e1a9e 64%,#0c282696);
+ border-color:var(--pane-edge);box-shadow:var(--pane-rim);border-radius:19px
+}
+#observatory .obTile{
+ background:radial-gradient(ellipse 88% 130% at 12% -36%,#b4fff046,transparent 82%),
+  var(--pane-light),linear-gradient(140deg,#0e3a2caa,#09201bbf);
+}
+#observatory .obPrimary{background:var(--pane-light),radial-gradient(ellipse at 15% 110%,#125c4375,transparent 78%),#061c18a8}
+#observatory .obTile:is(:hover,:focus-visible){border-color:#a1f5cc75;box-shadow:var(--pane-rim),0 12px 21px #00150d4d}
+
+/* Specular light is confined to the control under the pointer. */
+@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+ .lensLight{position:relative}
+ .lensLight::before{
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:radial-gradient(ellipse 55% 95% at var(--lens-x,50%) var(--lens-y,0%),#dffff526,transparent 83%);
+  box-shadow:inset 0 0 0 1px #dbfff20c;animation:lens-in .18s ease-out both
+ }
+ @keyframes lens-in{from{opacity:0}to{opacity:1}}
+}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+ body,#hero,#hero:has(#orbit),#hub[open],#detail[open],#drawer[open],#prPanel{--pane:linear-gradient(135deg,#10342d,#071815)}
+ #hero #tools .tool,#orbit .returnEarth,.bankPhoto .mapOpen,#hero #exploreMap{background-color:#062018}
+}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active){
+ body,#hero,#hero:has(#orbit),#hub[open],#detail[open],#drawer[open],#prPanel{
+  --pane:linear-gradient(148deg,#12332e,#061915 68%,#0a231e);
+  --press-surface:linear-gradient(165deg,#1b3933,#09231e 65%,#0f3029);--press-hot:#184832
+ }
+ /* The accessibility preference overrides map, hover and dialog styles. */
+ body :is(#latest,#dock,#modes,#replaySlot .replay,#tools .tool,#exploreMap,#summary .mmCard,#summary .stats button,
+  #orbit .mapLayers,#orbit .mapCard,#orbit .finder,#orbit .matches,#orbit .returnEarth,#orbit .tileNotice,.bankPhoto .mapOpen,
+  #ticker,#chatBubble,#observatory .obTile,#observatory .obBox,#prPanel,.dxBox,
+  #below .card,#page .card,dialog[open]){
+  -webkit-backdrop-filter:none !important;backdrop-filter:none !important;background-color:#061915 !important
+ }
+ .lensLight::before{display:none}
+}
