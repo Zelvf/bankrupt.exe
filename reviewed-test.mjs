@@ -169,3 +169,29 @@ const variants=recapList([sampleCopy('Reportedly, BOI faced a cyberattack attemp
  sampleCopy('BOI reportedly suffered a cyberattack in Ireland.','IE')],migrated,Date.parse('2026-12-25T23:00Z'))
 assert.equal(variants.length,2)
 assert.ok(variants.some(row=>row.name==='BOI'&&row.cc==='IE'))
+
+{
+ const id='F_coinbase_20261225'
+ const prior=structuredClone(repeat)
+ const old=prior.events.find(r=>r.id===id)
+ Object.assign(old,{money:['USD',80000000],loss:'$80 million',impact:'Old estimate',publishers:3})
+ prior.articles=prior.articles.filter(p=>p.id!==id||p.source!=='CoinDesk')
+ const stale=prior.articles.find(p=>p.id===id&&p.source==='The Next Web')
+ stale.title='Analysts estimate $80 million'
+ const corrected=snapshot([],[],[],prior)
+ for(const result of [corrected,snapshot([],[],[],corrected)]){
+  const rows=feedRows(result).filter(r=>r.id===id)
+  assert.equal(rows.length,1)
+  assert.equal(rows[0].date,old.date)
+  assert.equal(rows[0].publishers,4)
+  assert.equal(rows[0].reports.length,4)
+  assert.equal(ledger(rows).reported.USD,86000000)
+  assert.match(rows[0].loss,/Lookonchain/)
+  assert.ok(!JSON.stringify(rows[0]).includes('$80 million'))
+  assert.equal(compareFeed(prior,result,Date.parse('2026-12-26T06:47Z')).some(r=>r.incident===id),false)
+ }
+ assert.equal(stale.title,"Analysts estimate $80 million")
+ old.money=['USD',90000000]
+ assert.equal(snapshot([],[],[],prior).events.find(r=>r.id===id).money[1],90000000)
+ console.log('Snapshot correction replaces only the previous estimate, once, without a new alert.')
+}

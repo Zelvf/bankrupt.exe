@@ -3,7 +3,7 @@ import seed from './public/seed.json'
 import C from './public/countries.json'
 import {isTracked,bankAlerts} from './bank-targets.mjs'
 import {trends,warnings} from './signals.mjs'
-import {reviewed,reviewVersion,followups,archiveReviews} from './reviewed.mjs'
+import {reviewed,reviewVersion,followups,archiveReviews,estimateCorrections} from './reviewed.mjs'
 import {eventKey} from './news-editor.mjs'
 import {canonical} from './incident.mjs'
 export {reviewVersion}
@@ -35,7 +35,7 @@ export function snapshot(rows,withdrawn=[],verified=[],previous=null){
   for(const p of previous.articles){
    const item=prior.get(p.id)
    if(!item||withdrawn.includes(p.link))continue
-   item.reports.push(p)
+   item.reports.push({...p})
    preserved.set(p.link,{...p,item})
   }
   all=all.filter(r=>!detected.has(r.id)&&!prior.has(r.id))
@@ -62,6 +62,27 @@ export function snapshot(rows,withdrawn=[],verified=[],previous=null){
    if(prior)Object.assign(prior,{item:row,id:row.id})
    else news.push({...report,id:row.id,item:row})
   }
+ }
+ // Preserved cases are deliberately stable. Change only reviewed amounts
+ // that match the superseded value and have the original source attached.
+ for(const [id,[currency,old]] of estimateCorrections){
+  const row=all.find(r=>r.id===id),edit=reviewed.find(r=>r.id===id)
+  if(!row||!edit||!row.websiteOnly||row.org!==edit.org||row.amount?.stolen||
+    row.money?.[0]!==currency||row.money[1]!==old||!edit.money||
+    !edit.reports.some(p=>row.reports.some(q=>q.link===p.link)))continue
+  const reports=edit.reports.filter(p=>!withdrawn.includes(p.link))
+  for(const p of reports){
+   const found=row.reports.find(q=>q.link===p.link)
+   const article=news.find(q=>canonical(q.link)===canonical(p.link))
+   if(article&&article.id!==id)continue
+   if(found)Object.assign(found,p)
+   else row.reports.push({...p})
+   if(article)Object.assign(article,p)
+   else news.push({...p,id,item:row})
+  }
+  row.reports.sort((a,b)=>b.date.localeCompare(a.date))
+  Object.assign(row,{money:edit.money,loss:edit.loss,impact:edit.impact,evidence:edit.evidence,
+   publishers:new Set(row.reports.map(p=>p.source)).size})
  }
  // Retroactive reviews can attach sources but cannot create a second event.
  const assigned=new Set(news.map(p=>canonical(p.link)))

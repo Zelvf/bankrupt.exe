@@ -18,12 +18,12 @@ export function atlas({countries,rows,detail,esc,icon,send,mark,enter,leave}){
   const tools=[['left','ArrowLeft','Rotate left','Left'],['right','ArrowRight','Rotate right','Right'],['in','Plus','Zoom in'],['out','Minus','Zoom out'],['reset','RotateCcw','Reset view','Reset']]
   return '<div class="bankModel" tabindex="0" aria-label="'+esc(label(r))+' · 3D illustration. Use the arrow keys to rotate."></div>'+
    '<div class="modelInfo"><span>3D illustration</span><strong>'+esc(label(r))+'</strong></div>'+
-   '<div class="bankTools">'+tools.map(([a,i,t,short=t])=>'<button type="button" data-bank="'+a+'" aria-label="'+t+'" title="'+t+'">'+icon(i,16)+'<span>'+short+'</span></button>').join('')+'</div>'
+   '<div class="bankTools">'+tools.map(([a,i,t,short=t])=>'<button type="button" data-bank="'+a+'" aria-label="'+t+'" data-hint="'+t+'">'+icon(i,16)+'<span>'+short+'</span></button>').join('')+'</div>'
  }
  function building(r){
   const b=lookup(r)
   const visual=b?photo(b)+'<div class="photoInfo"><strong>'+esc(b.name)+' · '+place(b)+'</strong><small>'+credits(b)+'</small></div>':model(r)
-  return '<section class="bankPhoto">'+visual+'<button type="button" class="mapOpen">'+icon('Satellite',17)+' Explore map</button></section>'
+  return '<section class="bankPhoto">'+visual+'<button type="button" class="mapOpen" data-hint="Open the satellite map near this bank">'+icon('Satellite',17)+' Explore map</button></section>'
  }
  function mount(el,r){
   const b=lookup(r)
@@ -58,8 +58,8 @@ export function atlas({countries,rows,detail,esc,icon,send,mark,enter,leave}){
   const box=document.createElement('section')
   box.id='orbit'
   box.setAttribute('aria-label','Satellite map and bank photographs')
-  box.innerHTML='<div class="atlasHead"><button class="returnEarth" aria-label="Back to globe" title="Back to globe">'+icon('Earth',19)+'<span>Back</span></button><div class="finder"><form>'+icon('Search',19)+'<input aria-label="Search map" autocomplete="off" placeholder="Search banks, cities or addresses"><button type="submit" aria-label="Find place" title="Find place">Find '+icon('ArrowRight',16)+'</button></form><div class="matches" hidden></div></div></div>'+
-  '<div class="mapLayers"><button class="sat active">Satellite</button><button class="road">Streets</button><button class="labels active">Labels</button></div>'+
+  box.innerHTML='<div class="atlasHead"><button class="returnEarth" aria-label="Back to globe" data-hint="Leave satellite view and return to the globe">'+icon('Earth',19)+'<span>Back</span></button><div class="finder"><form>'+icon('Search',19)+'<input aria-label="Search map" autocomplete="off" placeholder="Search banks, cities or addresses"><button type="submit" aria-label="Find place" data-hint="Find a bank, city or address on the map">Find '+icon('ArrowRight',16)+'</button></form><div class="matches" hidden></div></div></div>'+
+  '<div class="mapLayers"><button class="sat active" data-hint="Show satellite imagery">Satellite</button><button class="road" data-hint="Show roads and street names">Streets</button><button class="labels active" data-hint="Show or hide place names on satellite imagery">Labels</button></div>'+
   '<div class="mapCard" hidden></div><div class="tileNotice" role="status" hidden></div><div class="earthCredit"><span class="scale"></span><a href="https://www.esri.com/en-us/arcgis/products/arcgis-living-atlas" target="_blank" rel="noopener noreferrer">Esri · Maxar · Earthstar Geographics</a></div>'
   const middle=document.querySelector('#middle')
   middle.append(box);active=box
@@ -70,7 +70,7 @@ export function atlas({countries,rows,detail,esc,icon,send,mark,enter,leave}){
   let selected,searchId=0,searchPin
   const pins=buildings.filter(b=>b.latlng.length).map(b=>{
    const el=document.createElement('button')
-   el.className='earthPin';el.hidden=true;el.title=b.name;el.setAttribute('aria-label',b.name+' · '+b.city)
+   el.className='earthPin';el.hidden=true;el.dataset.hint=b.name+' · '+b.city;el.setAttribute('aria-label',b.name+' · '+b.city)
    el.innerHTML=icon('Landmark',17);el.onclick=()=>select(b,true)
    box.append(el)
    return {el,b}
@@ -118,7 +118,7 @@ export function atlas({countries,rows,detail,esc,icon,send,mark,enter,leave}){
   function select(b,jump){
    selected=b;matches.hidden=true;searchPin=null
    const reports=findReports(b)
-   card.innerHTML='<button class="dismissSite" aria-label="Close bank photo" title="Close bank photo">'+icon('X',15)+' Close</button>'+photo(b)+'<section><div class="siteType">'+place(b)+'</div><h2>'+esc(b.name)+'</h2><p>'+(b.basis==='site'?'Building location':b.latlng.length?'Approximate photo location':b.basis==='country'?'Country view':'City view')+' · No incident location implied</p><small>'+credits(b)+'</small><div class="siteActions"><a target="_blank" rel="noopener noreferrer" href="'+esc(b.wiki)+'">Institution ↗</a>'+(reports.length?'<button class="openReports">'+reports.length+' report'+(reports.length>1?'s':'')+' →</button>':'')+'</div></section>'
+   card.innerHTML='<button class="dismissSite" aria-label="Close bank photo" data-hint="Close this bank’s photo and details">'+icon('X',15)+' Close</button>'+photo(b)+'<section><div class="siteType">'+place(b)+'</div><h2>'+esc(b.name)+'</h2><p>'+(b.basis==='site'?'Building location':b.latlng.length?'Approximate photo location':b.basis==='country'?'Country view':'City view')+' · No incident location implied</p><small>'+credits(b)+'</small><div class="siteActions"><a target="_blank" rel="noopener noreferrer" href="'+esc(b.wiki)+'">Institution ↗</a>'+(reports.length?'<button class="openReports" data-hint="Read the incident reports for this bank">'+reports.length+' report'+(reports.length>1?'s':'')+' →</button>':'')+'</div></section>'
    card.hidden=false
    $('.dismissSite').onclick=clear
    if(reports.length)$('.openReports').onclick=()=>detail(reports[0],reports)

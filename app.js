@@ -185,7 +185,7 @@ function mapTool(action,symbol,name,hint=name,on=false){
 function stopReplay(){
  guide.pause();playing=false
  const b=$('[data-a="replay"]')
- if(b){b.innerHTML=icon('Play')+mapWord('Play');b.dataset.hint='Play timeline';b.setAttribute('aria-label',b.dataset.hint)}
+ if(b){b.innerHTML=icon('Play')+mapWord('Play');b.dataset.hint='Play incidents in date order';b.setAttribute('aria-label',b.dataset.hint)}
 }
 let replayDays=0
 function timeline(){
@@ -194,7 +194,7 @@ function timeline(){
  const periods='<select id="replayDays" aria-label="Replay period">'+[0,1,7,30].map(d=>'<option value="'+d+'" '+(d===replayDays?'selected':'')+'>'+(!d?'All':d===1?'24h':d+'d')+'</option>').join('')+'</select>'
  step=0
  if(!steps.length)return '<div class="replay obNoReplay">'+periods+'<small>No cases in this period</small></div>'
- return '<div class="replay"><div class="transport">'+mapTool('rewind','Rewind','Start','Rewind')+mapTool('prevEvent','SkipBack','Prev','Previous incident')+mapTool('replay','Play','Play','Play timeline')+mapTool('nextEvent','SkipForward','Next','Next incident')+btn('speed',speed+'×'+mapWord('Speed'),'pace','Playback speed')+'</div>'+periods+'<input id="scrub" aria-label="Incident timeline" type="range" min="0" max="'+(steps.length-1)+'" value="0"><button data-a="event" id="event">'+esc(evDate(steps[0])+' · '+replayName(steps[0]))+'</button><button id="returnLive" hidden data-a="leaveReplay">Exit replay ×</button></div>'
+ return '<div class="replay"><div class="transport">'+mapTool('rewind','Rewind','Start','Return to the first incident in the timeline')+mapTool('prevEvent','SkipBack','Prev','Show the previous incident on the globe')+mapTool('replay','Play','Play','Play incidents in date order')+mapTool('nextEvent','SkipForward','Next','Show the next incident on the globe')+btn('speed',speed+'×'+mapWord('Speed'),'pace','Playback speed')+'</div>'+periods+'<input id="scrub" aria-label="Incident timeline" type="range" min="0" max="'+(steps.length-1)+'" value="0"><button data-a="event" id="event">'+esc(evDate(steps[0])+' · '+replayName(steps[0]))+'</button><button id="returnLive" hidden data-a="leaveReplay">Exit replay ×</button></div>'
 }
 function seek(n){
  if(mode===6){mode=HEATMAP;send('mode',mode);controls()}
@@ -741,9 +741,9 @@ function report(p,d,global=false){
 const tag=r=>'<span class="tag '+(r?.confidence||'')+'">'+(r?.confidence||'News')+'</span>'
 const empty=()=>'<div class="empty"><h3>No matching records</h3><p>Try a wider date range or clear the filters.</p>'+btn('clear','Show all time','pill')+'</div>'
 function controls(){
- html('#tools',mapTool('world','Earth','Reset','World · reset camera and location')+
-  mapTool('plus','Plus','Zoom in')+mapTool('minus','Minus','Zoom out')+
-  mapTool('spin','Rotate3d',spin?'Stop':'Rotate','Toggle rotation',spin)+mapTool('full','Maximize','Fullscreen','Full screen'))
+ html('#tools',mapTool('world','Earth','Reset','Reset the globe and clear the selected location')+
+  mapTool('plus','Plus','Zoom in','Move closer to the selected area')+mapTool('minus','Minus','Zoom out','View a wider area of the globe')+
+  mapTool('spin','Rotate3d',spin?'Stop':'Rotate',spin?'Stop the globe from rotating':'Rotate the globe automatically',spin)+mapTool('full','Maximize','Fullscreen','Enter or exit the fullscreen map'))
  const scale=$('#heatScale')
  if(scale){
   scale.hidden=mode!==HEATMAP&&mode!==6
@@ -754,9 +754,9 @@ function controls(){
  $('#hero').classList.toggle('riskOn',mode===6)
  if($('#riskCaption'))$('#riskCaption').hidden=mode!==6
  const layers=[
-  ['Activity','Signals','Signals · solar lighting'],['Mountain','Terrain'],
-  ['Satellite','Satellite','Satellite globe · Zoom to street level'],['Grid3X3','Wire','Wireframe'],
-  ['Flame','Heat','Incident heatmap'],['Moon','Night','Night lights'],['Telescope','Outlook','Country outlook · Next 7 days']
+  ['Activity','Signals','Show incident signals with day and night lighting'],['Mountain','Terrain','Show mountains and land features'],
+  ['Satellite','Satellite','Explore satellite imagery down to street level'],['Grid3X3','Wire','View the globe as a wireframe'],
+  ['Flame','Heat','See where incidents are concentrated'],['Moon','Night','View the globe with city lights at night'],['Telescope','Outlook','Show the reporting outlook by country for the next 7 days']
  ]
  html('#modes',layers.map(([symbol,name,hint],i)=>mapTool('mode:'+i,symbol,name,hint,mode===i)).join(''))
 }
@@ -1089,7 +1089,7 @@ document.onclick=e=>{
  playing=true
  if(!inReplay||replayFinished)seek(0)
  else {pinStory();guide.play()}
- b.innerHTML=icon('Pause')+mapWord('Pause');b.dataset.hint='Pause timeline';b.setAttribute('aria-label',b.dataset.hint)
+ b.innerHTML=icon('Pause')+mapWord('Pause');b.dataset.hint='Pause the incident timeline';b.setAttribute('aria-label',b.dataset.hint)
  return
  }
  if(a==='banks')return update({banks:f.banks?'':'1'})

@@ -77,7 +77,7 @@ assert.equal(liveReports([],[],{q:'Credibom'},C,{},false,checkAt+10*86400000,bac
 assert.equal(liveReports([],[],{},C,{},false,checkAt).some(p=>background.some(x=>p.link===x.link)),false)
 
 {
-const {incidentHeadline}=await import('./feed-headline.mjs')
+const {incidentHeadline,broadCoverage}=await import('./feed-headline.mjs')
 const lead={bank:'Bank of India',edited:1,draftLabel:'alert',reason:'attribution',summary:'Bank of India reportedly paused online transfers and blocked new payees.'}
 const caption=incidentHeadline(lead,lead.bank)
 assert.equal(caption,'Reports say Bank of India paused online transfers and blocked new payees')
@@ -85,6 +85,16 @@ assert.equal(incidentHeadline({...lead,edited:0},lead.bank),undefined)
 assert.equal(incidentHeadline({...lead,summary:'A possible cyber incident involving Bank of India has been reported.'},lead.bank),undefined)
 assert.equal(incidentHeadline({...lead,summary:'Bank of India reported a breach. Contact me for private details.'},lead.bank),undefined)
 assert.match(incidentHeadline({...lead,lane:'Check claim',summary:'Bank of India denied that hackers had accessed customer accounts.'},lead.bank),/denied/)
+assert.equal(incidentHeadline({...lead,summary:'The Bank of India reportedly paused online transfers and blocked new payees.'},lead.bank),caption)
+assert.equal(incidentHeadline({...lead,summary:'The bank reportedly paused online transfers and blocked new payees.'},lead.bank),caption)
+assert.equal(broadCoverage(lead,lead.bank),false)
+assert.equal(broadCoverage({...lead,summary:'BOI reportedly halted all fund transfers as a precaution.'},lead.bank),false)
+assert.equal(broadCoverage({...lead,summary:'State Bank of India paused online transfers.'},lead.bank),true)
+assert.equal(broadCoverage({...lead,summary:'BoI customers in Ireland reported payment disruptions.'},lead.bank),true)
+assert.equal(broadCoverage({...lead,summary:'Several banks including Bank of India and Bank of Baroda reported transfer issues.'},lead.bank),true)
+assert.equal(broadCoverage({...lead,summary:'Cambodian banks limited interbank transfers.'},'Cambodian banks'),false)
+assert.equal(broadCoverage({...lead,summary:'Banks in Bangladesh, Cambodia, India and Portugal reported outages.'},'Cambodian banks'),true)
+assert.equal(broadCoverage({...lead,summary:'A ransomware attack affected sites in Rajasthan.'},lead.bank),true)
 const newer=make(950,'Bank of India · Cyber incident',{topic:'bankofindia:incident',pendingDetails:true})
 const detailed=make(951,boi.title,{topic:'bankofindia:restriction',headline:caption,date:new Date(now-60000).toISOString()})
 const group=roll([newer,detailed])[0]

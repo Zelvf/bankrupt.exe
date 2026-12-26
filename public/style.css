@@ -600,7 +600,7 @@ dialog::backdrop{background:#00090870;backdrop-filter:blur(2px)}
 .streamList>p{font-size:13px;color:#bfdaca}
 .wireItem{padding:14px 0;border-bottom:1px solid var(--line)}
 .wireItem:last-child{border:0}
-.wireTitle{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;text-align:left;font:550 14px/1.4 Space;color:#e0f8ec;overflow-wrap:anywhere;padding:0;width:100%}
+.wireTitle{display:block;text-align:left;font:550 14px/1.4 Space;color:#e0f8ec;overflow-wrap:anywhere;padding:0;width:100%}
 .wireMeta{margin-top:9px;font:11px/1.4 ui-monospace,monospace;letter-spacing:-.25px;white-space:nowrap;color:#aac7ba;gap:7px}
 .wireMeta time{margin-left:auto}
 .wireMeta a{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:25px}

@@ -15,7 +15,7 @@ function entry(id,org,c,cat,confidence,impact,reports,fields={}){
   evidence:confidence==='Disclosed'?'Reviewed bank or regulator disclosure. Dates follow the linked publications.':'Reviewed coverage from multiple publishers. Dates follow the linked publications.',
   ...fields}
 }
-export const reviewVersion='2026-12-26.3'
+export const reviewVersion='2026-12-26.4'
 export const reviewed=[
  entry('indian_bank','Indian Bank','IN','Disruption','Corroborated',
   'Indian Bank took internet banking offline after a surge of malicious bot traffic. It restored access on December 23. Mobile banking remained available.',[
@@ -207,6 +207,9 @@ export const reviewed=[
   evidence:'Coinbase confirmed the theft. The tracker uses Lookonchain’s '+coinbaseEstimate+' estimate once. The earlier identity verification vendor breach is a separate incident.',
   loss:coinbaseEstimate+' estimated by Lookonchain',money:['USD',coinbaseUSD]})
 ]
+
+// Target a known old estimate. Never replace a later company disclosure.
+export const estimateCorrections=new Map([['F_coinbase_20261225',['USD',80000000]]])
 
 // Follow-ups only attach to the original record. They cannot create a case.
 export const followups=[
