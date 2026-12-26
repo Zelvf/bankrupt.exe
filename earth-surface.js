@@ -1,6 +1,6 @@
 import * as T from 'three'
+import {tileCoverage,tileUrl,parentTile} from './tile-coverage.mjs'
 const pi=Math.PI,rad=pi/180
-const base='https://server.arcgisonline.com/ArcGIS/rest/services/'
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v))
 const point=(x,y)=>new T.Vector3().setFromSphericalCoords(1,pi/2-Math.atan(Math.sinh(pi*(1-2*y))),(x-.5)*2*pi)
 const position=([lat,lon])=>new T.Vector3().setFromSphericalCoords(1,(90-lat)*rad,lon*rad)
@@ -25,23 +25,53 @@ function patch({level,x,y,layer},map){
  return mesh
 }
 export function earthSurface(sphere,redraw){
+ const covered=tileCoverage()
  const tiles=new T.Group(),cache=new Map(),loader=new T.TextureLoader()
  sphere.add(tiles)
- let ui,view,timer,queue=[],running=0,lastKey=null,requested=new Set(),ready=0
+ let ui,view,timer,queue=[],running=0,lastKey=null,requested=new Set(),ready=0,target=0,detail=0
  const dispose=mesh=>{mesh.removeFromParent();mesh.geometry.dispose();mesh.material.map.dispose();mesh.material.dispose()}
+ function display(mesh,job){
+  mesh.visible=true
+  if(job.layer.startsWith('Reference'))return
+  ready++;detail=Math.max(detail,job.level)
+  ui.loaded(ready,target,detail)
+ }
+ function fallback(job){
+  if(job.layer.startsWith('Reference'))return
+  const parent=parentTile(job,target)
+  if(!parent){ui.error();return}
+  // One correctly positioned parent patch covers up to four missing
+  // siblings. The finer patches still render above it where available.
+  if(requested.has(parent.key))return
+  requested.add(parent.key)
+  const cached=cache.get(parent.key)
+  if(cached?.isMesh)display(cached,parent)
+  else if(!cached)queue.unshift(parent)
+ }
+ async function load(job){
+  const {key}=job
+  const current=()=>ui&&cache.get(key)===job&&requested.has(key)
+  let map
+  try{
+   if(await covered(job)&&current())map=await loader.loadAsync(tileUrl(job))
+  }catch{
+   // Missing imagery and network errors both fall back at this location.
+  }
+  if(!current()||!map){
+   if(current())fallback(job)
+   if(cache.get(key)===job)cache.delete(key)
+   map?.dispose()
+   return
+  }
+  const mesh=patch(job,map)
+  cache.set(key,mesh);tiles.add(mesh);display(mesh,job)
+ }
  function pump(){
   while(running<6&&queue.length){
-   const job=queue.shift(),{key,layer,level,x,y}=job
-   if(cache.has(key))continue
-   running++;cache.set(key,job)
-   const done=()=>{running--;pump();redraw()}
-   loader.load(base+layer+'/MapServer/tile/'+level+'/'+y+'/'+x,map=>{
-    if(cache.get(key)!==job){map.dispose();done();return}
-    if(!ui||!requested.has(key)){cache.delete(key);map.dispose();done();return}
-    const mesh=patch(job,map);cache.set(key,mesh);tiles.add(mesh)
-    if(!layer.startsWith('Reference'))ready++
-    ui.loaded(ready,level);done()
-   },undefined,()=>{if(cache.get(key)===job){cache.delete(key);if(requested.has(key))ui?.error()}done()})
+   const job=queue.shift()
+   if(cache.has(job.key))continue
+   running++;cache.set(job.key,job)
+   load(job).finally(()=>{running--;pump();redraw()})
   }
  }
  function update(){
@@ -69,15 +99,24 @@ export function earthSurface(sphere,redraw){
   const key=jobs.map(j=>j.key).join('|')
   if(key===lastKey)return
   lastKey=key;requested=new Set(jobs.map(j=>j.key))
-  ready=0
+  ready=0;detail=0;target=level
+  // Retain only the coarser patches under the current viewport. Otherwise
+  // panning across a gap in coverage keeps every fallback mesh alive.
+  const underneath=new Set()
+  for(const job of jobs){
+   let parent=parentTile(job,level)
+   while(parent&&!underneath.has(parent.key)){
+    underneath.add(parent.key)
+    parent=parentTile(parent,level)
+   }
+  }
   for(const [id,m] of cache){
    if(!m.isMesh)continue
-   const [layer,l]=id.split('/')
-   m.visible=requested.has(id)||(!layer.startsWith('Reference')&&+l<level&&+l>=level-3&&jobs.length>0&&layer===layers[0])
-   if(requested.has(id)&&!layer.startsWith('Reference'))ready++
+   m.visible=requested.has(id)||underneath.has(id)
+   if(requested.has(id)&&!id.startsWith('Reference')){ready++;detail=level}
    if(!m.visible&&cache.size>84){dispose(m);cache.delete(id)}
   }
-  ui.loaded(ready,level)
+  ui.loaded(ready,level,detail)
   queue=jobs.sort((a,b)=>a.distance-b.distance)
   pump();redraw()
  }

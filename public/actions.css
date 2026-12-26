@@ -95,7 +95,6 @@ body #hub .tool.namedAction{flex-shrink:0}
  body #right .tool.namedAction{padding-inline:6px;gap:4px;font-size:11px}
  body #nav .tool.namedAction,body #dock .tool.namedAction{font-size:12px}
  body #ticker .tool.namedAction{font-size:11px;padding-inline:5px;gap:4px}
- #ticker .tickerName{padding-inline:8px;font-size:10px}
  #latest>.line h2{font-size:15px}
  .roomHead .tool.namedAction{min-height:30px;font-size:11px;padding-inline:6px}
 }
@@ -134,6 +133,12 @@ body #hub.chatPanel{
  body #ticker .tickerName svg{width:12px}
  body:not(.withTicker)>#chatBubble{border-radius:0 10px 0 0}
  header #right{gap:7px}
+}
+/* Keep the news shortcut and its accessible name while freeing room for headlines. */
+@media(max-width:700px),(max-width:940px) and (max-height:500px){
+ body #ticker .tickerName{flex:0 0 36px;justify-content:center;padding:0}
+ body #ticker .tickerName svg{width:16px}
+ body #ticker .tickerName span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 }
 @media(max-width:360px){
  #hub.chatPanel>.line{padding-inline:12px 6px}

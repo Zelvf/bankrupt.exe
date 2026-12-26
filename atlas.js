@@ -102,7 +102,10 @@ export function atlas({countries,rows,detail,esc,icon,send,mark,enter,leave}){
   const ui={
    road:false,labels:true,
    error(){if(!Number(box.dataset.tiles)){notice.textContent='Detailed imagery unavailable here. Try zooming out.';notice.hidden=false}},
-   loaded(n,level){box.dataset.tiles=n;box.dataset.level=level;if(n||level<5)notice.hidden=true},
+   loaded(n,level,detail){
+    box.dataset.tiles=n;box.dataset.level=level;box.dataset.imageryLevel=detail
+    if(n||level<5)notice.hidden=true
+   },
    place({w,h,z,r,project}){
     const taken=[]
     const place=(el,p)=>{
