@@ -36,6 +36,46 @@ export function entry(text,item={}){
  const url=publicSource(item.source)
  return url&&!/(^|\.)(?:x\.com|twitter\.com|t\.co|x\.co)\.?$/i.test(new URL(url).hostname)?line+'\n'+url:line
 }
+// Classify only the published wording. Never infer an attack from a service interruption.
+function category(item,line){
+ const copy=line.replace(/https?:\/\/\S+/g,'')
+ if(['correction','outlook','national','scope'].includes(item.phase)||
+    /\b(?:denies|denied|no evidence|ruled out|not a|unrelated|risk of|warning|prevented|attempted)\b/i.test(copy))return 'updates'
+ if(item.phase==='restored'||/\b(?:restored|resumed|back online|working again|reopened)\b/i.test(copy))return 'restoration'
+ if(/\b(?:data (?:breach|leak|theft)|breach(?:es)?|exposed records)\b/i.test(copy))return 'breach'
+ if(/\b(?:cyber[ -]?attacks?|ransomware|cyber intrusion|hacked|ddos)\b/i.test(copy))return 'attack'
+ if(/\b(?:outages?|offline|disrupt\w*|unavailable|suspend\w*|paused|interrupt\w*|restricted|unable to access)\b/i.test(copy))return 'service'
+ if(/\b(?:unauthori[sz]ed transactions?|fraud)\b/i.test(copy))return 'fraud'
+ return 'updates'
+}
+const labels={
+ attack:['a cyberattack','cyberattacks'],breach:['a data breach','data breaches'],
+ service:['a service disruption','service disruptions'],restoration:['service restoration','service restorations'],
+ fraud:['suspected fraud','suspected fraud'],updates:['a banking update','banking updates']
+}
+function lead(group,lines,codes){
+ const types=new Map()
+ let definite=true,banks=true
+ for(const [i,{item}] of group.entries()){
+  const copy=lines[i].replace(/https?:\/\/\S+/g,'')
+  const type=category(item,copy)
+  types.set(type,(types.get(type)||0)+1)
+  if(item.sector||!(/\bbanks?\b/i.test(copy)||item.bank))banks=false
+  if(!['attack','breach','service'].includes(type)||
+    /\b(?:may|might|could|suspected|potential|alleged|possible|unconfirmed|reportedly|claims?|under investigation)\b/i.test(copy)||
+    (type!=='service'&&item.kind!=='verified'&&!item.official))definite=false
+ }
+ const where=codes.size>1?' across '+codes.size+' countries':''
+ const parts=Object.keys(labels).filter(k=>types.has(k)).map(k=>labels[k][Number(types.get(k)>1)])
+ const last=parts.pop()
+ const topics=parts.length?parts.join(', ')+' and '+last:last
+ const prefix='🚨 BREAKING: '
+ if(definite&&banks&&codes.size>1)return prefix+'Banks'+where+' hit by '+topics+'.'
+ if(types.size===1&&types.has('updates'))return prefix+'Financial news'+where+'.'
+ if(types.size>1)return prefix+'Reports of '+topics+where+'.'
+ const news=topics.replace(/^an? /,'')
+ return prefix+news[0].toUpperCase()+news.slice(1)+' reported'+where+'.'
+}
 export function roundup(group,end){
  const codes=new Set(),lines=[]
  for(const {item,text} of group){
@@ -45,7 +85,7 @@ export function roundup(group,end){
  }
  const count=group.length
  return {
-  text:lines.join('\n\n'),
+  text:[lead(group,lines,codes),...lines].join('\n\n'),
   art:{world:true,layout:0,codes:[...codes],label:'Banking news',dateOnly:true,stamp:new Date(end).toISOString().slice(0,16).replace('T',' '),
    headline:count+' updates'+(codes.size>1?' across '+codes.size+' countries':'')+' in 30 minutes',meta:''}
  }

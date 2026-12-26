@@ -64,7 +64,7 @@ assert(!inWindow(now-gap-1,now))
 assert(!inWindow(now,now))
 const bulletin=roundup([{item:{cc:'CA'},text:'🚨 BREAKING 🇨🇦 Canada\n\nA bank reports a breach.'},{item:{cc:'IN'},text:'🇮🇳 India · A bank reports an outage.'}],now)
 assert.deepEqual(bulletin.art.codes,['CA','IN'])
-assert.match(bulletin.text,/^🇨🇦 Canada\nA bank/)
+assert.match(bulletin.text,/^🚨 BREAKING: Reports of a data breach and a service disruption across 2 countries\.\n\n🇨🇦 Canada\nA bank/u)
 assert.doesNotMatch(bulletin.text,/UTC|roundup|🏦/i)
 for(const host of ['x.com','mobile.twitter.com','t.co','www.x.com','x.com.']){
  const url='https://'+host+'/account/status/123'
@@ -75,4 +75,15 @@ assert.equal(entry('A report.\n'+article,{source:article}),'A report.\n'+article
 assert.match(entry('A report.',{kind:'verified',customers:12345}),/12,345/)
 const reviewed='Example Bank says a disruption affected mobile transfers while branches continued processing payments.'
 assert.equal(entry('Example Bank disclosed a disruption.',{org:'Example Bank',reviewed}),reviewed)
-assert(!bulletin.text.includes('BREAKING'))
+assert.equal(bulletin.text.match(/BREAKING/g).length,1)
+const stories=[
+ {item:{cc:'CA',kind:'verified'},text:'Maple Bank disclosed a cyberattack.'},
+ {item:{cc:'IN',kind:'verified'},text:'River Bank disclosed a ransomware attack.'},
+ {item:{cc:'BR'},text:'Sol Bank paused mobile banking.'},
+ {item:{cc:'BR'},text:'Forest Bank has an outage.'}
+]
+const header=items=>roundup(items,now).text.split('\n')[0]
+assert.equal(header(stories),'🚨 BREAKING: Banks across 3 countries hit by cyberattacks and service disruptions.')
+assert.doesNotMatch(header(stories.slice(2)),/cyber|countries/)
+assert.doesNotMatch(header([{item:{cc:'IN'},text:'A bank denies a cyberattack.'},stories[2]]),/cyberattack|hit by/)
+assert.doesNotMatch(header([{item:{cc:'IN'},text:'A bank may have suffered a cyberattack.'},stories[2]]),/hit by/)

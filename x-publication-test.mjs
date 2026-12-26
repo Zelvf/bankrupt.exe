@@ -113,7 +113,7 @@ assert.equal(pick([{...a,official:true}]),undefined)
  let card
  await dispatchNews(desk,slot+1800000,d=>{card=d;return renderImage(wasm,d)})
  assert.equal(sent.length,2)
- assert.match(sent[1],/^🇬🇧 United Kingdom/);assert.doesNotMatch(sent[1],/Banking roundup|UTC|Untrusted text/)
+ assert.match(sent[1],/^🚨 BREAKING: Data breaches reported\.\n\n🇬🇧 United Kingdom/u);assert.doesNotMatch(sent[1],/Banking roundup|UTC|Untrusted text/)
  for(const name of ['New Bank','River Bank','Spring Bank'])assert(sent[1].includes(name))
  assert.equal(sent[1].split('https://').length,4)
  assert.equal(card.headline,'3 updates in 30 minutes')
