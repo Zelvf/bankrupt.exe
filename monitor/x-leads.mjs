@@ -7,10 +7,10 @@ import {financeTarget,financialDecision} from '../finance-coverage.mjs'
 import {disclosure} from '../x-evidence.mjs'
 import {fallback} from './editor.mjs'
 import {formatDraft} from '../draft-format.mjs'
-import {worthy} from './screen.mjs'
+import {worthy,limitRestriction} from './screen.mjs'
 import {banks} from '../signals.mjs'
 import {bankAccounts} from './x-rules.mjs'
-import {exactByline} from '../source-identity.mjs'
+import {exactByline,authorOf,verifiedSource} from '../source-identity.mjs'
 const norm=value=>String(value||'').normalize('NFKD').toLowerCase().replace(/(\p{Script=Latin})\p{M}+/gu,'$1').normalize('NFC').replace(/\p{Cf}/gu,'').replace(/[αа]/g,'a').replace(/[^\p{L}\p{N}]+/gu,' ').trim()
 const aliases=[...banks,...researchBanks,['Crédit Mutuel Arkéa','FR','Arkéa'],['Maybank','MY','Maybank2u'],['Commonwealth Bank','AU','CommBank'],['Westpac','AU'],['Nationwide','GB','Nationwide Building Society']]
  .flatMap(([bank,,...names])=>[bank,...names].map(a=>[norm(a),bank])).sort(([a],[b])=>b.length-a.length)
@@ -51,7 +51,7 @@ export function classify(item){
  const target=financeTarget(s)
  const pause=transferPause.test(s),transactions=transactionReport.test(s)
  const category=categories.find(([,r])=>r.test(s))?.[0]||(transactions?'Investigation':pause?'Disruption':null)
- const caution=/precaution|safeguard|safety measure|mbbalert|keselamatan|maintenance/.test(s)
+ const caution=limitRestriction(text)||/precaution|safeguard|safety measure|mbbalert|keselamatan|maintenance/.test(s)
  const routine=/scheduled maintenance|planned maintenance/.test(s)&&!/cyber|security incident|precaution|siber/.test(s)
  const follow=/prejudice|mis(?:es)? en examen|parquet|recover(?:ed|y)|losses|arrested/.test(s)
  if(routine||/\b(food|blood|river|power|seed) bank|crypto giveaway|airdrop|buy now|join my telegram/.test(s))return null
@@ -63,7 +63,7 @@ export function classify(item){
   /defen[cs]e|prevent|protect|detect/.test(s)?'Possible defensive AI':'AI mentioned · unverified'
  const lane=context?'Context':disputed?'Check claim':caution?'Service notice':!named?'Unverified lead':follow?'Possible update':'Bank lead'
  const kind=context?'Sector context':caution?'Service notice':category||'Investigation'
- const source=sender?'Bank account':(tags.includes('k2t.news')||tags.includes('k2t.press')||tags.includes('k2t.bankwire')||tags.includes('k2t.darkweb'))?'News account':'Public report'
+ const source=sender?'Bank account':(exactByline(tags)||tags.includes('k2t.news')||tags.includes('k2t.press')||tags.includes('k2t.bankwire')||tags.includes('k2t.darkweb'))?'News account':'Public report'
  const money=amount(text)
  const description=lane==='Service notice'?'A service precaution has been reported. This alone does not establish a breach.':
   lane==='Check claim'?'The reported incident is disputed. Check the latest statement before drawing conclusions.':
@@ -179,6 +179,7 @@ export function ingest(sql,item,now,decision,copy){
    if(!financialDecision(decision))decision=decision==='UPDATE'?'FINANCE_UPDATE':'FINANCE'
   }
   lead.review=decision
+  if(decision==='UNCLEAR')delete lead.money
   if(!lead.access&&!lead.sector&&!lead.market&&decision!=='NATIONAL')lead.disclosure=disclosure(item,decision,'k2t.notice.',now)
   if(lead.access||!worthy(decision))lead.draft=''
   else{
@@ -189,10 +190,14 @@ export function ingest(sql,item,now,decision,copy){
    // from a mention in the post, a quoted account, or generated text.
    const tags=item.matching_rules?.map(x=>x.tag)||[]
    const sender=tags.find(t=>t.startsWith('k2t.notice.'))?.slice(11)
-   const byline=exactByline(tags)|| (tags.includes('k2t.darkweb')?'DarkWebInformer':undefined)|| (bankAccounts.has(sender)?sender:lead.spectator?'spectatorindex':undefined)
+   const author=authorOf(item)
+   const handle=item.includes?.users?.find(u=>u.id===d.author_id)?.username
+   const byline=exactByline(tags)||verifiedSource(handle)||(bankAccounts.has(handle)?handle:undefined)||author?.name|| (tags.includes('k2t.darkweb')?'DarkWebInformer':undefined)|| (bankAccounts.has(sender)?sender:lead.spectator?'spectatorindex':undefined)
    if(byline)lead.byline=byline
+   if(author&&byline?.toLowerCase()===author.name.toLowerCase())lead.authorType=author.type
+   if((lead.authorType||byline==='BSCNews'||byline==='WatcherGuru'||bankAccounts.has(byline))&&!d.referenced_tweets?.length)lead.original=true
    if(!lead.backup&&!d.referenced_tweets?.length&&!lead.sector&&lead.published){
-    const reporter=bankAccounts.get(sender)===lead.bank?sender:lead.spectator?'spectatorindex':''
+    const reporter=bankAccounts.has(byline)&&bankAccounts.get(byline)===lead.bank?byline:lead.spectator?'spectatorindex':''
     if(reporter)lead.reporter=reporter
     if(tags.some(t=>['k2t.news','k2t.press','k2t.bankwire','k2t.spectator'].includes(t))){
      // Only a reference to public reporting crosses the binding, never raw content.
@@ -230,6 +235,7 @@ export function privateGroups(sql,now=Date.now()){
  const groups=new Map()
  for(const row of sql.exec('SELECT * FROM x_leads WHERE seen>? ORDER BY seen DESC LIMIT 500',now-7*DAY).toArray()){
   const lead=JSON.parse(row.body)
+  if(lead.review==='UNCLEAR'&&(lead.firm||lead.bank)&&reviewKinds.has(lead.kind))continue
   let group=groups.get(row.group_id)
   if(!group){
    const {observation,...details}=lead
@@ -247,4 +253,26 @@ export function purge(sql,now=Date.now()){
  sql.exec('DELETE FROM x_leads WHERE seen<?',now-7*DAY)
  // The single claimed meter is cumulative, including across restarts and cleanup.
  sql.exec('DELETE FROM x_meter WHERE start<? AND start NOT IN (SELECT started FROM x_once)',now-32*DAY)
+}
+
+// High-impact claims stay visible to the owner even after the last 40 groups
+// roll off. Read the stored classifications only, so older held reports can
+// surface without replaying a post or queuing a public story.
+const reviewKinds=new Set(['Cyber incident','Ransomware','Theft','Disruption','Data exposure'])
+export function reviewQueue(sql,now=Date.now()){
+ const rows=sql.exec(`SELECT post,seen,body FROM x_leads WHERE seen>? AND seen<=?
+  AND json_extract(body,'$.review')='UNCLEAR'
+  AND json_extract(body,'$.kind') IN ('Cyber incident','Ransomware','Theft','Disruption','Data exposure')
+  AND (json_extract(body,'$.firm') IS NOT NULL OR length(json_extract(body,'$.bank'))>0)
+  ORDER BY seen DESC LIMIT 300`,now-DAY,now).toArray()
+ const targets=new Map()
+ for(const {post,seen,body} of rows){
+  const {sector,firm,bank,kind,published,ai}=JSON.parse(body)
+  const target=bank||firm
+  if(!target||!/^\d+$/.test(post)||published&&published<=now-DAY)continue
+  const key=target+'|'+kind
+  if(!targets.has(key))targets.set(key,{target,sector:sector||'Bank',kind,seen,links:[],ai})
+  targets.get(key).links.push('https://x.com/i/status/'+post)
+ }
+ return [...targets.values()].sort((a,b)=>b.links.length-a.links.length||b.seen-a.seen).slice(0,40)
 }

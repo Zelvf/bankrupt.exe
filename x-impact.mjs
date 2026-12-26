@@ -38,11 +38,11 @@ export function impact(text,turn){
 }
 export function discussion(item){
  const body=item.plain||item.text
+ if(!item.poll)return body
  const heading=item.heading||item.topic||'Banking security'
- const label=item.poll?'POLL':'DISCUSSION'
  const parts=body.split(/(?<=\.)\s+(?=[^.]+\?$)/)
  if(!body.endsWith('?'))parts.push(impact(body,item.stamp||0).question)
- return ['🚨 '+label+': '+heading.toUpperCase(),...parts].join('\n\n')
+ return ['🚨 POLL: '+heading.toUpperCase(),...parts].join('\n\n')
 }
 
 // Only the edited lead goes to the writer. Keep a separate, reviewed question

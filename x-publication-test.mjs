@@ -127,9 +127,13 @@ assert.equal(pick([{...a,official:true}]),undefined)
  // A smaller incident in the open window must wait. The closed one is empty.
  submit('Orchid Bank',slot+3600000+9000)
  env.AI={run:async(_,req)=>({response:JSON.stringify(JSON.parse(req.messages[1].content).map(()=>60))})}
- await dispatchNews(desk,slot+3610000)
+ const uploadsBefore=uploaded
+ let promptRenders=0
+ await dispatchNews(desk,slot+3610000,()=>{promptRenders++})
  assert.equal(sent.length,3)
- assert.match(sent[2],/^🚨 DISCUSSION: /)
+ assert.equal(sent[2],'If AI can imitate your voice, should banks still accept voice checks for account recovery?')
+ assert.equal(promptRenders,0)
+ assert.equal(uploaded,uploadsBefore)
  assert.equal(db.prepare("SELECT count(*) n FROM daily_copy WHERE incident LIKE 'history:%'").get().n,0)
  await dispatchNews(desk,slot+3620000)
  assert.equal(sent.length,3)

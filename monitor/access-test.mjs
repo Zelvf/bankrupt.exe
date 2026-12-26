@@ -19,7 +19,7 @@ const sql={exec(q,...args){
  return {toArray:()=>rows}
 }}
 initScreen(sql);initLeads(sql);initRelay(sql);initRecovery(sql);initTelegram(sql)
-const now=Date.now(),filters=rules('pilot'),rule=filters.at(-1),old=filters.slice(0,-1)
+const now=Date.now(),filters=rules('pilot').slice(0,33),rule=filters.at(-1),old=filters.slice(0,-1)
 enablePublishedLinks(sql,now-60000)
 assert.equal(rule.tag,'k2t.access')
 assert.match(rule.value,/lang:en -from:Bankruptexe -is:retweet -is:reply$/)

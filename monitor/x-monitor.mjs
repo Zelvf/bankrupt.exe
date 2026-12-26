@@ -1,6 +1,6 @@
-import {eligible,exclude,fields,heartbeat,connected,recover} from './recovery.mjs'
+import {eligible,exclude,fields,authorFields,heartbeat,connected,recover} from './recovery.mjs'
 import {rules,settings,credentialReady,deliveryLimit} from './x-rules.mjs'
-import {ingest,privateGroups,purge} from './x-leads.mjs'
+import {ingest,privateGroups,purge,reviewQueue} from './x-leads.mjs'
 
 const url='https://api.x.com/2/tweets/search/stream'
 const ruleUrl=url+'/rules'
@@ -71,7 +71,7 @@ export function monitorStatus(desk,now=Date.now()){
  return {credentialReady:credentialReady(desk.env),locked:!opts||n>=cap,claimed:!!row,
   active:!!opts&&n<cap&&desk.streamState==='Listening'&&!!desk.streamJob,
   state,continuous:!!opts&&until===null,profile:'pilot',cap:cap===Infinity?null:cap,unlimited:cap===Infinity,from:row?.started||null,until,received:n,
-  rules:rules('pilot').length,groups:privateGroups(desk.sql,now)}
+  rules:rules('pilot').length,groups:privateGroups(desk.sql,now),reviewQueue:reviewQueue(desk.sql,now)}
 }
 // A delivery is metered before deduplication or relevance filtering.
 // This is an application stop, not a provider billing guarantee.
@@ -107,7 +107,7 @@ async function listen(desk,opts){
   }
   desk.streamState='Connecting'
   watch(45000)
-  const res=await fetch(url+'?tweet.fields='+fields,{
+  const res=await fetch(url+'?tweet.fields='+fields+'&'+new URLSearchParams(authorFields),{
    headers:headers(desk),redirect:'manual',signal})
   if(!res.ok||!res.body){
    const detail=(await res.text()).slice(0,500)

@@ -25,7 +25,7 @@
 #replayDays{grid-row:1/3;grid-column:2;width:53px;background:#0a2e22;color:#adffd1;border-radius:6px;padding:6px 3px;font:11px var(--mono);border:1px solid #9dfccd26}
 #replaySlot .obNoReplay{display:flex;justify-content:center;gap:15px}
 #riskCaption:not([hidden]){position:absolute;z-index:2;left:50%;bottom:23px;transform:translateX(-50%);color:#acffd1;background:#051911ef;border:1px solid #64d39255;padding:6px 11px;border-radius:7px;white-space:nowrap;font:11px var(--mono);pointer-events:none}
-.riskOn .bankPin,.riskOn .reportPin{visibility:hidden}
+.riskOn .reportPin{visibility:hidden}
 #heatScale.riskScale span{font-size:10px}
 #heatScale.riskScale span:first-child{border-color:#26765b}
 #heatScale.riskScale span:nth-child(2){border-color:#46ef98}

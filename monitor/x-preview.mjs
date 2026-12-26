@@ -11,6 +11,11 @@ function inbox(m){
  const badge=m.active&&m.heartbeat&&Date.now()-m.heartbeat>35000?'Awaiting heartbeat':m.state
  const usage=m.unlimited?null:Math.min(100,100*m.received/m.cap).toFixed(1)
  const metrics=[['X posts',m.unlimited?m.received:m.received+' / '+m.cap],['Dashboard groups',m.leads??m.groups.length],['Forwarded for publishing',m.forwarded??0],['Est. X reads','$'+cost]]
+ const held=m.reviewQueue||[]
+ const watch=held.length?'<section><h2>Needs verification · '+held.length+'</h2><p>Past 24 hours · Private leads only. Links are grouped by target and claim type. An additional post does not confirm the claim.</p>'+held.map(g=>{
+  const title=g.target[0].toUpperCase()+g.target.slice(1)
+  return '<article><div class="top"><b>'+esc(title)+'</b><span>Unverified</span></div><p>'+esc([g.sector,g.kind,g.ai].filter(Boolean).join(' · '))+'</p><footer><time>'+when(g.seen)+'</time>'+g.links.slice(0,5).map((link,i)=>'<a href="'+esc(link)+'" target="_blank" rel="noopener noreferrer">Source '+(i+1)+' ↗</a>').join('')+'</footer></article>'
+ }).join('')+'</section>':''
  const entries=m.groups.map(g=>{
   const editorial=formatDraft(g.copy)
   const recommendation=editorial?'<div class="meta">'+(editorial.mode==='quote'?'Quote the original':'Post standalone')+' · '+esc(editorial.why)+(g.backup?' · Template fallback':'')+'</div>':''
@@ -25,7 +30,7 @@ function inbox(m){
   (ai?'<div class="meta">GPT-OSS-120B · '+ai.reviewed+' checked · '+ai.selected+' selected · '+ai.held+' held · '+ai.failures+' unavailable · '+ai.pending+' pending</div>':'')+
   (m.locked?'Live reads locked. '+(m.credentialReady?'App credential stored. ':'')+'Monitoring stopped.':m.unlimited?'Continuous monitoring · No app read limit.':m.continuous?'No time limit · Stops at '+m.cap+' total deliveries.':m.cap?'Stop after '+m.cap+' deliveries or '+when(m.until):'No active monitoring window.')+
   ' Similar reports are grouped. X bills delivered posts before local filtering.</aside>'+
-  (entries.length?'<section>'+entries.join('')+'</section>':'<p class="intro">No qualifying leads yet. New findings will appear here automatically while monitoring is active.</p>')
+  watch+(entries.length?'<section>'+entries.join('')+'</section>':'<p class="intro">No qualifying leads yet. New findings will appear here automatically while monitoring is active.</p>')
 }
 export function preview(data){
  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">${(data.monitor?.state?.includes('awaiting')||data.monitor?.claimed&&!data.monitor.locked&&data.monitor.received<data.monitor.cap)?'<meta http-equiv="refresh" content="20">':''}<title>Kratos · Private monitor</title>

@@ -5,13 +5,13 @@
   "main": "index.js",
   "scripts": {
     "test": "node qa.cjs",
-    "test:monitor": "node monitor/access-test.mjs && node monitor/market-test.mjs && node monitor/spectator-test.mjs && node monitor/bank-test.mjs && node monitor/finance-test.mjs && node monitor/migrate-test.mjs && node monitor/recovery-test.mjs && node monitor/relay-test.mjs && node monitor/screen-test.mjs && node monitor/x-monitor-test.mjs",
+    "test:monitor": "node monitor/access-test.mjs && node monitor/wire-review-test.mjs && node monitor/market-test.mjs && node monitor/spectator-test.mjs && node monitor/bank-test.mjs && node monitor/finance-test.mjs && node monitor/migrate-test.mjs && node monitor/recovery-test.mjs && node monitor/relay-test.mjs && node monitor/screen-test.mjs && node monitor/x-monitor-test.mjs",
     "build": "node prepare-facts.mjs && esbuild exports.mjs --supported:template-literal=false --legal-comments=inline --bundle --minify --format=esm --outfile=public/exports.js && esbuild app.js --bundle --external:./exports.js --minify --outfile=public/app.js",
     "dev": "wrangler dev",
     "deploy": "npm run build && wrangler deploy",
     "preview": "node preview.cjs",
     "test:observatory": "node observatory-browser.cjs",
-    "check": "node film/score-test.mjs && node x-priority-test.mjs && node observatory-test.mjs && node reports-test.mjs && node auto-test.mjs && node intelligence-test.mjs && npm run build && node services-test.mjs && node forecast-test.mjs && node desk-test.mjs && node x-test.mjs && node x-publication-test.mjs && node discussions-test.mjs && node published-links-test.mjs && node x-monitor-test.mjs && node telegram-test.mjs && node news-test.mjs && node verification-test.mjs && node corroboration-test.mjs && node reviewed-test.mjs && node coverage-test.mjs && node library-test.mjs && node gnews-test.mjs && node editorial-test.mjs && node bulletins-test.mjs && node post-drafts-test.mjs && node telegram-publish-test.mjs && node finance-coverage-test.mjs && node bank-coverage-test.mjs",
+    "check": "node film/score-test.mjs && node x-priority-test.mjs && node money-view-test.mjs && node observatory-test.mjs && node reports-test.mjs && node auto-test.mjs && node intelligence-test.mjs && npm run build && node services-test.mjs && node forecast-test.mjs && node desk-test.mjs && node x-test.mjs && node x-publication-test.mjs && node discussions-test.mjs && node published-links-test.mjs && node x-monitor-test.mjs && node telegram-test.mjs && node news-test.mjs && node verification-test.mjs && node corroboration-test.mjs && node reviewed-test.mjs && node coverage-test.mjs && node library-test.mjs && node gnews-test.mjs && node editorial-test.mjs && node bulletins-test.mjs && node post-drafts-test.mjs && node telegram-publish-test.mjs && node finance-coverage-test.mjs && node bank-coverage-test.mjs",
     "test:terminal": "node terminal-test.cjs",
     "test:workspace": "node workspace-test.cjs"
   },

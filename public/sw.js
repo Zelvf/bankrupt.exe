@@ -1,5 +1,5 @@
-const version='bankrupt-7'
-const files=['/','/style.css','/observatory.css','/profiles.css','/patterns.css','/context.css','/research.css','/app.js','/exports.js','/countries.json','/archive.json','/seed.json','/world.json','/height.jpg','/earth.jpg','/night.jpg','/mark.svg']
+const version='bankrupt-8'
+const files=['/','/style.css','/atlas.css','/money.css','/observatory.css','/profiles.css','/patterns.css','/context.css','/research.css','/app.js','/exports.js','/countries.json','/archive.json','/seed.json','/world.json','/height.jpg','/earth.jpg','/night.jpg','/mark.svg']
 self.addEventListener('install',e=>e.waitUntil(caches.open(version).then(c=>c.addAll(files)).then(()=>self.skipWaiting())))
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()))
 self.addEventListener('fetch',e=>{

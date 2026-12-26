@@ -76,8 +76,24 @@ assert.equal(publicationStatus(sql,env).discussions.last.format,'poll')
 assert.equal(sql.exec('SELECT * FROM daily_copy').toArray().length,0)
 assert.equal(sql.exec('SELECT * FROM hourly_movies').toArray().length,0)
 proposed={topic:'Fraud refund',text:'If someone is tricked by an AI voice clone, whose responsibility is it to repay the loss?',options:[]}
-await run(slot+step)
+// Restore an old scheduled prompt with cached artwork and a heading. A restart
+// must only publish the reviewed body, even when a renderer is available.
+env.X_EDITORIAL='selective'
+const prompts=await discussionCandidates(desk,start,slot+step)
+assert(prompts.length&&!prompts[0].poll)
+for(const v of prompts){
+ v.heading='Can banks still trust a familiar voice?'
+ v.art={headline:v.heading,codes:['GB']}
+}
+sql.exec('UPDATE discussion_slots SET body=? WHERE slot=?',JSON.stringify(prompts),slot+step)
+let renders=0
+const render=()=>{renders++}
+await dispatchNews({...desk},slot+step,render)
+await dispatchNews({...desk},slot+step+60000,render)
+delete env.X_EDITORIAL
+assert.equal(renders,0)
 assert.equal(posts.length,2)
+assert.deepEqual(posts[1],{text:prompts[0].plain})
 assert.notEqual(posts[1].text,proposed.text)
 assert.equal(reviews.length,1)
 proposed={topic:'Security keys',text:'Which device would you prefer to use for approving a sensitive change to your profile?',options:['Phone','Physical key','Tablet']}

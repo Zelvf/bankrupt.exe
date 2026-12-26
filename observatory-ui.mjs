@@ -1,3 +1,4 @@
+import {usdSummary,lossChart} from "./money-view.mjs"
 import {overview,disruption} from './observatory.mjs'
 import {first,amounts} from './research.mjs'
 
@@ -40,16 +41,17 @@ export function observatoryUI({esc,icon,geo,flag,btn,modal,banks,data}){
   const riskRows=outlook.slice(0,4).map(r=>btn('outlookPlace:'+r.name,'<span>'+flag(r.name)+' '+esc(geo(r.name))+'</span><small class="obL'+r.level+'">'+r.label+'</small><b>'+fmt(+r.expected.toFixed(1))+'</b>','obRiskRow')).join('')||empty('No recent country data.')
   const risk=group('obRisk','Country outlook',riskRows+'<small>Projected reports · Next 7 days</small>',btn('showRisk',icon('Globe',15)+' Map','obMore'))
   const watches=service.slice(0,4).map(r=>btn('detail:'+r.id,'<span>'+flag(r.c[0])+' '+esc(r.org)+'</span><small class="'+(disruption(r).startsWith('Restoration')?'':'obL3')+'">'+disruption(r)+'</small>','obServiceRow')).join('')
+  const summary=usdSummary(state.all)
   const cards=[tile('rows','Activity','Bank incidents',number(rows.length),countries.length+' countries'),
    tile('ai','BrainCircuit','AI mentions',number(ai.length),'Includes suspected use'),
-   tile('financial','Coins','Documented theft','<b>'+(m.money.stolen.USD?'$'+short(m.money.stolen.USD):'—')+'</b>','USD · All time'),
+   tile('financial','Coins',summary.title,'<b>'+summary.amount+'</b>',summary.note),
    tile('exposed','FileText','Customers affected',number(m.customers||0),'Exact bank counts · All time')].join('')
   return '<section id="observatory" aria-label="Bank intelligence"><div class="obHeader"><div><div class="eyebrow">'+icon('Activity',16)+' Worldwide</div><h2>Bank intelligence</h2></div><div class="obTabs" role="group" aria-label="Reporting period">'+[1,7,30,0].map(n=>'<button data-a="observePeriod:'+n+'" aria-pressed="'+(n===days)+'">'+(n===1?'24h':n?n+'d':'All')+'</button>').join('')+'</div></div>'+
    '<div class="obTiles">'+cards+'</div><div class="obGrid">'+primary+risk+
    ranking('banks','Banks by incident count',orgs,period)+ranking('countries','Affected countries',countries,period)+ranking('actors','Threat groups',actors,'All time')+
    group('obService','Service disruptions',(watches||empty('No documented disruptions.'))+'<div class="obFoot">'+btn('observe:service','All '+service.length+' cases '+arrow,'obMore')+btn('hub:watchdesk','Service watch '+arrow,'obMore')+'</div>',tag('30D'))+
-   group('obLedger','Financial impact', [['Stolen',m.money.stolen],['Returned',m.money.returned],['Frozen',m.money.frozen],['Reported less returns',m.outstanding]].map(([t,v])=>'<div class="obAmount"><small>'+t+'</small><div>'+money(v)+'</div></div>').join('')+
-    btn('observe:financial','Amounts & evidence '+arrow,'obMore'),tag('All time'))+
+   group('obLedger','Financial impact', [['Documented theft',m.money.stolen],['Estimated',m.money.reported],['Returned',m.money.returned],['Frozen',m.money.frozen],['Reported less returns',m.outstanding]].map(([t,v])=>'<div class="obAmount"><small>'+t+'</small><div>'+money(v)+'</div></div>').join('')+
+    btn('observe:financial','Chart by date & country '+arrow,'obMore'),tag('All time'))+
    group('obExposure','Data exposure', [['Bank customers',m.customers],['Records',m.records],['Bookings',m.bookings]].map(([k,v])=>'<div class="obAmount"><small>'+k+'</small>'+number(v)+'</div>').join('')+btn('observe:exposed','See disclosures '+arrow,'obMore'),tag('All time'))+
    group('obOps','Monitoring activity','<div id="obPipeline">'+pipeline()+'</div>',tag('24H'))+'</div></section>'
  }
@@ -75,7 +77,7 @@ export function observatoryUI({esc,icon,geo,flag,btn,modal,banks,data}){
   }
   if(k==='bins')return modal(titles[k],cases(list[i]))
   let body=''
-  if(k==='financial')body='<div class="obExplain"><p>Reported estimates less documented returns are provisional. Missing recovery figures stay unknown. Frozen funds are kept separate.</p><p>Reported less returns · '+esc(amounts(state.impacts.outstanding))+'</p></div>'+btn('hub:finance','Open money ledger '+arrow,'obMore')
+  if(k==='financial')return modal('Losses by country and date',lossChart(state.all,{geo,esc,icon,btn})+'<div class="obExplain"><p>Reported estimates less documented returns are provisional. Missing recovery figures stay unknown. Frozen funds are kept separate.</p><p>Reported less returns · '+esc(amounts(state.impacts.outstanding))+'</p></div>'+btn('hub:finance','Open money ledger '+arrow,'obMore'))
   if(k==='exposed')body='<p>Only explicitly counted bank customers enter the customer total. Staff records, bookings, estimates and partner customers stay separate. A person can appear in more than one case.</p>'
   if(k==='service')body='<p>Last reported status over 30 days. Open each case for the original notice. Service availability may have changed.</p>'
   const note=r=>k==='ai'?r.ai:k==='service'?disruption(r)+' · '+(r.reports[0]?.title||r.title):k==='exposed'?r.records||r.customers+' customers':k==='financial'?r.loss||r.impact:''

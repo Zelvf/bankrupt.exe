@@ -1,3 +1,4 @@
+import {usdSummary,lossChart} from "./money-view.mjs"
 import {first,ledger,caseAmounts,amounts} from './research.mjs'
 import {contextView,showCSB} from './context.mjs'
 import {patternView} from './patterns.mjs'
@@ -7,13 +8,13 @@ export function deskUI({banksNow,esc,btn,icon,geo,external,chat,signals}){
  const tabs=[['watchdesk','Radio','Service watch'],['patterns','ChartNoAxesCombined','Patterns & weekly'],['finance','Coins','Money trail'],['directory','Landmark','Bank profiles'],['api','Code','Research API']]
  const name=r=>r.org==='Not available'?'Unnamed bank':r.org
  function ribbon(){
-  const rows=banksNow(),money=ledger(rows),week=weeklySummary(rows)
+  const rows=banksNow(),money=usdSummary(rows),week=weeklySummary(rows)
   const card=(k,symbol,t,v,label)=>btn('hub:'+k,'<span>'+icon(symbol,16)+t+icon('ArrowUpRight',15)+'</span><strong>'+esc(v)+'</strong><small>'+esc(label)+'</small>','rdTile')
   const item=signals()[0]
   return '<section class="rdRibbon" aria-label="Research desk">'+
    card('watchdesk','Radio','Service watch',item?geo(item.country)+' · '+item.topic:showCSB(rows)?'CSB Bank · India':'Cash access in Canada',item?'View corroborating reports':showCSB(rows)?'Digital services restored · Cause under review':'Branch checks and the central bank response')+
    card('patterns','ChartNoAxesCombined','Last full week',week.total+' reviewed cases',week.start+' – '+week.end+' UTC')+
-   card('finance','Coins','Documented thefts',money.stolen.USD?'USD '+(money.stolen.USD/1e6).toFixed(1)+'M':'See ledger','USD cases only · All currencies inside')+
+   card('finance','Coins',money.title,money.amount,money.note)+
    card('directory','Landmark','Bank profiles',rows.length+' cases in the library','Since 2007 · All periods')+'</section>'
  }
  function financial(){
@@ -21,7 +22,7 @@ export function deskUI({banksNow,esc,btn,icon,geo,external,chat,signals}){
   const kinds=[['stolen','Documented thefts'],['returned','Returned funds'],['frozen','Frozen funds'],['transferred','Unauthorized transfers'],['reported','Reported estimates']]
   const known=rows.filter(r=>Object.keys(caseAmounts(r)).length)
   const box=([k,label])=>'<div><small>'+label+'</small>'+Object.entries(l[k]).map(([c,n])=>'<strong>'+esc(c)+' '+n.toLocaleString('en-US')+'</strong>').join('')+'</div>'
-  return '<div class="rdTitle">Where the money went</div><p>'+known.length+' of '+rows.length+' cases have a classified amount across all periods. These are documented figures from the library. Unknown amounts are excluded. A frozen balance may later be returned, so categories must never be added together.</p><div class="metrics rdMoney">'+kinds.map(box).join('')+'<div><small>Exact record counts</small><strong>'+l.records.toLocaleString('en-US')+'</strong><small>Customers and bookings excluded</small></div></div>'+
+  return '<div class="rdTitle">Losses by country and date</div>'+lossChart(rows,{geo,esc,icon,btn})+'<div class="rdTitle">All financial records</div><p>'+known.length+' of '+rows.length+' cases have a classified amount across all periods. These are documented figures from the library. Unknown amounts are excluded. A frozen balance may later be returned, so categories must never be added together.</p><div class="metrics rdMoney">'+kinds.map(box).join('')+'<div><small>Exact record counts</small><strong>'+l.records.toLocaleString('en-US')+'</strong><small>Customers and bookings excluded</small></div></div>'+
   known.map(r=>btn('detail:'+r.id,'<span><b>'+esc(name(r))+'</b><small>'+esc(r.period||r.date)+'</small></span><span>'+kinds.filter(([k])=>caseAmounts(r)[k]).map(([k,label])=>{const [code,n]=caseAmounts(r)[k];return '<small>'+label+'</small><b>'+esc(amounts({[code]:n}))+'</b>'}).join('')+'</span>'+icon('ArrowUpRight',17),'rdCase')).join('')+
   '<p>'+external('https://indianexpress.com/article/cities/pune/bank-of-maharashtra-cyberattack-17-crore-frozen-recovered-bcci-11013732/','Bank of Maharashtra · recovery and frozen funds')+'</p>'
  }

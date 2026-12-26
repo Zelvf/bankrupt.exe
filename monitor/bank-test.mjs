@@ -10,7 +10,7 @@ const after=rules('pilot')
 let active=oldRules('pilot')
 assert.equal(active.length,23)
 assert.deepEqual(after.slice(0,23),active)
-assert.equal(after.length,33)
+assert.equal(after.length,34)
 assert.ok(after.every(r=>r.value.length<=1024&&r.value.endsWith(' -is:retweet -is:reply')))
 assert.equal(new Set(after.map(r=>r.tag)).size,after.length)
 const networks=after.find(r=>r.tag==='k2t.networks')
@@ -43,7 +43,7 @@ const desk={sql,env:{X_STREAM_BEARER:'fake',AI:{run:async(_,req)=>{
 }}}}
 await provision(desk,'pilot');await provision(desk,'pilot')
 assert.equal(adds,1)
-assert.equal(desk.verifiedFilters,33)
+assert.equal(desk.verifiedFilters,34)
 async function test(id,text,ref){
  const packet={data:{id:String(id),text,referenced_tweets:ref?[{type:ref}]:[]},matching_rules:after.slice(23,26)}
  const code=await screen(desk,packet,Date.now())
@@ -71,7 +71,7 @@ assert.equal(sent.length,4)
 verdict='UNCLEAR'
 await test(8,'Bank temporarily suspended transfers for maintenance.')
 assert.equal(sent.length,4)
-console.log('23 -> 33 append-only upgrade, mocked AI review, multi-rule, cross-source, quote and transfer grouping tests passed.')
+console.log('23 -> 34 append-only upgrade, mocked AI review, multi-rule, cross-source, quote and transfer grouping tests passed.')
 {
  const rule=after.find(r=>r.tag==='k2t.darkweb')
  assert.equal(rule.tag,'k2t.darkweb')
@@ -91,4 +91,34 @@ console.log('23 -> 33 append-only upgrade, mocked AI review, multi-rule, cross-s
  assert.equal(out.disclosure,undefined)
  assert.ok(!JSON.stringify(out).includes('230 million'))
  console.log('Bank-specific DarkWebInformer report screened with attribution and no official disclosure.')
+}
+{
+ const exact=after.at(-1),mixed=after.find(r=>r.tag==='k2t.bankwire')
+ assert.equal(exact.tag,'k2t.by.BSCNews')
+ assert.match(exact.value,/^from:BSCNews \(.+\) -from:Bankruptexe -is:retweet -is:reply$/)
+ assert.match(exact.value,/cyberattacks/)
+ assert.match(exact.value,/transfer OR transfers/)
+ assert.match(exact.value,/limit OR limits/)
+ assert.match(exact.value,/exploit OR exploited/)
+ assert.doesNotMatch(exact.value,/price|bitcoin|market cap|giveaway/i)
+ assert.match(mixed.value,/from:BSCNews OR from:AimInvestments/)
+ const {exactByline,verifiedSource}=await import('../source-identity.mjs')
+ assert.equal(verifiedSource('bscnews'),'BSCNews')
+ assert.equal(verifiedSource('BSCNewsUpdate'),undefined)
+ assert.equal(exactByline([mixed.tag]),undefined)
+ assert.equal(exactByline([mixed.tag,exact.tag]),'BSCNews')
+ assert.equal(exactByline([exact.tag,'k2t.by.NBCNews']),undefined)
+ const now=Date.now()
+ const data={id:'2136680907277009266',text:'🇲🇾 ALERT: Malaysian bank CIMB has cut its default online transfer limit by 80% as cyberattacks spread.',created_at:new Date(now-5000).toISOString()}
+ const packet={data,matching_rules:[mixed,exact]}
+ verdict='NOTICE'
+ const code=await screen(desk,packet,now)
+ assert.equal(code,'NOTICE')
+ ingest(sql,packet,now,code,{text:'CIMB reportedly cut the default online transfer limit by 80%.',label:'alert',reason:'attribution'})
+ await flush(desk)
+ const lead=sent.find(r=>r.post===data.id)
+ assert.equal(lead.byline,'BSCNews')
+ assert.equal(lead.disclosure,undefined)
+ assert.equal(lead.reporter,undefined)
+ console.log('Exact BSCNews byline preserved alongside the shared rule, with no bank disclosure inferred.')
 }

@@ -2,6 +2,7 @@
 // Reserve the full page in both counters before making a billable request.
 const hour=3600000,page=10
 export const exclude=' -from:Bankruptexe'
+export const authorFields={expansions:'author_id','user.fields':'username,verified,verified_type'}
 export const fields='created_at,note_tweet,edit_history_tweet_ids,referenced_tweets,author_id,entities'
 export function skip(d,owner){
  return !d?.id||!!d.in_reply_to_user_id||d.referenced_tweets?.some(r=>['retweeted','replied_to'].includes(r.type))||
@@ -17,7 +18,8 @@ export function splitRule(value){
  return [parts.slice(0,mid),parts.slice(mid)].flatMap(a=>splitRule(value.slice(0,m.index)+'('+a.join(' OR ')+')'+value.slice(m.index+m[0].length)))
 }
 export function queries(rules){
- const priority=['bankwire','incident','transfers','press','news']
+ // The first recovery match claims the post. Preserve the exact author before broader queries.
+ const priority=['by.BSCNews','bankwire','incident','transfers','press','news']
  const rank=r=>{const i=priority.indexOf(r.tag.slice(4));return i<0?99:i}
  return [...rules].sort((a,b)=>rank(a)-rank(b)).flatMap(({tag,value})=>splitRule(value).map(query=>({tag,query})))
 }
@@ -44,7 +46,7 @@ export function connected(desk,filters,now=Date.now()){
   // An appended source gets one small lookback page. Existing gaps keep
   // their original positions and all reservations use the same two meters.
   const last=filters.at(-1)?.tag
-  const index=['k2t.networks','k2t.spectator','k2t.darkweb'].includes(last)?queries(filters).findIndex(r=>r.tag===last):-1
+  const index=['k2t.networks','k2t.spectator','k2t.darkweb','k2t.by.BSCNews'].includes(last)?queries(filters).findIndex(r=>r.tag===last):-1
   const before=filters.slice(0,-1)
   // The three byline filters extend the queue without replaying the feed.
   if(last==='k2t.access'&&old.version===JSON.stringify(before)){
@@ -53,6 +55,9 @@ export function connected(desk,filters,now=Date.now()){
   }else if(filters.length>3&&filters.slice(-3).every(r=>r.tag.startsWith('k2t.by.'))&&old.version===JSON.stringify(filters.slice(0,-3))){
    if(old.beat&&now-old.beat>12000)db.exec('INSERT INTO gaps VALUES(NULL,?,?,0,NULL,0)',Math.max(old.beat-10000,now-6*hour),now)
   }else if(index>=0&&old.version===JSON.stringify(before)){
+   // The new source is appended on the live stream but first in recovery.
+   // Point existing page tokens at the same query they were issued for.
+   if(last==='k2t.by.BSCNews')db.exec('UPDATE gaps SET idx=idx+1')
    db.exec('INSERT INTO gaps VALUES(NULL,?,?,?,NULL,2)',now-4*hour,now,index)
    if(old.beat&&now-old.beat>12000)db.exec('INSERT INTO gaps VALUES(NULL,?,?,0,NULL,0)',Math.max(old.beat-10000,now-6*hour),now)
   }else{
@@ -89,7 +94,7 @@ export async function recover(desk,opts,filters){
    const {query,tag}=queue[job.idx]
    const url=new URL('https://api.x.com/2/tweets/search/recent')
    const time=t=>new Date(Math.floor(t/1000)*1000).toISOString().replace('.000Z','Z')
-   url.search=new URLSearchParams({query,start_time:time(job.start),end_time:time(job.stop+1000),max_results:String(page),'tweet.fields':fields,...(job.token?{next_token:job.token}:{})})
+   url.search=new URLSearchParams({query,start_time:time(job.start),end_time:time(job.stop+1000),max_results:String(page),...authorFields,'tweet.fields':fields,...(job.token?{next_token:job.token}:{})})
    db.exec('INSERT INTO x_meter VALUES(?,?) ON CONFLICT(start) DO UPDATE SET n=n+excluded.n',opts.from,page)
    db.exec("UPDATE recovery SET used=used+?,requests=requests+1,state='searching'",page)
    let data,res,fault
@@ -112,7 +117,7 @@ export async function recover(desk,opts,filters){
     if(!eligible(desk,d)||seen.has(d.id)||!(Date.parse(d.created_at)>=now-6*hour&&Date.parse(d.created_at)<=job.stop+1000))continue
     seen.add(d.id)
     if(one(db,'SELECT 1 FROM screening WHERE post=?',d.id)||one(db,'SELECT 1 FROM x_leads WHERE post=?',d.id))continue
-    items.push({data:d,matching_rules:[{tag}]})
+    items.push({data:d,includes:data.includes,matching_rules:[{tag}]})
    }
    for(let k=0;k<items.length;k+=3)await Promise.all(items.slice(k,k+3).map(packet=>desk.review(packet,Date.now())))
    const token=data.meta.next_token

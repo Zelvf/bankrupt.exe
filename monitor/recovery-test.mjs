@@ -11,7 +11,7 @@ const sql={exec(q,...args){if(q.includes(';'))return db.exec(q)
  const rows=db.prepare(q).all(...args);return {toArray:()=>rows}}}
 initLeads(sql);initScreen(sql);initRelay(sql);initRecovery(sql)
 const filters=rules('pilot'),all=queries(filters),now=Date.now(),opts={from:now-10000000,until:null,cap:1000}
-assert.equal(filters.length,33)
+assert.equal(filters.length,34)
 assert.ok(filters.every(r=>r.value.includes(exclude)&&r.value.length<=1024))
 assert.ok(all.every(x=>x.query.includes(exclude)&&x.query.length<=512&&x.query.endsWith('-is:retweet -is:reply')))
 const d={sql,owner:'77',recoveryEnabled:true,env:{X_STREAM_BEARER:'test'}}
@@ -22,12 +22,12 @@ globalThis.fetch=async(url,params)=>{
   writes++
   const body=JSON.parse(params.body)
   if(body.add)active.push(...body.add.map((r,i)=>({...r,id:String(300+i)})))
-  else{assert.equal(active.length,66);active=active.filter(r=>!body.delete.ids.includes(r.id))}
+  else{assert.equal(active.length,68);active=active.filter(r=>!body.delete.ids.includes(r.id))}
  }
  return Response.json({data:active,meta:{result_count:active.length}})
 }
 await provision(d,'pilot');await provision(d,'pilot')
-assert.equal(writes,2);assert.equal(active.length,33);assert.ok(active.every(r=>r.value.includes(exclude)))
+assert.equal(writes,2);assert.equal(active.length,34);assert.ok(active.every(r=>r.value.includes(exclude)))
 const calls=[],alerts=[]
 const post=(id,text,author_id='9')=>({id:String(id),author_id,created_at:new Date(now-90000).toISOString(),text})
 d.env.ALERTS={async accept(items){alerts.push(...items);return {ack:items.map(x=>x.gid),privateReady:true,groupReady:true}}}
@@ -74,7 +74,7 @@ db.exec('UPDATE recovery SET retry=0; UPDATE x_meter SET n=967')
 globalThis.fetch=async()=>{requests++;throw Error('no reads permitted')}
 await recover(d,opts,filters);assert.equal(requests,2)
 assert.equal(summary(sql).state,'live allowance protected')
-console.log('33 live replacements, recovery, paging, duplicate suppression, own account, updates, rate limits and shared budget passed')
+console.log('34 live replacements, recovery, paging, duplicate suppression, own account, updates, rate limits and shared budget passed')
 
 db.exec('UPDATE recovery SET retry=0; UPDATE x_meter SET n=7')
 globalThis.fetch=async()=>{throw new DOMException('timeout','TimeoutError')}
@@ -98,3 +98,37 @@ assert.equal(summary(sql,Infinity).limit,null)
 assert.equal(summary(sql,Infinity).used,611)
 assert.equal(summary(sql,Infinity).state,'search unavailable TimeoutError')
 console.log('Ongoing gap recovery remains metered and honors network backoff.')
+
+// Migrate an active 33-rule listener. A broad match would otherwise claim
+// the post first, losing source metadata before the exact query runs.
+{
+ const prior=filters.slice(0,-1),before=queries(prior)
+ assert.equal(filters.at(-1).tag,'k2t.by.BSCNews')
+ assert.equal(all[0].tag,'k2t.by.BSCNews')
+ assert.deepEqual(all.slice(1),before)
+ db.exec('DELETE FROM gaps;UPDATE recovery SET retry=0,used=0;UPDATE x_meter SET n=0')
+ sql.exec('UPDATE recovery SET version=?,beat=?',JSON.stringify(prior),now-45000)
+ sql.exec("INSERT INTO gaps VALUES(NULL,?,?,2,'cursor',0)",now-3600000,now-60000)
+ connected(d,filters,now-40000)
+ connected(d,filters,now-39000)
+ const pending=sql.exec('SELECT * FROM gaps ORDER BY id').toArray()
+ assert.equal(pending.length,2)
+ assert.equal(pending[0].token,'cursor')
+ assert.deepEqual(all[pending[0].idx],before[2])
+ assert.equal(pending[1].initial,2)
+ assert.equal(pending[1].idx,0)
+ assert.equal(pending[1].stop-pending[1].start,4*3600000)
+ let received
+ d.review=async packet=>{received=packet}
+ globalThis.fetch=async url=>{
+  const u=new URL(url)
+  assert.equal(u.searchParams.get('query'),filters.at(-1).value)
+  assert.equal(u.searchParams.get('max_results'),'10')
+  return Response.json({data:[post(901,'CIMB cut the online transfer limit by 80%')],meta:{result_count:1,next_token:'no-second-page'}})
+ }
+ await recover(d,opts,filters)
+ assert.deepEqual(received.matching_rules,[{tag:'k2t.by.BSCNews'}])
+ assert.equal(summary(sql).used,1)
+ assert.deepEqual(sql.exec('SELECT * FROM gaps').toArray(),pending.slice(0,1))
+ console.log('33 -> 34 BSCNews migration preserves page tokens and uses one targeted lookback page.')
+}

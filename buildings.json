@@ -1,0 +1,2183 @@
+[
+ {
+  "name": "Bank of India",
+  "wiki": "https://en.wikipedia.org/wiki/Bank_of_India",
+  "credit": "Udaykumar PR",
+  "license": "CC BY 3.0",
+  "terms": "https://creativecommons.org/licenses/by/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:BKC_-_panoramio.jpg",
+  "latlng": [
+   19.055373,
+   72.851741
+  ],
+  "basis": "camera",
+  "type": "Headquarters",
+  "id": "0",
+  "city": "Mumbai",
+  "aliases": []
+ },
+ {
+  "name": "JPMorgan Chase",
+  "wiki": "https://en.wikipedia.org/wiki/JPMorgan_Chase",
+  "credit": "Jfendi",
+  "license": "CC BY-SA 4.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:270parkave_from_empirestate_03_14_2025_(cropped).jpg",
+  "latlng": [],
+  "basis": "camera",
+  "type": "Headquarters",
+  "id": "1",
+  "city": "New York",
+  "aliases": [
+   "JPMorgan",
+   "JP Morgan Chase"
+  ],
+  "cityCenter": [
+   40.754,
+   -73.976
+  ]
+ },
+ {
+  "name": "Bank of England",
+  "wiki": "https://en.wikipedia.org/wiki/Bank_of_England",
+  "credit": "acediscovery",
+  "license": "CC BY 4.0",
+  "terms": "https://creativecommons.org/licenses/by/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Bank-of-England.jpg",
+  "latlng": [
+   51.51389,
+   -0.08833
+  ],
+  "basis": "site",
+  "type": "Headquarters",
+  "id": "2",
+  "city": "London",
+  "aliases": []
+ },
+ {
+  "name": "Bank of France",
+  "wiki": "https://en.wikipedia.org/wiki/Bank_of_France",
+  "credit": "Boubloub",
+  "license": "CC0",
+  "terms": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "source": "https://commons.wikimedia.org/wiki/File:Paris_BdF.jpg",
+  "latlng": [
+   48.864478,
+   2.339289
+  ],
+  "basis": "site",
+  "type": "Bank building",
+  "id": "3",
+  "city": "Paris",
+  "aliases": [
+   "Banque de France"
+  ]
+ },
+ {
+  "name": "Bank of Italy",
+  "wiki": "https://en.wikipedia.org/wiki/Bank_of_Italy",
+  "credit": "Mister No",
+  "license": "CC BY 3.0",
+  "terms": "https://creativecommons.org/licenses/by/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Banca_d%27Italia_-_panoramio_(2).jpg",
+  "latlng": [
+   41.89722,
+   12.48889
+  ],
+  "basis": "site",
+  "type": "Headquarters",
+  "id": "4",
+  "city": "Rome",
+  "aliases": [
+   "Banca d’Italia"
+  ]
+ },
+ {
+  "name": "Bangladesh Bank",
+  "wiki": "https://en.wikipedia.org/wiki/Bangladesh_Bank",
+  "credit": "ASaber91",
+  "license": "CC BY 2.0",
+  "terms": "https://creativecommons.org/licenses/by/2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Bangladesh_Bank_(33398162476).jpg",
+  "latlng": [
+   23.7266,
+   90.4232
+  ],
+  "basis": "site",
+  "type": "Headquarters",
+  "id": "5",
+  "city": "Dhaka",
+  "aliases": [
+   "Central Bank (Bangladesh)"
+  ]
+ },
+ {
+  "name": "Bank of Montreal",
+  "wiki": "https://en.wikipedia.org/wiki/First_Canadian_Place",
+  "credit": "Arild Vågen",
+  "license": "CC BY-SA 4.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:First_Canadian_Place_August_2017_01.jpg",
+  "latlng": [
+   43.648778,
+   -79.381694
+  ],
+  "basis": "site",
+  "type": "Headquarters",
+  "id": "6",
+  "city": "Toronto",
+  "aliases": [
+   "BMO"
+  ]
+ },
+ {
+  "name": "Barclays",
+  "wiki": "https://en.wikipedia.org/wiki/One_Churchill_Place",
+  "credit": "Matt Brown",
+  "license": "CC BY 2.0",
+  "terms": "https://creativecommons.org/licenses/by/2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Barclays_Tower.jpg",
+  "latlng": [
+   51.50528,
+   -0.01444
+  ],
+  "basis": "site",
+  "type": "Headquarters",
+  "id": "7",
+  "city": "London",
+  "aliases": [
+   "Barclays Bank"
+  ]
+ },
+ {
+  "name": "Bank of Spain",
+  "wiki": "https://en.wikipedia.org/wiki/Bank_of_Spain",
+  "credit": "Luis García ( Zaqarbal )",
+  "license": "CC BY-SA 3.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Banco_de_Espa%C3%B1a_(Madrid)_06.jpg",
+  "latlng": [
+   40.41833,
+   -3.69472
+  ],
+  "basis": "site",
+  "type": "Headquarters",
+  "id": "8",
+  "city": "Madrid",
+  "aliases": [
+   "Central Bank (Spain)",
+   "Banco de España"
+  ]
+ },
+ {
+  "name": "Bank of Russia",
+  "wiki": "https://en.wikipedia.org/wiki/Bank_of_Russia",
+  "credit": "Ludvig14",
+  "license": "CC BY-SA 4.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Moscow_RussiaCentralBank_M00.jpg",
+  "latlng": [
+   55.76306,
+   37.62139
+  ],
+  "basis": "site",
+  "type": "Bank building",
+  "id": "9",
+  "city": "Moscow",
+  "aliases": [
+   "Central Bank (Russia)"
+  ]
+ },
+ {
+  "name": "Bank of Uganda",
+  "wiki": "https://en.wikipedia.org/wiki/Bank_of_Uganda",
+  "credit": "Yameliode",
+  "license": "CC BY 4.0",
+  "terms": "https://creativecommons.org/licenses/by/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Bank_of_Uganda.jpg",
+  "latlng": [],
+  "basis": "camera",
+  "type": "Bank building",
+  "id": "10",
+  "city": "Kampala",
+  "aliases": [],
+  "cityCenter": [
+   0.315,
+   32.582
+  ]
+ },
+ {
+  "name": "Bank of Baroda",
+  "wiki": "https://en.wikipedia.org/wiki/Bank_of_Baroda",
+  "credit": "Raghavan2010",
+  "license": "CC BY-SA 4.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Bank_of_Baroda_International_Banking_Branch_at_MG_Road,_Bengaluru_formerly_Vijaya_Bank_Head_Office_01.jpg",
+  "latlng": [
+   12.972625,
+   77.619211
+  ],
+  "basis": "camera",
+  "type": "Branch",
+  "id": "11",
+  "city": "Bengaluru",
+  "aliases": []
+ },
+ {
+  "name": "State Bank of India",
+  "wiki": "https://en.wikipedia.org/wiki/State_Bank_of_India",
+  "credit": "Ganesh Dhamodkar",
+  "license": "CC BY-SA 4.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:State_Bank_of_India_Corporate_Centre_Mumbai.jpg",
+  "latlng": [
+   18.927778,
+   72.825278
+  ],
+  "basis": "camera",
+  "type": "Headquarters",
+  "id": "12",
+  "city": "Mumbai",
+  "aliases": [
+   "SBI"
+  ]
+ },
+ {
+  "name": "Bank of Valletta",
+  "wiki": "https://en.wikipedia.org/wiki/Bank_of_Valletta",
+  "credit": "Continentaleurope",
+  "license": "CC BY-SA 4.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:BOV_headquarters_in_Santa_Venera_4.jpg",
+  "latlng": [
+   35.888906,
+   14.473358
+  ],
+  "basis": "camera",
+  "type": "Headquarters",
+  "id": "13",
+  "city": "Santa Venera",
+  "aliases": []
+ },
+ {
+  "name": "Deutsche Bank",
+  "wiki": "https://en.wikipedia.org/wiki/Deutsche_Bank_Twin_Towers",
+  "credit": "Kiefer. from Darmstadt , Germany",
+  "license": "CC BY-SA 2.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Deutsche_Bank_headquarters.jpg",
+  "latlng": [
+   50.11361,
+   8.66806
+  ],
+  "basis": "site",
+  "type": "Headquarters",
+  "id": "14",
+  "city": "Frankfurt",
+  "aliases": []
+ },
+ {
+  "name": "Tesco Bank",
+  "wiki": "https://en.wikipedia.org/wiki/Tesco_Bank",
+  "credit": "Graeme Yuill",
+  "license": "CC BY-SA 2.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Tesco_Bank_Offices_-_geograph.org.uk_-_5615718.jpg",
+  "latlng": [
+   55.930729,
+   -3.295927
+  ],
+  "basis": "camera",
+  "type": "Bank building",
+  "id": "15",
+  "city": "Edinburgh",
+  "aliases": []
+ },
+ {
+  "name": "Citigroup",
+  "wiki": "https://en.wikipedia.org/wiki/388_Greenwich_Street",
+  "credit": "Beyond My Ken",
+  "license": "CC BY-SA 4.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:388_Greenwich_Street_from_Battery_Park_City_North_Esplanade.jpg",
+  "latlng": [
+   40.720685,
+   -74.011036
+  ],
+  "basis": "site",
+  "type": "Headquarters",
+  "id": "16",
+  "city": "New York",
+  "aliases": []
+ },
+ {
+  "name": "Capital One",
+  "wiki": "https://en.wikipedia.org/wiki/Capital_One_Tower_%28Virginia%29",
+  "credit": "Jmswllms0",
+  "license": "CC BY-SA 4.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:CapitalOneHQ_body.jpg",
+  "latlng": [
+   38.92611,
+   -77.2125
+  ],
+  "basis": "site",
+  "type": "Headquarters",
+  "id": "18",
+  "city": "Tysons",
+  "aliases": []
+ },
+ {
+  "name": "Reserve Bank of India",
+  "wiki": "https://en.wikipedia.org/wiki/Reserve_Bank_of_India",
+  "credit": "Pinakpani",
+  "license": "CC BY-SA 4.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Tower_and_building_of_Reserve_Bank_of_India,_Mumbai_02.jpg",
+  "latlng": [],
+  "basis": "camera",
+  "type": "Branch",
+  "id": "19",
+  "city": "Mumbai",
+  "aliases": [
+   "RBI"
+  ],
+  "cityCenter": [
+   18.935,
+   72.834
+  ]
+ },
+ {
+  "name": "Woori Bank",
+  "wiki": "https://en.wikipedia.org/wiki/Woori_Bank",
+  "credit": "Magneta6006",
+  "license": "CC BY-SA 4.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Woori-Bank-headquarter.jpg",
+  "latlng": [],
+  "basis": "camera",
+  "type": "Headquarters",
+  "id": "21",
+  "city": "Seoul",
+  "aliases": [],
+  "cityCenter": [
+   37.56,
+   126.98
+  ]
+ },
+ {
+  "name": "Japan Post Bank",
+  "wiki": "https://en.wikipedia.org/wiki/Japan_Post_Bank",
+  "credit": "Akonnchiroll",
+  "license": "CC BY-SA 4.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Otemachi_Place_W.jpg",
+  "latlng": [
+   35.685953,
+   139.76625
+  ],
+  "basis": "camera",
+  "type": "Headquarters",
+  "id": "22",
+  "city": "Tokyo",
+  "aliases": []
+ },
+ {
+  "name": "Bank of America",
+  "wiki": "https://en.wikipedia.org/wiki/Bank_of_America",
+  "credit": "Fife Club / Nopira",
+  "license": "Public domain",
+  "terms": "",
+  "source": "https://commons.wikimedia.org/wiki/File:Bank_of_America_Corporate_Center.jpg",
+  "latlng": [],
+  "basis": "camera",
+  "type": "Headquarters",
+  "id": "23",
+  "city": "Charlotte",
+  "aliases": [],
+  "cityCenter": [
+   35.227,
+   -80.842
+  ]
+ },
+ {
+  "name": "National Australia Bank",
+  "wiki": "https://en.wikipedia.org/wiki/National_Australia_Bank",
+  "credit": "Shkuru Afshar",
+  "license": "CC BY-SA 4.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:National_Australia_Bank_HQ_in_Melbourne_CBD.jpg",
+  "latlng": [
+   -37.814828,
+   144.962201
+  ],
+  "basis": "camera",
+  "type": "Headquarters",
+  "id": "24",
+  "city": "Melbourne",
+  "aliases": [
+   "NAB"
+  ]
+ },
+ {
+  "name": "Industrial and Commercial Bank of China",
+  "wiki": "https://en.wikipedia.org/wiki/Industrial_and_Commercial_Bank_of_China",
+  "credit": "Boubloub",
+  "license": "CC0",
+  "terms": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "source": "https://commons.wikimedia.org/wiki/File:ICBC_ChanganAVe.jpg",
+  "latlng": [
+   39.9055,
+   116.356833
+  ],
+  "basis": "camera",
+  "type": "Headquarters",
+  "id": "25",
+  "city": "Beijing",
+  "aliases": [
+   "ICBC",
+   "Industrial and Commercial Bank of China (ICBC)"
+  ]
+ },
+ {
+  "name": "China Merchants Bank",
+  "wiki": "https://en.wikipedia.org/wiki/China_Merchants_Bank",
+  "credit": "Charlie fong",
+  "license": "CC BY-SA 4.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:CMB_Tower_in_Shenzhen2021.jpg",
+  "latlng": [
+   22.537917,
+   114.01705
+  ],
+  "basis": "camera",
+  "type": "Headquarters",
+  "id": "26",
+  "city": "Shenzhen",
+  "aliases": []
+ },
+ {
+  "name": "Truist Financial",
+  "wiki": "https://en.wikipedia.org/wiki/Truist_Center",
+  "credit": "City Dweller 2",
+  "license": "CC BY-SA 4.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Truist_Center_Sign.jpg",
+  "latlng": [
+   35.227572,
+   -80.840803
+  ],
+  "basis": "site",
+  "type": "Headquarters",
+  "id": "28",
+  "city": "Charlotte",
+  "aliases": [
+   "Truist Bank"
+  ]
+ },
+ {
+  "name": "Banco Santander",
+  "wiki": "https://en.wikipedia.org/wiki/Banco_Santander",
+  "credit": "Dagane",
+  "license": "CC BY 3.0",
+  "terms": "https://creativecommons.org/licenses/by/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Sedesocialsantander.jpg",
+  "latlng": [],
+  "basis": "camera",
+  "type": "Headquarters",
+  "id": "29",
+  "city": "Santander",
+  "aliases": [
+   "Santander"
+  ],
+  "cityCenter": [
+   43.46,
+   -3.806
+  ]
+ },
+ {
+  "name": "Bank of Maharashtra",
+  "wiki": "https://en.wikipedia.org/wiki/Bank_of_Maharashtra",
+  "credit": "Rohanpawar1812",
+  "license": "CC BY-SA 4.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Bank_of_Maharashtra_,_Bajirao_Road.jpg",
+  "latlng": [
+   18.5138,
+   73.85402
+  ],
+  "basis": "camera",
+  "type": "Branch",
+  "id": "30",
+  "city": "Pune",
+  "aliases": []
+ },
+ {
+  "name": "Indian Bank",
+  "wiki": "https://en.wikipedia.org/wiki/Indian_Bank",
+  "credit": "Pselvaganapathy",
+  "license": "CC BY-SA 3.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:MNP-Chettipet-Indian-Bank.jpg",
+  "latlng": [],
+  "basis": "camera",
+  "type": "Branch",
+  "id": "31",
+  "city": "Puducherry",
+  "aliases": [],
+  "cityCenter": [
+   11.93,
+   79.8
+  ]
+ },
+ {
+  "name": "Crédit Agricole",
+  "wiki": "https://en.wikipedia.org/wiki/Cr%C3%A9dit_Agricole",
+  "credit": "Alexia Durand",
+  "license": "CC0",
+  "terms": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "source": "https://commons.wikimedia.org/wiki/File:Si%C3%A8ge_du_Cr%C3%A9dit_Agricole.jpg",
+  "latlng": [],
+  "basis": "camera",
+  "type": "Headquarters",
+  "id": "32",
+  "city": "Montrouge",
+  "aliases": [],
+  "cityCenter": [
+   48.817,
+   2.32
+  ]
+ },
+ {
+  "name": "Bank of Estonia",
+  "wiki": "https://en.wikipedia.org/wiki/Bank_of_Estonia",
+  "credit": "Villem Lüüs",
+  "license": "CC BY-SA 3.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Eesti_Panga_peahoone_20101103_Ahsoous.JPG",
+  "latlng": [
+   59.432778,
+   24.749167
+  ],
+  "basis": "site",
+  "type": "Headquarters",
+  "id": "34",
+  "city": "Tallinn",
+  "aliases": [
+   "Central Bank of Estonia",
+   "Eesti Pank"
+  ]
+ },
+ {
+  "name": "Central Bank of Iran",
+  "wiki": "https://en.wikipedia.org/wiki/Central_Bank_of_Iran",
+  "credit": "GTVM92",
+  "license": "CC BY-SA 4.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Bank_Markazi_Tower_0204.jpg",
+  "latlng": [
+   35.75811,
+   51.435209
+  ],
+  "basis": "site",
+  "type": "Headquarters",
+  "id": "36",
+  "city": "Tehran",
+  "aliases": [
+   "Central Bank (Iran)"
+  ]
+ },
+ {
+  "name": "Bank of Japan",
+  "wiki": "https://en.wikipedia.org/wiki/Bank_of_Japan",
+  "credit": "Wiiii",
+  "license": "CC BY-SA 3.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Bank_of_Japan_2010.jpg",
+  "latlng": [
+   35.6861,
+   139.7715
+  ],
+  "basis": "site",
+  "type": "Headquarters",
+  "id": "37",
+  "city": "Tokyo",
+  "aliases": []
+ },
+ {
+  "name": "European Investment Bank",
+  "wiki": "https://en.wikipedia.org/wiki/European_Investment_Bank",
+  "credit": "Caroline Martin",
+  "license": "CC BY-SA 3.0 igo",
+  "terms": "https://creativecommons.org/licenses/by-sa/3.0/igo/deed.en",
+  "source": "https://commons.wikimedia.org/wiki/File:European_Investment_Bank_Headquarter_Building.jpg",
+  "latlng": [],
+  "basis": "camera",
+  "type": "Headquarters",
+  "id": "39",
+  "city": "Luxembourg",
+  "aliases": [
+   "European Investment Bank (EIB)"
+  ],
+  "cityCenter": [
+   49.62,
+   6.14
+  ]
+ },
+ {
+  "name": "Commonwealth Bank",
+  "wiki": "https://en.wikipedia.org/wiki/Commonwealth_Bank",
+  "credit": "MDRX1",
+  "license": "CC BY 2.0",
+  "terms": "https://creativecommons.org/licenses/by/2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Tumbalong_Park_DSC08472_(cropped).jpg",
+  "latlng": [],
+  "basis": "camera",
+  "type": "Headquarters",
+  "id": "40",
+  "city": "Sydney",
+  "aliases": [],
+  "cityCenter": [
+   -33.87,
+   151.2
+  ]
+ },
+ {
+  "name": "Central Bank of Chile",
+  "wiki": "https://en.wikipedia.org/wiki/Central_Bank_of_Chile",
+  "credit": "Carlos yo",
+  "license": "CC BY 3.0",
+  "terms": "https://creativecommons.org/licenses/by/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:BancoCentralChile.JPG",
+  "latlng": [
+   -33.44111,
+   -70.65278
+  ],
+  "basis": "site",
+  "type": "Headquarters",
+  "id": "41",
+  "city": "Santiago",
+  "aliases": [
+   "Central Bank (Chile)"
+  ]
+ },
+ {
+  "name": "Bank of Canada",
+  "wiki": "https://en.wikipedia.org/wiki/Bank_of_Canada",
+  "credit": "方畢可",
+  "license": "CC0",
+  "terms": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "source": "https://commons.wikimedia.org/wiki/File:Bank_of_Canada_Facade.jpg",
+  "latlng": [
+   45.42088,
+   -75.702968
+  ],
+  "basis": "site",
+  "type": "Headquarters",
+  "id": "42",
+  "city": "Ottawa",
+  "aliases": []
+ },
+ {
+  "name": "Bank of China",
+  "wiki": "https://en.wikipedia.org/wiki/Bank_of_China",
+  "credit": "N509FZ",
+  "license": "CC BY-SA 4.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:BOC_Headquarters_at_Xidan_(20171123140827).jpg",
+  "latlng": [],
+  "basis": "camera",
+  "type": "Headquarters",
+  "id": "43",
+  "city": "Beijing",
+  "aliases": [],
+  "cityCenter": [
+   39.91,
+   116.37
+  ]
+ },
+ {
+  "name": "Bank Sepah",
+  "wiki": "https://en.wikipedia.org/wiki/Bank_Sepah",
+  "credit": "GTVM92",
+  "license": "CC BY-SA 4.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Sepah_Bank_Central_Building_2.jpg",
+  "latlng": [
+   35.745331,
+   51.420239
+  ],
+  "basis": "camera",
+  "type": "Headquarters",
+  "id": "45",
+  "city": "Tehran",
+  "aliases": []
+ },
+ {
+  "name": "Huntington Bancshares",
+  "wiki": "https://en.wikipedia.org/wiki/Huntington_Bancshares",
+  "credit": "Ɱ",
+  "license": "CC BY-SA 4.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Columbus_Huntington_Center.jpg",
+  "latlng": [
+   39.961153,
+   -83.000594
+  ],
+  "basis": "site",
+  "type": "Headquarters",
+  "id": "46",
+  "city": "Columbus",
+  "aliases": [
+   "Huntington Bank"
+  ]
+ },
+ {
+  "name": "TD Bank Group",
+  "wiki": "https://en.wikipedia.org/wiki/Toronto-Dominion_Centre",
+  "credit": "Alexpankratz",
+  "license": "Public domain",
+  "terms": "",
+  "source": "https://commons.wikimedia.org/wiki/File:Mies_van_der_rohe_3-6-2006.jpg",
+  "latlng": [
+   43.6479,
+   -79.3808
+  ],
+  "basis": "site",
+  "type": "Bank building",
+  "id": "47",
+  "city": "Toronto",
+  "aliases": [
+   "TD Bank"
+  ]
+ },
+ {
+  "name": "BancoEstado",
+  "wiki": "https://en.wikipedia.org/wiki/BancoEstado",
+  "credit": "Carlos Figueroa",
+  "license": "CC BY-SA 4.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Casa_matriz_del_Banco_Estado,_Santiago_20230312.jpg",
+  "latlng": [
+   -33.443612,
+   -70.652476
+  ],
+  "basis": "camera",
+  "type": "Headquarters",
+  "id": "48",
+  "city": "Santiago",
+  "aliases": [
+   "Banco Estado"
+  ]
+ },
+ {
+  "name": "Caixa Geral de Depósitos",
+  "wiki": "https://en.wikipedia.org/wiki/Caixa_Geral_de_Dep%C3%B3sitos",
+  "credit": "Yusuke Kawasaki from Tokyo, Japan",
+  "license": "CC BY 2.0",
+  "terms": "https://creativecommons.org/licenses/by/2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Caixa_Geral_de_Dep%C3%B3sitos_(CGD)_(3779646223).jpg",
+  "latlng": [],
+  "basis": "camera",
+  "type": "Former headquarters",
+  "id": "49",
+  "city": "Lisbon",
+  "aliases": [],
+  "cityCenter": [
+   38.73,
+   -9.15
+  ]
+ },
+ {
+  "name": "Federal Reserve Bank of New York",
+  "wiki": "https://en.wikipedia.org/wiki/Federal_Reserve_Bank_of_New_York",
+  "credit": "Ajay Suresh",
+  "license": "CC BY 4.0",
+  "terms": "https://creativecommons.org/licenses/by/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Federal_Reserve_Bank_of_New_York_(55312936457).jpg",
+  "latlng": [
+   40.70861,
+   -74.00889
+  ],
+  "basis": "site",
+  "type": "Headquarters",
+  "id": "50",
+  "city": "New York",
+  "aliases": []
+ },
+ {
+  "name": "Central Bank of Nigeria",
+  "wiki": "https://en.wikipedia.org/wiki/Central_Bank_of_Nigeria",
+  "credit": "GodwinPaya",
+  "license": "CC BY-SA 4.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Central_Bank_of_Nigeria.jpg",
+  "latlng": [],
+  "basis": "camera",
+  "type": "Headquarters",
+  "id": "51",
+  "city": "Abuja",
+  "aliases": [],
+  "cityCenter": [
+   9.05,
+   7.49
+  ]
+ },
+ {
+  "name": "Bank of Korea",
+  "wiki": "https://en.wikipedia.org/wiki/Bank_of_Korea",
+  "credit": "Sean Young (@assanges)",
+  "license": "CC BY 4.0",
+  "terms": "https://creativecommons.org/licenses/by/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Bank_of_Korea_Museum_20240219.jpg",
+  "latlng": [
+   37.560917,
+   126.979606
+  ],
+  "basis": "camera",
+  "type": "Bank museum",
+  "id": "53",
+  "city": "Seoul",
+  "aliases": []
+ },
+ {
+  "name": "Shinsei Bank",
+  "wiki": "https://en.wikipedia.org/wiki/Shinsei_Bank",
+  "credit": "Asanagi",
+  "license": "CC0",
+  "terms": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "source": "https://commons.wikimedia.org/wiki/File:Nihonbashi_Muromachi_Nomura_Building_2012-10-08.JPG",
+  "latlng": [],
+  "basis": "camera",
+  "type": "Bank building",
+  "id": "55",
+  "city": "Tokyo",
+  "aliases": [
+   "SBI Shinsei Bank"
+  ],
+  "cityCenter": [
+   35.69,
+   139.77
+  ]
+ },
+ {
+  "name": "Intesa Sanpaolo",
+  "wiki": "https://en.wikipedia.org/wiki/Grattacielo_Intesa_Sanpaolo",
+  "credit": "Zairon",
+  "license": "CC BY-SA 4.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Torino_Mole_Antonelliana_Vista_sul_il_Grattaciello_di_Intesa_Sanpaolo_2.jpg",
+  "latlng": [
+   45.06944,
+   7.66278
+  ],
+  "basis": "site",
+  "type": "Headquarters",
+  "id": "56",
+  "city": "Turin",
+  "aliases": []
+ },
+ {
+  "name": "Alfa-Bank",
+  "wiki": "https://en.wikipedia.org/wiki/Alfa-Bank",
+  "credit": "Brateevsky",
+  "license": "CC BY-SA 4.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:%D0%90%D0%BB%D1%8C%D1%84%D0%B0-%D0%91%D0%B0%D0%BD%D0%BA,_%D0%9C%D0%BE%D1%81%D0%BA%D0%B2%D0%B0,_%D0%BF%D1%80%D0%BE%D1%81%D0%BF%D0%B5%D0%BA%D1%82_%D0%90%D0%BD%D0%B4%D1%80%D0%BE%D0%BF%D0%BE%D0%B2%D0%B0,_%D0%B4%D0%BE%D0%BC_18_%D0%BA%D0%BE%D1%80%D0%BF%D1%83%D1%81_3_(30.05.2022).jpg",
+  "latlng": [
+   55.694405,
+   37.663274
+  ],
+  "basis": "camera",
+  "type": "Bank building",
+  "id": "57",
+  "city": "Moscow",
+  "aliases": []
+ },
+ {
+  "name": "Korea Development Bank",
+  "wiki": "https://en.wikipedia.org/wiki/Korea_Development_Bank",
+  "credit": "Swp307",
+  "license": "CC BY-SA 4.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:KDB_HQ.jpg",
+  "latlng": [],
+  "basis": "camera",
+  "type": "Headquarters",
+  "id": "61",
+  "city": "Seoul",
+  "aliases": [],
+  "cityCenter": [
+   37.53,
+   126.92
+  ]
+ },
+ {
+  "name": "HSBC",
+  "wiki": "https://en.wikipedia.org/wiki/8_Canada_Square",
+  "credit": "",
+  "license": "CC BY-SA 4.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:8-Canada-Square_(cropped).jpg",
+  "latlng": [
+   51.50528,
+   -0.017389
+  ],
+  "basis": "site",
+  "type": "Headquarters",
+  "id": "64",
+  "city": "London",
+  "aliases": [
+   "HSBC Holdings"
+  ]
+ },
+ {
+  "name": "Standard Chartered",
+  "wiki": "https://en.wikipedia.org/wiki/Standard_Chartered",
+  "credit": "Shkuru Afshar",
+  "license": "CC BY-SA 4.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Standard_Chartered_headquarters_in_London-Front_view.jpg",
+  "latlng": [
+   51.516671,
+   -0.090814
+  ],
+  "basis": "camera",
+  "type": "Headquarters",
+  "id": "66",
+  "city": "London",
+  "aliases": [
+   "Standard Chartered Bank"
+  ]
+ },
+ {
+  "name": "Bank of Portugal",
+  "wiki": "https://en.wikipedia.org/wiki/Bank_of_Portugal",
+  "credit": "Jsobral",
+  "license": "CC BY-SA 3.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Banco_de_Portugal_-_Sede.jpg",
+  "latlng": [
+   38.708729,
+   -9.138148
+  ],
+  "basis": "site",
+  "type": "Headquarters",
+  "id": "67",
+  "city": "Lisbon",
+  "aliases": [
+   "Banco de Portugal"
+  ]
+ },
+ {
+  "name": "Danmarks Nationalbank",
+  "wiki": "https://en.wikipedia.org/wiki/Danmarks_Nationalbank",
+  "credit": "Mahlum",
+  "license": "Public domain",
+  "terms": "",
+  "source": "https://commons.wikimedia.org/wiki/File:Danmarks_Nationalbank.jpg",
+  "latlng": [],
+  "basis": "camera",
+  "type": "Bank building",
+  "id": "68",
+  "city": "Copenhagen",
+  "aliases": [
+   "National Bank (Denmark)"
+  ],
+  "cityCenter": [
+   55.677,
+   12.59
+  ]
+ },
+ {
+  "name": "SouthState Bank",
+  "wiki": "https://en.wikipedia.org/wiki/SouthState_Bank",
+  "credit": "Harrison Keely",
+  "license": "CC BY 4.0",
+  "terms": "https://creativecommons.org/licenses/by/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:A_SouthState_Bank_in_Hiawassee,_Georgia.jpg",
+  "latlng": [
+   34.9478,
+   -83.756028
+  ],
+  "basis": "camera",
+  "type": "Branch",
+  "id": "69",
+  "city": "Hiawassee",
+  "aliases": []
+ },
+ {
+  "name": "European Central Bank",
+  "wiki": "https://en.wikipedia.org/wiki/European_Central_Bank",
+  "credit": "Kiefer. from Frankfurt, Germany",
+  "license": "CC BY-SA 2.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Europ%C3%A4ische_Zentralbank_-_European_Central_Bank_(19190136328)_(cropped).jpg",
+  "latlng": [
+   50.1089,
+   8.7034
+  ],
+  "basis": "site",
+  "type": "Headquarters",
+  "id": "71",
+  "city": "Frankfurt",
+  "aliases": [
+   "ECB"
+  ]
+ },
+ {
+  "name": "National Bank of Ukraine",
+  "wiki": "https://en.wikipedia.org/wiki/National_Bank_of_Ukraine",
+  "credit": "Julia Berezovska",
+  "license": "CC BY-SA 4.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:National_Bank_of_Ukraine_new.jpg",
+  "latlng": [
+   50.44722,
+   30.53111
+  ],
+  "basis": "site",
+  "type": "Headquarters",
+  "id": "72",
+  "city": "Kyiv",
+  "aliases": []
+ },
+ {
+  "name": "IDFC First Bank",
+  "wiki": "https://en.wikipedia.org/wiki/IDFC_First_Bank",
+  "credit": "IDFC First Bank Photos",
+  "license": "CC BY-SA 2.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:IDFC_First_Bank_headquarters.jpg",
+  "latlng": [],
+  "basis": "camera",
+  "type": "Headquarters",
+  "id": "75",
+  "city": "Mumbai",
+  "aliases": [],
+  "cityCenter": [
+   19.06,
+   72.86
+  ]
+ },
+ {
+  "name": "Axis Bank",
+  "wiki": "https://en.wikipedia.org/wiki/Axis_Bank",
+  "credit": "Christopher J. Fynn",
+  "license": "CC BY-SA 4.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Axis_Bank,_Temple_Road,_Mysore.jpg",
+  "latlng": [
+   12.32446,
+   76.631308
+  ],
+  "basis": "camera",
+  "type": "Branch",
+  "id": "76",
+  "city": "Mysuru",
+  "aliases": []
+ },
+ {
+  "name": "HDFC Bank",
+  "wiki": "https://en.wikipedia.org/wiki/HDFC_Bank",
+  "credit": "Adbh266",
+  "license": "CC BY-SA 4.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:HDFC_Bank.jpg",
+  "latlng": [],
+  "basis": "camera",
+  "type": "Branch",
+  "id": "77",
+  "city": "Hyderabad",
+  "aliases": [],
+  "cityCenter": [
+   17.4,
+   78.47
+  ]
+ },
+ {
+  "name": "ICICI Bank",
+  "wiki": "https://en.wikipedia.org/wiki/ICICI_Bank",
+  "credit": "",
+  "license": "CC BY 3.0",
+  "terms": "https://creativecommons.org/licenses/by/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Icici-bandra_kurla_complex.jpg",
+  "latlng": [],
+  "basis": "camera",
+  "type": "Headquarters",
+  "id": "78",
+  "city": "Mumbai",
+  "aliases": [],
+  "cityCenter": [
+   19.06,
+   72.86
+  ]
+ },
+ {
+  "name": "Resona Bank",
+  "wiki": "https://en.wikipedia.org/wiki/Resona_Holdings",
+  "credit": "J o",
+  "license": "CC BY-SA 3.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/3.0/",
+  "source": "https://commons.wikimedia.org/wiki/File:Resona-Bank-hq-01.jpg",
+  "latlng": [],
+  "basis": "camera",
+  "type": "Headquarters",
+  "id": "79",
+  "city": "Osaka",
+  "aliases": [
+   "Resona Bank"
+  ],
+  "cityCenter": [
+   34.68,
+   135.5
+  ]
+ },
+ {
+  "name": "Banco de Chile",
+  "wiki": "https://en.wikipedia.org/wiki/Banco_de_Chile",
+  "credit": "Carlos yo",
+  "license": "CC BY-SA 4.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Banco_de_Chile.jpg",
+  "latlng": [],
+  "basis": "camera",
+  "type": "Headquarters",
+  "id": "81",
+  "city": "Santiago",
+  "aliases": [],
+  "cityCenter": [
+   -33.44,
+   -70.65
+  ]
+ },
+ {
+  "name": "Central Bank of Libya",
+  "wiki": "https://en.wikipedia.org/wiki/Central_Bank_of_Libya",
+  "credit": "weisserstier from Wien, Austria",
+  "license": "CC BY 2.0",
+  "terms": "https://creativecommons.org/licenses/by/2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Central_Bank_of_Libya.jpg",
+  "latlng": [],
+  "basis": "camera",
+  "type": "Bank building",
+  "id": "84",
+  "city": "Tripoli",
+  "aliases": [],
+  "cityCenter": [
+   32.89,
+   13.19
+  ]
+ },
+ {
+  "name": "Santander UK",
+  "wiki": "https://en.wikipedia.org/wiki/Santander_UK",
+  "credit": "Elliott Brown from Birmingham, United Kingdom",
+  "license": "CC BY 2.0",
+  "terms": "https://creativecommons.org/licenses/by/2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:2_Triton_Square,_London_-_Santander.jpg",
+  "latlng": [
+   51.524972,
+   -0.139818
+  ],
+  "basis": "camera",
+  "type": "Bank building",
+  "id": "87",
+  "city": "London",
+  "aliases": []
+ },
+ {
+  "name": "Hong Kong and Shanghai Banking Corporation",
+  "wiki": "https://en.wikipedia.org/wiki/HSBC_Main_Building%2C_Hong_Kong",
+  "credit": "WiNG",
+  "license": "CC BY 3.0",
+  "terms": "https://creativecommons.org/licenses/by/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:HK_HSBC_Main_Building_2008.jpg",
+  "latlng": [
+   22.28,
+   114.15944
+  ],
+  "basis": "site",
+  "type": "Bank building",
+  "id": "88",
+  "city": "Hong Kong",
+  "aliases": [
+   "HSBC Hong Kong"
+  ]
+ },
+ {
+  "name": "Banco del Austro",
+  "wiki": "https://www.bancodelaustro.com/",
+  "credit": "Ployol",
+  "license": "CC BY-SA 4.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Sede_banco_en_Cuenca.jpg",
+  "latlng": [],
+  "basis": "camera",
+  "type": "Bank building",
+  "id": "412",
+  "city": "Cuenca",
+  "aliases": [],
+  "cityCenter": [
+   -2.9,
+   -79.0
+  ]
+ },
+ {
+  "name": "International Bank of Commerce",
+  "wiki": "https://www.ibc.com/",
+  "credit": "Jorgeelopezk",
+  "license": "CC BY 4.0",
+  "terms": "https://creativecommons.org/licenses/by/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:IBC_Bank_corporate_headquarters.jpg",
+  "latlng": [],
+  "basis": "camera",
+  "type": "Headquarters",
+  "id": "401",
+  "city": "Laredo",
+  "aliases": [
+   "IBC Bank"
+  ],
+  "cityCenter": [
+   27.51,
+   -99.5
+  ]
+ },
+ {
+  "name": "Flagstar Bank",
+  "wiki": "https://www.flagstar.com/",
+  "credit": "Tdorante10",
+  "license": "CC BY-SA 4.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Union_Tpke_Springfield_Bl_td_(2025-05-11)_03b_-_Flagstar_Bank_(224-04_Union_Turnpike).jpg",
+  "latlng": [
+   40.735786,
+   -73.746555
+  ],
+  "basis": "camera",
+  "type": "Branch",
+  "id": "402",
+  "city": "New York",
+  "aliases": []
+ },
+ {
+  "name": "Banco Caja Social",
+  "wiki": "https://www.bancocajasocial.com/",
+  "credit": "EEIM",
+  "license": "CC BY-SA 3.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Banco_Caja_Social_CL_100_Bogot%C3%A1.jpg",
+  "latlng": [],
+  "basis": "camera",
+  "type": "Branch",
+  "id": "403",
+  "city": "Bogotá",
+  "aliases": [],
+  "cityCenter": [
+   4.66,
+   -74.08
+  ]
+ },
+ {
+  "name": "Interbank",
+  "wiki": "https://es.wikipedia.org/wiki/Edificio_Interbank",
+  "credit": "Peruwikila",
+  "license": "CC BY-SA 4.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Torre_Interbank,_Lima.jpg",
+  "latlng": [
+   -12.089451,
+   -77.022704
+  ],
+  "basis": "site",
+  "type": "Headquarters",
+  "id": "404",
+  "city": "Lima",
+  "aliases": [
+   "Banco Internacional del Perú"
+  ]
+ },
+ {
+  "name": "Banpará",
+  "wiki": "https://www.banpara.b.br/",
+  "credit": "Roberto de vasconcel…",
+  "license": "CC BY-SA 3.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Banpar%C3%A1_-_panoramio.jpg",
+  "latlng": [
+   -1.474392,
+   -48.492638
+  ],
+  "basis": "camera",
+  "type": "Bank building",
+  "id": "406",
+  "city": "Belém",
+  "aliases": [
+   "Banco do Estado do Pará"
+  ]
+ },
+ {
+  "name": "Western Alliance Bank",
+  "wiki": "https://www.westernalliancebancorporation.com/about-us/locations",
+  "credit": "davidpinter",
+  "license": "CC BY 3.0",
+  "terms": "https://creativecommons.org/licenses/by/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Alliance_Building,_Copper_Square,_Downtown_Phoenix,_Arizona_-_panoramio.jpg",
+  "latlng": [
+   33.449065,
+   -112.072323
+  ],
+  "basis": "camera",
+  "type": "Headquarters",
+  "id": "408",
+  "city": "Phoenix",
+  "aliases": []
+ },
+ {
+  "credit": "밥풀떼기",
+  "license": "CC BY-SA 4.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Standard_Chartered_Che-il_building.jpg",
+  "latlng": [],
+  "basis": "city",
+  "name": "Standard Chartered Bank Korea",
+  "id": "302",
+  "wiki": "https://ko.wikipedia.org/wiki/%ED%95%9C%EA%B5%AD%EC%8A%A4%ED%83%A0%EB%8B%A4%EB%93%9C%EC%B0%A8%ED%83%80%EB%93%9C%EC%9D%80%ED%96%89",
+  "city": "Seoul",
+  "type": "Headquarters",
+  "aliases": [
+   "SC First Bank",
+   "Standard Chartered Korea"
+  ],
+  "cityCenter": [
+   37.57,
+   126.98
+  ]
+ },
+ {
+  "credit": "Wpcpey",
+  "license": "CC BY-SA 4.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Hibiya_Park_Front_201806.jpg",
+  "latlng": [
+   35.67083,
+   139.75361
+  ],
+  "basis": "site",
+  "name": "Sony Bank",
+  "id": "303",
+  "wiki": "https://en.wikipedia.org/wiki/Sony_Bank",
+  "city": "Tokyo",
+  "type": "Headquarters building",
+  "aliases": []
+ },
+ {
+  "credit": "妖精書士",
+  "license": "CC BY-SA 3.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:ThinkPark.JPG",
+  "latlng": [
+   35.618434,
+   139.727748
+  ],
+  "basis": "site",
+  "name": "Lawson Bank",
+  "id": "304",
+  "wiki": "https://ja.wikipedia.org/wiki/%E3%83%AD%E3%83%BC%E3%82%BD%E3%83%B3%E9%8A%80%E8%A1%8C",
+  "city": "Tokyo",
+  "type": "Headquarters building",
+  "aliases": []
+ },
+ {
+  "credit": "アラツク",
+  "license": "CC BY-SA 4.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Headquarters_of_Hokkoku_Bank.JPG",
+  "latlng": [
+   36.579111,
+   136.644917
+  ],
+  "basis": "site",
+  "name": "Hokkoku Bank",
+  "id": "305",
+  "wiki": "https://ja.wikipedia.org/wiki/%E5%8C%97%E5%9C%8B%E9%8A%80%E8%A1%8C",
+  "city": "Kanazawa",
+  "type": "Headquarters",
+  "aliases": []
+ },
+ {
+  "credit": "玄史生",
+  "license": "CC BY-SA 3.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Far_Eastern_International_Bank_Taipei_Hsiang_Yang_Branch.jpg",
+  "latlng": [],
+  "basis": "city",
+  "name": "Far Eastern International Bank",
+  "id": "321",
+  "wiki": "https://zh.wikipedia.org/wiki/%E9%81%A0%E6%9D%B1%E5%9C%8B%E9%9A%9B%E5%95%86%E6%A5%AD%E9%8A%80%E8%A1%8C",
+  "city": "Taipei",
+  "type": "Hsiang Yang branch",
+  "aliases": [
+   "Far Eastern Bank",
+   "FEIB"
+  ],
+  "cityCenter": [
+   25.04,
+   121.52
+  ]
+ },
+ {
+  "credit": "Solomon203",
+  "license": "CC BY-SA 3.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Cathay_Financial_Center_20120712.jpg",
+  "latlng": [
+   25.039632,
+   121.569145
+  ],
+  "basis": "site",
+  "name": "Cathay United Bank",
+  "id": "312",
+  "wiki": "https://en.wikipedia.org/wiki/Cathay_United_Bank",
+  "city": "Taipei",
+  "type": "Headquarters building",
+  "aliases": []
+ },
+ {
+  "credit": "NFarras for Transport for Bandung",
+  "license": "CC BY-SA 4.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Angkot_Microbuses_in_Siliwangi_Street,_Cianjur.jpg",
+  "latlng": [],
+  "basis": "city",
+  "name": "Bank Syariah Indonesia",
+  "id": "313",
+  "wiki": "https://en.wikipedia.org/wiki/Bank_Syariah_Indonesia",
+  "city": "Cianjur",
+  "type": "Siliwangi branch",
+  "aliases": [
+   "BSI Indonesia"
+  ],
+  "cityCenter": [
+   -6.82,
+   107.14083
+  ]
+ },
+ {
+  "credit": "Basher Eyre / Geograph",
+  "license": "CC BY-SA 2.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:The_City-_go_west_young_man_(193)_-_geograph.org.uk_-_6352209.jpg",
+  "latlng": [
+   51.511699,
+   -0.087686
+  ],
+  "basis": "camera",
+  "name": "ICBC London",
+  "id": "501",
+  "city": "London",
+  "aliases": [
+   "ICBC (London) plc"
+  ],
+  "type": "Bank building",
+  "wiki": "https://www.icbc.com.cn/ICBC/EN/PersonalFinance/CrossborderFinancialServices/OverseasFinancialService/ICBCLondon/"
+ },
+ {
+  "credit": "JiriMatejicek",
+  "license": "CC BY-SA 3.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Praha_Dejvice_Evropska_17_Air_Bank.jpg",
+  "latlng": [
+   50.100057,
+   14.387857
+  ],
+  "basis": "camera",
+  "name": "Air Bank",
+  "id": "502",
+  "city": "Prague",
+  "aliases": [],
+  "type": "Branch",
+  "wiki": "https://www.airbank.cz/"
+ },
+ {
+  "credit": "Banca di Credito Cooperativo di Roma",
+  "license": "CC BY-SA 4.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:BCCRoma,_Headquarters,_Rome.jpg",
+  "latlng": [],
+  "basis": "camera",
+  "name": "Banca di Credito Cooperativo di Roma (BCC Roma)",
+  "id": "503",
+  "city": "Rome",
+  "aliases": [
+   "BCC Roma",
+   "Banca di Credito Cooperativo di Roma"
+  ],
+  "type": "Headquarters",
+  "wiki": "https://www.bccroma.it/",
+  "cityCenter": [
+   41.9,
+   12.49
+  ]
+ },
+ {
+  "credit": "Focale fixe / FJaffres",
+  "license": "CC BY-SA 4.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Si%C3%A8ge_du_Cr%C3%A9dit_Mutuel_Ark%C3%A9a_au_Relecq-Kerhuon.jpg",
+  "latlng": [],
+  "basis": "camera",
+  "name": "Crédit Mutuel Arkéa",
+  "id": "504",
+  "city": "Le Relecq-Kerhuon",
+  "aliases": [],
+  "type": "Headquarters",
+  "wiki": "https://www.arkea.com/",
+  "cityCenter": [
+   48.406,
+   -4.396
+  ]
+ },
+ {
+  "credit": "Chabe01",
+  "license": "CC BY-SA 4.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Banque_BRED_Place_G%C3%A9n%C3%A9ral_Leclerc_-_Fontenay-sous-Bois_(FR94)_-_2021-02-11_-_1.jpg",
+  "latlng": [
+   48.847064,
+   2.471339
+  ],
+  "basis": "camera",
+  "name": "BRED Banque Populaire",
+  "id": "521",
+  "city": "Fontenay-sous-Bois",
+  "aliases": [
+   "BRED"
+  ],
+  "type": "Branch",
+  "wiki": "https://www.bred.fr/"
+ },
+ {
+  "credit": "Vilensija",
+  "license": "CC BY-SA 3.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:%C5%A0iauli%C5%B3_bankas,_%C5%A0iauliai.jpg",
+  "latlng": [
+   55.929785,
+   23.317798
+  ],
+  "basis": "camera",
+  "name": "Artea Bank",
+  "id": "506",
+  "city": "Šiauliai",
+  "aliases": [
+   "Šiaulių bankas",
+   "Artea Bankas"
+  ],
+  "type": "Šiaulių bankas building",
+  "wiki": "https://www.artea.lt/en/about/artea-the-new-name-of-siauliu-bankas"
+ },
+ {
+  "credit": "Jean Housen",
+  "license": "CC BY-SA 4.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:20190922_204_waremme.jpg",
+  "latlng": [],
+  "basis": "camera",
+  "name": "Argenta",
+  "id": "516",
+  "city": "Waremme",
+  "aliases": [
+   "Argenta Bank"
+  ],
+  "type": "Branch",
+  "wiki": "https://www.argenta.be/",
+  "cityCenter": [
+   50.697,
+   5.255
+  ]
+ },
+ {
+  "credit": "Andy Mabbett",
+  "license": "CC BY-SA 3.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:La_Banque_Postale,_Rue_du_Faubourg_Saint-Martin,_Paris_-_Andy_Mabbett.JPG",
+  "latlng": [
+   48.8765,
+   2.36113
+  ],
+  "basis": "camera",
+  "name": "La Banque Postale",
+  "id": "508",
+  "city": "Paris",
+  "aliases": [],
+  "type": "Branch",
+  "wiki": "https://www.labanquepostale.fr/"
+ },
+ {
+  "credit": "Priwo",
+  "license": "CC BY-SA 3.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:BAWAG001.JPG",
+  "latlng": [
+   48.21002,
+   16.36842
+  ],
+  "basis": "camera",
+  "name": "BAWAG (easybank)",
+  "id": "509",
+  "city": "Vienna",
+  "aliases": [
+   "BAWAG",
+   "BAWAG P.S.K."
+  ],
+  "type": "BAWAG former headquarters",
+  "wiki": "https://www.bawag.at/"
+ },
+ {
+  "credit": "Ismael Olea",
+  "license": "CC BY 4.0",
+  "terms": "https://creativecommons.org/licenses/by/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Oficinas_centrales_de_Cajamar_001.jpg",
+  "latlng": [
+   36.836584,
+   -2.456143
+  ],
+  "basis": "camera",
+  "name": "Grupo Cooperativo Cajamar",
+  "id": "510",
+  "city": "Almería",
+  "aliases": [
+   "Cajamar",
+   "Cajamar Caja Rural"
+  ],
+  "type": "Bank building",
+  "wiki": "https://www.cajamar.es/"
+ },
+ {
+  "source": "https://commons.wikimedia.org/wiki/File:3_Giorgi_Leonidze_street,_Tbilisi.jpg",
+  "license": "CC BY-SA 4.0",
+  "credit": "Андрей Романенко",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "latlng": [],
+  "basis": "city",
+  "cityCenter": [
+   41.715,
+   44.79
+  ],
+  "id": "101",
+  "name": "National Bank of Georgia",
+  "city": "Tbilisi",
+  "type": "Former bank building",
+  "aliases": [
+   "National Bank (Georgia)"
+  ],
+  "wiki": "https://en.wikipedia.org/wiki/National_Bank_of_Georgia_%28country%29"
+ },
+ {
+  "source": "https://commons.wikimedia.org/wiki/File:%D0%93%D0%BB%D0%B0%D0%B2%D0%BD%D1%8B%D0%B9_%D0%BE%D1%84%D0%B8%D1%81_%D0%A0%D0%A1%D0%A5%D0%91_%D0%B2_%D0%9C%D0%BE%D1%81%D0%BA%D0%B2%D0%B0-%D1%81%D0%B8%D1%82%D0%B8.jpg",
+  "license": "CC0",
+  "credit": "TonyaFarelly",
+  "terms": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "latlng": [],
+  "basis": "city",
+  "cityCenter": [
+   55.75,
+   37.62
+  ],
+  "id": "102",
+  "name": "Russian Agricultural Bank",
+  "city": "Moscow",
+  "type": "Headquarters",
+  "aliases": [
+   "Rosselkhozbank"
+  ],
+  "wiki": "https://en.wikipedia.org/wiki/Russian_Agricultural_Bank"
+ },
+ {
+  "source": "https://commons.wikimedia.org/wiki/File:%D0%9C%D0%BE%D1%81%D0%BA%D0%BE%D0%B2%D1%81%D0%BA%D0%B8%D0%B9_%D0%BA%D1%80%D0%B5%D0%B4%D0%B8%D1%82%D0%BD%D1%8B%D0%B9_%D0%B1%D0%B0%D0%BD%D0%BA,_%D0%9B%D1%83%D0%BA%D0%BE%D0%B2_%D0%BF%D0%B5%D1%80%D0%B5%D1%83%D0%BB%D0%BE%D0%BA,_%D0%B4%D0%BE%D0%BC_2_(18.11.2023).jpg",
+  "license": "CC BY-SA 4.0",
+  "credit": "Brateevsky",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "latlng": [
+   55.768385,
+   37.632499
+  ],
+  "basis": "camera",
+  "id": "108",
+  "name": "Credit Bank of Moscow",
+  "city": "Moscow",
+  "type": "Head office",
+  "aliases": [
+   "Moscow Credit Bank"
+  ],
+  "wiki": "https://en.wikipedia.org/wiki/Credit_Bank_of_Moscow"
+ },
+ {
+  "source": "https://commons.wikimedia.org/wiki/File:Central_Bank_of_the_Republic_of_Turkey_Tower,_Istanbul..jpg",
+  "license": "CC BY-SA 4.0",
+  "credit": "Hello40339",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "latlng": [],
+  "basis": "city",
+  "cityCenter": [
+   41.01,
+   28.98
+  ],
+  "id": "110",
+  "name": "Central Bank of the Republic of Turkey",
+  "city": "Istanbul",
+  "type": "Headquarters",
+  "aliases": [
+   "Central Bank (Turkey)",
+   "Central Bank of Turkey"
+  ],
+  "wiki": "https://en.wikipedia.org/wiki/Central_Bank_of_the_Republic_of_Turkey"
+ },
+ {
+  "source": "https://commons.wikimedia.org/wiki/File:National_Bank_of_Egypt-2020.jpg",
+  "license": "CC BY-SA 4.0",
+  "credit": "Dr. Faris El-Gwely",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "latlng": [],
+  "basis": "city",
+  "cityCenter": [
+   30.04,
+   31.24
+  ],
+  "id": "111",
+  "name": "National Bank of Egypt",
+  "city": "Cairo",
+  "type": "Headquarters",
+  "aliases": [
+   "National Bank (Egypt)"
+  ],
+  "wiki": "https://en.wikipedia.org/wiki/National_Bank_of_Egypt"
+ },
+ {
+  "source": "https://commons.wikimedia.org/wiki/File:Eccles_Building_(26088200676).jpg",
+  "license": "Public domain",
+  "credit": "Federalreserve",
+  "terms": "https://commons.wikimedia.org/wiki/Help:Public_domain",
+  "latlng": [
+   38.89278,
+   -77.04583
+  ],
+  "basis": "site",
+  "id": "112",
+  "name": "Federal Reserve Board",
+  "city": "Washington, DC",
+  "type": "Eccles Building",
+  "aliases": [
+   "Federal Reserve Bank (United States)"
+  ],
+  "wiki": "https://en.wikipedia.org/wiki/Eccles_Building"
+ },
+ {
+  "source": "https://commons.wikimedia.org/wiki/File:Quay_Quarter_Tower,_Governor_Phillip_Tower,_Sydney,_2023,_03_(2).jpg",
+  "license": "CC BY-SA 4.0",
+  "credit": "Chris Olszewski",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "latlng": [
+   -33.861361,
+   151.209794
+  ],
+  "basis": "camera",
+  "id": "119",
+  "name": "AMP Bank",
+  "city": "Sydney",
+  "type": "AMP group headquarters",
+  "aliases": [
+   "AMP Limited"
+  ],
+  "wiki": "https://en.wikipedia.org/wiki/AMP_Bank"
+ },
+ {
+  "source": "https://commons.wikimedia.org/wiki/File:%E0%A6%AA%E0%A6%BE%E0%A6%9E%E0%A7%8D%E0%A6%9C%E0%A6%BE%E0%A6%AC_%E0%A6%93_%E0%A6%B8%E0%A6%BF%E0%A6%A8%E0%A7%8D%E0%A6%A7%E0%A7%81_%E0%A6%AC%E0%A7%8D%E0%A6%AF%E0%A6%BE%E0%A6%99%E0%A7%8D%E0%A6%95.jpg",
+  "license": "CC BY-SA 4.0",
+  "credit": "শরদিন্দু ভট্টাচার্য্য",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "latlng": [],
+  "basis": "country",
+  "cityCenter": [
+   20.0,
+   77.0
+  ],
+  "id": "120",
+  "name": "Punjab & Sind Bank",
+  "city": "India",
+  "type": "International banking branch",
+  "aliases": [
+   "Punjab and Sind Bank"
+  ],
+  "wiki": "https://en.wikipedia.org/wiki/Punjab_%26_Sind_Bank"
+ },
+ {
+  "source": "https://commons.wikimedia.org/wiki/File:ATM_of_Kotak_in_Shyambazar_01.jpg",
+  "license": "CC BY-SA 4.0",
+  "credit": "Indrajit Das",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "latlng": [
+   22.600758,
+   88.370567
+  ],
+  "basis": "camera",
+  "id": "122",
+  "name": "Kotak Mahindra Bank",
+  "city": "Kolkata",
+  "type": "Shyambazar ATM",
+  "aliases": [
+   "Kotak Bank"
+  ],
+  "wiki": "https://en.wikipedia.org/wiki/Kotak_Mahindra_Bank"
+ },
+ {
+  "source": "https://commons.wikimedia.org/wiki/File:Citibank_Chinatown.jpg",
+  "license": "CC BY-SA 3.0",
+  "credit": "Uris (English Wikipedia)",
+  "terms": "https://creativecommons.org/licenses/by-sa/3.0/",
+  "latlng": [],
+  "basis": "city",
+  "cityCenter": [
+   40.715,
+   -73.998
+  ],
+  "id": "126",
+  "name": "Citibank",
+  "city": "New York",
+  "type": "Chinatown branch",
+  "aliases": [],
+  "wiki": "https://en.wikipedia.org/wiki/Citibank"
+ },
+ {
+  "source": "https://commons.wikimedia.org/wiki/File:Hudson_Yards_from_Hudson_Commons_(95131p)_(30_Hudson_Yards).jpg",
+  "license": "CC BY-SA 4.0",
+  "credit": "Rhododendrites",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "latlng": [
+   40.754079,
+   -73.996095
+  ],
+  "basis": "camera",
+  "id": "127",
+  "name": "Wells Fargo",
+  "city": "New York",
+  "type": "Hudson Yards office",
+  "aliases": [],
+  "wiki": "https://en.wikipedia.org/wiki/Wells_Fargo"
+ },
+ {
+  "source": "https://commons.wikimedia.org/wiki/File:Frankfurt_Commerzbank_vom_Schaumainkai.jpg",
+  "license": "CC BY 3.0",
+  "credit": "Photo: Andreas Praefcke",
+  "terms": "https://creativecommons.org/licenses/by/3.0",
+  "latlng": [],
+  "basis": "city",
+  "cityCenter": [
+   50.11,
+   8.68
+  ],
+  "id": "128",
+  "name": "Commerzbank",
+  "city": "Frankfurt",
+  "type": "Headquarters",
+  "aliases": [],
+  "wiki": "https://en.wikipedia.org/wiki/Commerzbank"
+ },
+ {
+  "source": "https://commons.wikimedia.org/wiki/File:Bilbao_-_BBVA_(ex_Banco_de_Comercio)_2.jpg",
+  "license": "CC0",
+  "credit": "Zarateman",
+  "terms": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "latlng": [],
+  "basis": "city",
+  "cityCenter": [
+   43.26,
+   -2.94
+  ],
+  "id": "129",
+  "name": "BBVA",
+  "city": "Bilbao",
+  "type": "Bank building",
+  "aliases": [
+   "Banco Bilbao Vizcaya Argentaria"
+  ],
+  "wiki": "https://en.wikipedia.org/wiki/BBVA"
+ },
+ {
+  "source": "https://commons.wikimedia.org/wiki/File:Barcelona_6_2013.jpg",
+  "license": "CC BY 2.0",
+  "credit": "Bengt Nyman",
+  "terms": "https://creativecommons.org/licenses/by/2.0",
+  "latlng": [
+   41.387111,
+   2.1235
+  ],
+  "basis": "camera",
+  "id": "130",
+  "name": "CaixaBank",
+  "city": "Barcelona",
+  "type": "Bank building",
+  "aliases": [],
+  "wiki": "https://en.wikipedia.org/wiki/CaixaBank"
+ },
+ {
+  "source": "https://commons.wikimedia.org/wiki/File:Italiens12.jpg",
+  "license": "CC BY-SA 4.0",
+  "credit": "Boubloub",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "latlng": [
+   48.871747,
+   2.337986
+  ],
+  "basis": "camera",
+  "id": "131",
+  "name": "BNP Paribas",
+  "city": "Paris",
+  "type": "Registered office",
+  "aliases": [],
+  "wiki": "https://en.wikipedia.org/wiki/BNP_Paribas"
+ },
+ {
+  "source": "https://commons.wikimedia.org/wiki/File:BBsedeI-a.jpg",
+  "license": "Public domain",
+  "credit": "Alex Pereira",
+  "terms": "https://commons.wikimedia.org/wiki/Help:Public_domain",
+  "latlng": [],
+  "basis": "city",
+  "cityCenter": [
+   -15.79,
+   -47.88
+  ],
+  "id": "133",
+  "name": "Banco do Brasil",
+  "city": "Brasília",
+  "type": "Bank building",
+  "aliases": [],
+  "wiki": "https://en.wikipedia.org/wiki/Banco_do_Brasil"
+ },
+ {
+  "source": "https://commons.wikimedia.org/wiki/File:Arq088_01_15.jpg",
+  "license": "Public domain",
+  "credit": "Italo ferracciu",
+  "terms": "https://commons.wikimedia.org/wiki/Help:Public_domain",
+  "latlng": [],
+  "basis": "city",
+  "cityCenter": [
+   -23.55,
+   -46.63
+  ],
+  "id": "134",
+  "name": "Banco Itaú",
+  "city": "São Paulo",
+  "type": "Headquarters",
+  "aliases": [
+   "Itaú Unibanco"
+  ],
+  "wiki": "https://en.wikipedia.org/wiki/Ita%C3%BA_Unibanco"
+ },
+ {
+  "source": "https://commons.wikimedia.org/wiki/File:%C5%8Ctemachi_Tower.jpg",
+  "license": "CC BY-SA 4.0",
+  "credit": "Kakidai",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "latlng": [],
+  "basis": "city",
+  "cityCenter": [
+   35.68,
+   139.76
+  ],
+  "id": "137",
+  "name": "Mizuho Bank",
+  "city": "Tokyo",
+  "type": "Group headquarters",
+  "aliases": [],
+  "wiki": "https://en.wikipedia.org/wiki/Mizuho_Bank"
+ },
+ {
+  "source": "https://commons.wikimedia.org/wiki/File:SMBC_Head_Office_Building_2024.jpg",
+  "license": "CC BY-SA 4.0",
+  "credit": "Kakidai",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "latlng": [],
+  "basis": "city",
+  "cityCenter": [
+   35.68,
+   139.76
+  ],
+  "id": "138",
+  "name": "Sumitomo Mitsui Banking Corporation",
+  "city": "Tokyo",
+  "type": "Head office",
+  "aliases": [
+   "SMBC Bank"
+  ],
+  "wiki": "https://en.wikipedia.org/wiki/Sumitomo_Mitsui_Banking_Corporation"
+ },
+ {
+  "source": "https://commons.wikimedia.org/wiki/File:Moscow,_view_from_Shelepikhinsky_bridge_-_Belorussky_bridge,Sbercity_May_2025_04.jpg",
+  "license": "CC0",
+  "credit": "Retired electrician",
+  "terms": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "latlng": [],
+  "basis": "city",
+  "cityCenter": [
+   55.75,
+   37.62
+  ],
+  "id": "139",
+  "name": "Sberbank",
+  "city": "Moscow",
+  "type": "Bank building",
+  "aliases": [],
+  "wiki": "https://en.wikipedia.org/wiki/Sberbank"
+ },
+ {
+  "source": "https://commons.wikimedia.org/wiki/File:Zenith_Bank.jpg",
+  "license": "CC BY-SA 4.0",
+  "credit": "Anasskoko",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "latlng": [],
+  "basis": "city",
+  "cityCenter": [
+   10.51,
+   7.43
+  ],
+  "id": "142",
+  "name": "Zenith Bank",
+  "city": "Kaduna",
+  "type": "Branch",
+  "aliases": [],
+  "wiki": "https://en.wikipedia.org/wiki/Zenith_Bank"
+ },
+ {
+  "source": "https://commons.wikimedia.org/wiki/File:Fine_coat,_Kola,_Lagos_14_18_11_971000.jpeg",
+  "license": "CC BY-SA 4.0",
+  "credit": "Kaizenify",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "latlng": [],
+  "basis": "city",
+  "cityCenter": [
+   6.52,
+   3.38
+  ],
+  "id": "143",
+  "name": "Access Bank",
+  "city": "Lagos",
+  "type": "Alagbado branch",
+  "aliases": [
+   "Access Bank plc"
+  ],
+  "wiki": "https://en.wikipedia.org/wiki/Access_Bank_plc"
+ },
+ {
+  "source": "https://commons.wikimedia.org/wiki/File:%D0%A6%D0%B5%D0%BD%D1%82%D1%80%D0%B0%D0%BB%D1%8C%D0%BD%D1%8B%D0%B9_%D0%B1%D0%B0%D0%BD%D0%BA_%D0%90%D0%B7%D0%B5%D1%80%D0%B1%D0%B0%D0%B9%D0%B4%D0%B6%D0%B0%D0%BD%D0%B0_%D0%98%D1%8E%D0%BD%D1%8C_2026_2.jpg",
+  "license": "CC BY 4.0",
+  "credit": "Press Service of the President of the Republic of Azerbaijan",
+  "terms": "https://creativecommons.org/licenses/by/4.0",
+  "latlng": [],
+  "basis": "city",
+  "cityCenter": [
+   40.41,
+   49.9
+  ],
+  "id": "151",
+  "name": "Central Bank of Azerbaijan",
+  "city": "Baku",
+  "type": "Bank building",
+  "aliases": [],
+  "wiki": "https://en.wikipedia.org/wiki/Central_Bank_of_Azerbaijan"
+ },
+ {
+  "source": "https://commons.wikimedia.org/wiki/File:%D0%91%D0%B0%D1%88%D0%BD%D1%8F_%D0%95%D0%B2%D1%80%D0%B0%D0%B7%D0%B8%D1%8F_(%D0%92%D0%A2%D0%91)_%D0%BD%D0%BE%D1%87%D1%8C%D1%8E_(08.11.2024).jpg",
+  "license": "CC BY-SA 4.0",
+  "credit": "Brateevsky",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "latlng": [
+   55.747265,
+   37.534195
+  ],
+  "basis": "camera",
+  "id": "157",
+  "name": "VTB Bank",
+  "city": "Moscow",
+  "type": "Eurasia Tower",
+  "aliases": [],
+  "wiki": "https://en.wikipedia.org/wiki/VTB_Bank"
+ },
+ {
+  "source": "https://commons.wikimedia.org/wiki/File:Hansabank_headquarters_-_panoramio_-_Aulo_Aasmaa.jpg",
+  "license": "CC BY 3.0",
+  "credit": "Aulo Aasmaa",
+  "terms": "https://creativecommons.org/licenses/by/3.0",
+  "latlng": [
+   59.427792,
+   24.745942
+  ],
+  "basis": "camera",
+  "id": "162",
+  "name": "Hansapank",
+  "city": "Tallinn",
+  "type": "Former headquarters",
+  "aliases": [
+   "Hansabank"
+  ],
+  "wiki": "https://et.wikipedia.org/wiki/Hansapank"
+ },
+ {
+  "source": "https://commons.wikimedia.org/wiki/File:LHV,_SEB_ja_Radissoni_hooned_Tallinnas.jpg",
+  "license": "CC BY-SA 4.0",
+  "credit": "Taivo Pungas",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "latlng": [],
+  "basis": "city",
+  "cityCenter": [
+   59.43,
+   24.76
+  ],
+  "id": "163",
+  "name": "SEB Pank",
+  "city": "Tallinn",
+  "type": "Headquarters, centre building",
+  "aliases": [
+   "SEB Eesti Ühispank"
+  ],
+  "wiki": "https://et.wikipedia.org/wiki/SEB_Pank"
+ },
+ {
+  "source": "https://commons.wikimedia.org/wiki/File:%C3%96NB_Vienna_June_2006_562.jpg",
+  "license": "CC BY-SA 3.0",
+  "credit": "Gryffindor",
+  "terms": "https://creativecommons.org/licenses/by-sa/3.0/",
+  "latlng": [
+   48.21611,
+   16.35417
+  ],
+  "basis": "site",
+  "id": "195",
+  "name": "Oesterreichische Nationalbank",
+  "city": "Vienna",
+  "type": "Headquarters",
+  "aliases": [
+   "Austrian National Bank"
+  ],
+  "wiki": "https://en.wikipedia.org/wiki/Oesterreichische_Nationalbank"
+ },
+ {
+  "source": "https://commons.wikimedia.org/wiki/File:56_Provence.jpg",
+  "license": "CC BY-SA 4.0",
+  "credit": "Boubloub",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+  "latlng": [
+   48.874314,
+   2.334219
+  ],
+  "basis": "camera",
+  "id": "196",
+  "name": "Société Générale",
+  "city": "Paris",
+  "type": "Former headquarters",
+  "aliases": [],
+  "wiki": "https://en.wikipedia.org/wiki/Soci%C3%A9t%C3%A9_G%C3%A9n%C3%A9rale"
+ }
+]

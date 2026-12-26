@@ -96,12 +96,14 @@ assert.doesNotMatch(header([{item:{cc:'IN'},text:'A bank denies a cyberattack.'}
 assert.doesNotMatch(header([{item:{cc:'IN'},text:'A bank may have suffered a cyberattack.'},stories[2]]),/hit by/i)
 
 const prompt={phase:'discussion',topic:'Transfer delays',heading:'Who pays when a bank transfer stalls?',text:'Imagine a bank pauses transfers. Should it cover late fees?'}
-assert.equal(headline(prompt,now),prompt.heading+'\n\n'+prompt.text)
-assert.equal(headline({...prompt,heading:undefined},now),prompt.topic+'\n\n'+prompt.text)
+assert.equal(headline(prompt,now),prompt.text)
+assert.equal(headline({...prompt,heading:undefined},now),prompt.text)
 assert.equal(headline({...prompt,text:'x'.repeat(255)},now),'x'.repeat(255))
 
 assert.match(bulletin.text,/\?$/)
-assert.match(single({item:prompt}),/^🚨 DISCUSSION: WHO PAYS WHEN A BANK TRANSFER STALLS\?\n\nImagine a bank pauses transfers\.\n\nShould it cover late fees\?$/)
+assert.equal(single({item:prompt}),prompt.text)
+const assessment='A bank should measure how long account recovery actually takes.'
+assert.equal(single({item:{...prompt,plain:assessment}}),assessment)
 assert.match(single({item:{...prompt,poll:{}}}),/^🚨 POLL: /)
 const outage={item:{source:article},text:'🚨 BREAKING 🇮🇳 India\n\nA bank has reportedly paused transfers.'}
 assert.match(single(outage,0),/^🚨 BREAKING: BANKING ACCESS\n\n🇮🇳 India[\s\S]*reportedly paused transfers\.\n\nYour pay[\s\S]*\?\n\nhttps:/)
@@ -183,7 +185,7 @@ console.log('Kratos volume ranking passed for multiple posts, edits, removals, i
  })
  const {art,text}=roundup(group,now,0,'What should customers in Germany ask next?')
  assert.deepEqual(art.codes,['KE','GB','CA','BR'])
- assert.equal(storyArt({phase:'discussion',heading:'Who pays for failed transfers?',plain:'Should banks cover missed rent payments during a banking outage?',stamp:now},'').headline,'Who pays for failed transfers?')
+ assert.equal(storyArt({phase:'discussion',heading:'Who pays for failed transfers?',plain:'Should banks cover missed rent payments during a banking outage?',stamp:now},''),undefined)
  assert.equal(art.stories.length,3)
  assert.equal(art.more,1)
  assert.deepEqual(art.stories[0],{codes:['KE'],bank:'Bank of India',summary:'Some transfers reportedly suspended'})
@@ -200,4 +202,71 @@ console.log('Kratos volume ranking passed for multiple posts, edits, removals, i
  assert.ok(graphic.headline.length<caption.length)
  assert.doesNotMatch(graphic.headline,/30[ -]?min|roundup|Spain|\?|https:/i)
  console.log('Short single and grouped image copy, qualifiers, figures and all reported countries passed.')
+}
+
+// Original, edited BSC News reporting gets an impact score. A byline is
+// neither an official bank notice nor independent verification of the event.
+{
+ const {earlyCandidate}=await import('./early-x.mjs')
+ const gid='2136680907277009266'
+ const cimb='Malaysian bank CIMB has cut its default online transfer limit by 80% as cyberattacks spread.'
+ const make=(text=cimb,overrides={})=>earlyCandidate({gid,post:gid,body:JSON.stringify({
+  text,byline:'BSCNews',original:true,bank:'CIMB',edited:true,reason:'attribution',label:'alert',
+  kind:'Service notice',lane:'Service notice',published:now-1000,...overrides
+ })},now)
+ const rate=async(text,extra)=> (await rankNews(desk,[{...make(text,extra),kratosGroup:gid}],now))[0]
+ const before=calls
+ const item=await rate(cimb,{byline:'bscnews',reason:'notice'})
+ assert.equal(item.verifiedSource,'BSCNews')
+ assert.equal(item.official,false)
+ assert.equal(item.phase,'service')
+ assert.match(headline(item,now),/^🚨 BREAKING\n\nBSC News reports that Malaysian bank CIMB has cut its default online transfer limit by 80%/)
+ assert.deepEqual([item.score,item.rating,item.urgent],[85,85,false])
+ const attributed='CIMB reportedly cut the default online transfer limit by 80%.'
+ for(const extra of [{byline:'BSCNewsUpdate'},{byline:'NBCNews'},{original:false},{original:undefined},{published:now-3600001}]){
+  assert.equal((await rate(attributed,extra)).score,70)
+ }
+ const watcher=await rate(attributed,{byline:'watcherguru',reason:'notice'})
+ assert.deepEqual([watcher.verifiedSource,watcher.score,watcher.official],['WatcherGuru',85,false])
+ for(const authorType of ['business','government']){
+  const org=await rate(attributed,{byline:'SampleOrg',authorType})
+  assert.deepEqual([org.verifiedSource,org.score,org.official],['SampleOrg',85,false])
+  assert.equal((await rate(attributed,{byline:'SampleOrg',authorType,original:false})).score,70)
+ }
+ assert.equal((await rate(attributed,{byline:'SampleOrg',authorType:'blue'})).score,70)
+ assert.equal(make(attributed,{byline:'invalid handle',authorType:'business'}),undefined)
+ const notice='Maybank says it has suspended online transfers as a precaution.'
+ const bank={byline:'MyMaybank',bank:'Maybank',reporter:'MyMaybank',reason:'notice'}
+ const direct=await rate(notice,bank)
+ assert.deepEqual([direct.verifiedSource,direct.score,direct.official],['MyMaybank',85,true])
+ for(const extra of [{original:undefined},{reporter:'HSBC_UK'},{bank:'CIMB'}]){
+  const other=await rate(notice,{...bank,...extra})
+  assert.deepEqual([other.verifiedSource,other.score,other.official],[undefined,70,true])
+ }
+ assert.equal(make(attributed,{lane:'Check claim'}),undefined)
+ assert.equal(make(attributed,{edited:false}),undefined)
+ assert.equal(make(attributed,{published:now-6*3600000}),undefined)
+ for(const [text,expected] of [
+  ['CIMB reportedly alerted customers about ATM security.',80],
+  ['CIMB denies reports of a nationwide banking outage.',80],
+  ['CIMB reportedly planned a nationwide service disruption.',80],
+  ['CIMB reports on its 2016 nationwide banking outage.',80],
+  ['CIMB reportedly restored online banking after a nationwide outage.',80],
+  ['CIMB reportedly disclosed a customer data breach.',90],
+  ['CIMB reports a widespread online banking outage.',90],
+  ['CIMB reports a nationwide online banking outage.',95]
+ ]){
+  const story=await rate(text)
+  assert.deepEqual([story.score,story.urgent],[expected,false],text)
+ }
+ receiveMentions(sql,[mention(gid,gid),mention(901,gid),mention(901,gid),mention(902,gid)],now)
+ const popular=await rate(attributed)
+ assert.deepEqual([popular.score,popular.reportCount,popular.rating,popular.urgent],[85,3,91,false])
+ const disputed=await rate('CIMB reportedly disputes a claim of a nationwide banking outage.')
+ assert.deepEqual([disputed.score,disputed.rating,disputed.urgent],[80,86,false])
+ receiveMentions(sql,[{...mention(gid,gid),post:'2136680907277009267'}],now)
+ const superseded=await rate(attributed)
+ assert.deepEqual([superseded.score,superseded.rating,superseded.urgent],[70,76,false])
+ assert.equal(calls,before)
+ console.log('BSC News original source, impact, freshness, nonofficial attribution and unique post ratings passed.')
 }

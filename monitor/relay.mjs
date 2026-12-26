@@ -1,3 +1,6 @@
+import {earlyCandidate} from '../early-x.mjs'
+import {socialScore} from '../x-priority.mjs'
+
 export function initRelay(sql){
  sql.exec('CREATE TABLE IF NOT EXISTS sent_evidence(root TEXT PRIMARY KEY,post TEXT,stamp INTEGER)')
  sql.exec('CREATE TABLE IF NOT EXISTS sent_mentions(root TEXT PRIMARY KEY,post TEXT,gid TEXT,published INTEGER,stamp INTEGER)')
@@ -9,20 +12,31 @@ function pendingMentions(sql,now){
  const since=now-3600000
  sql.exec('DELETE FROM sent_mentions WHERE stamp<?',since)
  return sql.exec(`WITH recent AS (
-   SELECT root,post,group_id AS gid,json_extract(body,'$.published') AS published
+   SELECT root,post,group_id AS gid,json_extract(body,'$.published') AS published,
+    CASE WHEN json_type(body,'$.original')='true' THEN body END AS lead
    FROM x_leads WHERE seen>=?
     AND json_extract(body,'$.review') IN ('INCIDENT','UPDATE','NOTICE','FINANCE','FINANCE_UPDATE','NATIONAL')
     AND json_extract(body,'$.lane')<>'Check claim' AND json_type(body,'$.backup')='false'
     AND json_type(body,'$.published')='integer' AND json_extract(body,'$.published') BETWEEN ? AND ?
   )
-  SELECT r.root,r.post,r.gid,r.published FROM recent r LEFT JOIN sent_mentions s USING(root)
+  SELECT r.root,r.post,r.gid,r.published,r.lead FROM recent r LEFT JOIN sent_mentions s USING(root)
     WHERE s.post IS NULL OR length(r.post)>length(s.post)
       OR (length(r.post)=length(s.post) AND r.post>s.post)
   UNION ALL
-  SELECT s.root,coalesce(x.post,s.post),s.gid,0 FROM sent_mentions s
+  SELECT s.root,coalesce(x.post,s.post),s.gid,0,NULL FROM sent_mentions s
    LEFT JOIN x_leads x USING(root) LEFT JOIN recent r USING(root)
     WHERE s.published>=? AND r.root IS NULL
-  ORDER BY 4,1 LIMIT 25`,since,since,now,since).toArray()
+  ORDER BY 4,1 LIMIT 25`,since,since,now,since).toArray().map(({lead,...mention})=>{
+   // A later original may increase a group's rank after the first alert.
+   // Score its own edited copy. Send only the numeric impact with the vote.
+   if(lead){
+    const d=JSON.parse(lead)
+    const body=JSON.stringify({...d,...d.copy,edited:true})
+    const item=earlyCandidate({...mention,body},now)
+    if(item?.verifiedSource)mention.impact=socialScore(item,now)
+   }
+   return mention
+  })
 }
 export async function flush(desk){
  if(!desk.env.ALERTS)return
@@ -41,8 +55,8 @@ export async function flush(desk){
   const mentions=pendingMentions(desk.sql,now)
   if(!items.length&&!evidence.length&&!mentions.length&&desk.lastAck&&now-desk.lastAck<600000)return
   const leads=[...new Map(items.map(x=>[x.group_id,x])).values()].map(x=>{
-   const {access,bank,kind,lane,ai,copy,disclosure,sector,cc,spectator,published,reporter,citation,byline,backup,market}=JSON.parse(x.body)
-   return {...(access?{access}:{}),gid:x.group_id,post:x.post,seen:x.seen,bank,kind,lane,ai,copy,disclosure,...(market?{market}:{}),...(sector?{sector}:{}),...(cc?{cc}:{}),...(spectator?{spectator:true}:{}),...(published?{published}:{}),...(reporter?{reporter}:{}),...(citation?{citation}:{}),...(byline?{byline}:{}),...(backup===false?{edited:true}:{})}
+   const {access,bank,kind,lane,ai,copy,disclosure,sector,cc,spectator,published,reporter,citation,byline,original,authorType,backup,market}=JSON.parse(x.body)
+   return {...(access?{access}:{}),gid:x.group_id,post:x.post,seen:x.seen,bank,kind,lane,ai,copy,disclosure,...(market?{market}:{}),...(sector?{sector}:{}),...(cc?{cc}:{}),...(spectator?{spectator:true}:{}),...(published?{published}:{}),...(reporter?{reporter}:{}),...(citation?{citation}:{}),...(byline?{byline}:{}),...(original===true?{original}:{}),...(original===true&&(authorType==='business'||authorType==='government')?{authorType}:{}),...(backup===false?{edited:true}:{})}
   })
   const res=await desk.env.ALERTS.accept(leads,evidence,mentions)
   if(res.mentions===true)for(const {root,post,gid,published} of mentions)

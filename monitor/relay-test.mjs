@@ -105,3 +105,60 @@ await flush(d)
 assert.equal(messages.length,beforeEdit)
 assert.deepEqual(batches.at(-1),[{root:'501',post:'502',gid:'501',published:submitted}])
 console.log('Independent Kratos counts, no duplicate alerts, edits, retractions, retries and batch limits passed.')
+
+// The first source is already forwarded. Scoring a later original changes
+// only the same group's rank, with no change to the author's copy or status.
+{
+ const {initKratos,receiveMentions,kratosStatus}=await import('../kratos-rank.mjs')
+ const {rankNews,gap}=await import('../x-priority.mjs')
+ db.exec('DELETE FROM x_leads;DELETE FROM sent_mentions;DELETE FROM forwarded')
+ initKratos(sql)
+ const seen=[],votes=[]
+ d.env.ALERTS.accept=async(items,evidence,mentions)=>{
+  seen.push(...items)
+  votes.push(...mentions)
+  receiveMentions(sql,mentions,now)
+  return {ack:items.map(i=>i.gid),privateReady:true,groupReady:true,received:true,mentions:true}
+ }
+ const put=async(id,tag,root=id,ref)=>{
+  const data={id,edit_history_tweet_ids:[root],text:'Malaysian bank CIMB has cut its default online transfer limit by 80% as cyberattacks spread.',created_at:new Date(submitted).toISOString()}
+  if(ref)data.referenced_tweets=[{type:ref,id:'2'}]
+  const copy={label:'alert',reason:'attribution',text:'CIMB reportedly cut its default online transfer limit by 80%.'}
+  ingest(sql,{data,matching_rules:[{tag}]},now,'INCIDENT',copy)
+  await flush(d)
+ }
+ const end=Math.floor(submitted/gap)*gap+gap
+ const rank=async(stamp=submitted)=>{
+  const item={plain:'CIMB reportedly lowered a transfer limit.',stamp,subject:'CIMB',bank:'CIMB',phase:'service',
+   incident:'social:601',source:'post:601',kratosGroup:'601',kind:'social'}
+  const [result]=await rankNews({sql,env:{}},[item],end)
+  assert.equal(result.source,'post:601')
+  assert.equal(result.verifiedSource,undefined)
+  assert.equal(result.score,70)
+  assert.equal(result.urgent,false)
+  return result.rating
+ }
+ await put('601','k2t.bankwire')
+ assert.equal(await rank(),70)
+ await put('602','k2t.by.BSCNews')
+ assert.deepEqual(votes.at(-1),{root:'602',post:'602',gid:'601',published:submitted,impact:85})
+ assert.equal(await rank(),88)
+ assert.equal(kratosStatus(sql,end).topRating,88)
+ assert.equal(await rank(end),70)
+ const duplicate=votes.at(-1)
+ receiveMentions(sql,[duplicate],now)
+ assert.equal(await rank(),88)
+ await put('603','k2t.by.BSCNews','602','quoted')
+ assert.equal(await rank(),73)
+ receiveMentions(sql,[duplicate],now)
+ assert.equal(await rank(),73)
+ await put('604','k2t.by.BSCNews')
+ assert.equal(await rank(),91)
+ sql.exec('DELETE FROM x_leads WHERE root=?','604')
+ await flush(d)
+ assert.equal(await rank(),73)
+ assert.equal(kratosStatus(sql,end).topRating,73)
+ assert.equal(seen.length,1)
+ assert.equal(seen[0].post,'601')
+ console.log('Late trusted original, first-source attribution, slot isolation and impact removal passed.')
+}

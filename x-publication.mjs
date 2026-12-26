@@ -195,7 +195,7 @@ export async function dispatchNews(desk,now=Date.now(),render){
     if(curated&&!available(sql,now,item.urgent))break
     const interval=curated&&!item.urgent?gap:60000
     if(postReference.test(item.plain)||resurfaced(item.plain,now))continue
-    const text=bankPost(curated?headline(item,now):item.text,{cc:item.cc||item.art?.codes?.[0],bank:item.bank,index})
+    const text=item.phase==='discussion'&&!item.poll?item.plain:bankPost(curated?headline(item,now):item.text,{cc:item.cc||item.art?.codes?.[0],bank:item.bank,index})
     if(Array.from(text.replace(/https?:\/\/\S+/g,'x'.repeat(23))).reduce((n,c)=>n+(c.codePointAt(0)<=4351?1:2),0)>280)continue
     const tokens=terms(item.plain.replace(/^🚨 EARLY REPORT\s+/u,''))
     const window=item.kind==='insight'?20*3600000:14*DAY
@@ -276,8 +276,9 @@ export async function dispatchNews(desk,now=Date.now(),render){
   }
   if(group.length){
    const {item,hashes}=group[0]
+   const discussion=item.phase==='discussion'
    let pair
-   if(curated&&item.phase!=='discussion'){
+   if(curated&&!discussion){
     const avoid=sql.exec("SELECT json_extract(body,'$.live') live FROM daily_copy WHERE json_extract(body,'$.live') IS NOT NULL ORDER BY stamp DESC LIMIT 12").toArray().map(r=>r.live)
     pair=await closingPair(desk.env.AI,group.slice(0,6).map(r=>r.item.plain),avoid)
     if(pair)sql.exec("UPDATE daily_copy SET body=json_set(body,'$.live',?,'$.daily',?) WHERE incident=?",pair.live,pair.daily,item.incident)
@@ -287,18 +288,20 @@ export async function dispatchNews(desk,now=Date.now(),render){
    const digest=group.length>1?roundup(group,end,total.n,pair?.live):null
    const text=digest?.text||(curated?single(group[0],total.n,pair?.live):group[0].text)
    const kind=digest?'roundup ('+group.length+')':(item.quiet?'quiet ':'')+item.kind
-   if(curated){
+   // Cached prompts from earlier deployments can still contain a heading or artwork.
+   // Never send them through either media path, even on restart.
+   if(curated&&!discussion){
     item.art=digest?.art||storyArt(item,text)
     item.caption=text
    }
-   if(!digest&&(!curated||(!item.urgent&&item.score>=85&&['incident','service'].includes(item.phase)))&&reserveFilm(desk,item,menu,now,config.since))return mark('Video queued')
+   if(!discussion&&!digest&&(!curated||(!item.urgent&&item.score>=85&&['incident','service'].includes(item.phase)))&&reserveFilm(desk,item,menu,now,config.since))return mark('Video queued')
    mark('Submitting '+kind)
    let state='auth failed',remote=null,pause=null,withImage=false
    try{
     const token=await accessForPosting(desk,config.owner)
     const payload={text}
-    if(item.phase==='discussion'&&item.poll)payload.poll=item.poll
-    if(item.art&&render){
+    if(discussion&&item.poll)payload.poll=item.poll
+    if(!discussion&&item.art&&render){
      try{
       const media=await uploadCard(token,await render(item.art))
       payload.media={media_ids:[media]}
@@ -320,7 +323,7 @@ export async function dispatchNews(desk,now=Date.now(),render){
     }
    }catch{if(state==='auth failed')pause='Reconnect @Bankruptexe'}
    sql.exec('UPDATE news_x SET state=?,remote=? WHERE incident=? OR incident IN (SELECT incident FROM x_members WHERE lead=?)',state,remote,item.incident,item.incident)
-   mark(kind+(item.art?(withImage?' + image':' text only'):'')+' · '+state)
+   mark(kind+(!discussion&&item.art?(withImage?' + image':' text only'):'')+' · '+state)
    if(pause)sql.exec('UPDATE news_x_setting SET enabled=0,reason=? WHERE since=?',pause,config.since)
    return
   }

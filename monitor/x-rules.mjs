@@ -11,7 +11,7 @@ const officials=[
 ]
 export const bankAccounts=new Map(officials)
 import {trustedHandles} from '../source-identity.mjs'
-const bylines=trustedHandles.map(name=>['by.'+name,'from:'+name+' (cyberattack OR cyberattacks OR "cyber attack" OR "data breach" OR ransomware OR hacked OR "data leak" OR "security incident" OR "bank transfers" OR "bank hack" OR "bank outage" OR "banking outage" OR "interbank payments" OR "cyber incident" OR "payment disruption" OR "unauthorized transfers")'])
+const bylines=trustedHandles.filter(name=>name!=='BSCNews').map(name=>['by.'+name,'from:'+name+' (cyberattack OR cyberattacks OR "cyber attack" OR "data breach" OR ransomware OR hacked OR "data leak" OR "security incident" OR "bank transfers" OR "bank hack" OR "bank outage" OR "banking outage" OR "interbank payments" OR "cyber incident" OR "payment disruption" OR "unauthorized transfers")'])
 // Monitor banking reports only. This is a source filter, never bank confirmation.
 const darkWeb=['darkweb','from:DarkWebInformer (bank OR banks OR banking OR "credit union" OR "credit unions" OR "payment processor" OR "payment network" OR "financial institution" OR "financial institutions" OR "credit card issuer" OR "digital lender" OR "savings and loan" OR banco OR banque OR HSBC OR Barclays OR Citibank OR Santander OR JPMorgan OR Maybank OR Sberbank)']
 const networks=['networks','(from:MarioNawfal OR "interbank payment" OR "interbank payments" OR "payment network" OR "payments network" OR "payment switch" OR "interbank network" OR "clearing house" OR "ΔΙΑΣ") (cyberattack OR cyberattacks OR "cyber attack" OR ransomware OR hacked OR "data breach" OR "data leak" OR "security incident" OR κυβερνοεπίθεση)']
@@ -32,9 +32,12 @@ const extra=[
 ]
 // A widespread loss of access need not mention an attack or transfer freeze.
 const access=['access',`(bank OR banks OR banking OR Chase OR "Wells Fargo" OR BofA OR HSBC OR Barclays OR Santander OR Citibank OR JPMorgan OR HDFC OR Maybank) (customers OR clients OR users OR "account holders" OR depositors OR thousands OR hundreds OR millions OR widespread OR nationwide OR "multiple banks" OR "several banks") ("cannot access" OR "can not access" OR "can't access" OR "unable to access" OR "lost access" OR "locked out" OR "cannot log in" OR "can't log in" OR "unable to log in" OR "cannot login" OR "unable to login" OR "cannot sign in" OR "can't sign in" OR "unable to sign in" OR "login issues" OR "login problems" OR "app down" OR "banking down" OR "banking unavailable" OR outage OR outages) lang:en`]
+// Keep this source-specific query under 512 characters including exclusions.
+// The shared bankwire filter also matches AimInvestments and cannot prove authorship.
+const bscNews=['by.BSCNews','from:BSCNews (cyberattack OR cyberattacks OR "cyber attack" OR "cyber incident" OR "security incident" OR breach OR "data leak" OR ransomware OR hacked OR hackers OR hack OR exploit OR exploited OR drained OR stolen OR "unauthorized access" OR heist OR outage OR "bank run" OR "bank fraud" OR ((transfer OR transfers OR payments OR withdrawals OR deposits) (limit OR limits OR restrictions OR restricted OR suspended OR paused OR halted OR blocked OR frozen)))']
 export function rules(profile){
  if(!['pilot','extended'].includes(profile))throw Error('Unknown rule profile')
- return [...primary,...local,...financeRules,...bankRules,spectatorRule,networks,...bylines,darkWeb,access,...(profile==='extended'?extra:[])].map(([tag,value])=>({tag:'k2t.'+tag,value:value+exclude+' -is:retweet -is:reply'}))
+ return [...primary,...local,...financeRules,...bankRules,spectatorRule,networks,...bylines,darkWeb,access,bscNews,...(profile==='extended'?extra:[])].map(([tag,value])=>({tag:'k2t.'+tag,value:value+exclude+' -is:retweet -is:reply'}))
 }
 export function credentialReady(env){
  return typeof env.X_STREAM_BEARER==='string'&&/^[A-Za-z0-9%_.~+\/=-]{45,768}$/.test(env.X_STREAM_BEARER)

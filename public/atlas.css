@@ -1,0 +1,195 @@
+#exploreMap,.mapOpen,.atlasHead button,.mapLayers button,.mapKeys button,.siteActions button,.dismissSite {
+ display:inline-flex;align-items:center;justify-content:center;gap:8px;color:#ecfff7;font:600 14px Space,sans-serif;
+}
+#exploreMap,.mapOpen,.atlasHead>.returnEarth,.finder,.mapLayers,.mapKeys,.mapCard,.dismissSite,.tileNotice,.matches{
+ background:#051411f5;border:1px solid #86fabb54;box-shadow:0 5px 25px #0005;border-radius:14px;backdrop-filter:blur(14px)
+}
+#exploreMap{position:absolute;right:1%;top:76px;z-index:4;padding:10px 15px;color:#73ffaf;pointer-events:auto}
+#hero:is(.war,.behind) #exploreMap,#hero.revealing #exploreMap{display:none}
+#exploreMap:hover,.mapOpen:hover,.returnEarth:hover,.mapKeys button:hover,.dismissSite:hover{background:#124131}
+.bankPhoto{height:clamp(260px,42vh,420px);position:relative;isolation:isolate;border-radius:15px;overflow:hidden;border:1px solid #65ef9a4a;background:#071910}
+.bankPhoto:has(>.realBank){display:grid;grid-template-rows:minmax(0,1fr) auto;background:radial-gradient(ellipse at center,#143328,#041310 80%)}
+.bankPhoto>.realBank{height:100%;width:100%;display:block;object-fit:contain;min-height:0}
+.bankPhoto:has(>.realBank) .photoInfo{position:static;border-top:1px solid #76ffaa30;background:#081c15;padding:10px 14px;font-size:13px}
+.bankPhoto:has(>.realBank) .photoInfo small{margin-top:3px}
+
+.bankPhoto .photoInfo{position:absolute;z-index:2;bottom:0;left:0;right:0;padding:58px 16px 16px;background:linear-gradient(transparent,#020c09ed);color:white}
+.mapOpen{padding:9px 13px;position:absolute;z-index:3;right:12px;top:12px}
+#roomPanel .bankPhoto{height:24vh;margin:12px 0}
+.bankPhoto small,.mapCard small{display:flex;gap:4px 10px;flex-wrap:wrap;margin-top:5px;font:12px/1.4 system-ui;color:#cee6db}
+.bankPhoto a,.mapCard a,.matches>a{color:#bcdfd2;text-decoration:underline;text-underline-offset:3px}
+.atlasHead,.mapLayers,.mapKeys,.mapCard,.tileNotice{position:absolute;z-index:2}
+.atlasHead{z-index:5;display:flex;left:22px;top:22px;gap:12px}
+.atlasHead .returnEarth{padding:0 17px}
+.finder{width:min(355px,43vw)}
+.finder form{display:flex;align-items:center;padding-left:14px;color:#81f5b7;height:48px}
+.finder form svg{flex-shrink:0}
+.finder form input{outline:0;box-shadow:none;min-width:0;margin:0;border:0;background:transparent;padding:0 10px;font:15px Space;color:#f0fff6}
+.finder button{height:100%;padding:0 13px}
+.matches{position:absolute;top:56px;left:0;right:0;max-height:min(58vh,540px);overflow:auto;padding:8px;overscroll-behavior:contain}
+.matches button{width:100%;text-align:left;justify-content:flex-start;padding:9px 10px;border-radius:9px;gap:13px;height:auto}
+.matches button:hover,.matches button:focus{background:#1d4737}
+.matches small{display:block;font:12px system-ui;color:#a4c9b8;margin-top:3px}
+.matches img{width:45px;height:38px;object-fit:cover;border-radius:6px}
+.matches>a{font-size:11px;display:block;margin:8px}
+.mapLayers{right:22px;top:22px;padding:5px;display:flex;gap:4px}
+.mapLayers button{height:38px;padding:0 14px;border-radius:9px;color:#c4d9d0}
+.mapLayers button.active{background:#54f89b;color:#082015}
+.mapLayers button.labels{background:none;border-left:1px solid #a7ebce49;border-radius:0;color:white}
+.mapLayers .labels:before{content:'';width:9px;height:9px;border:1px solid #80cbaa;border-radius:50%}
+.mapLayers .labels.active:before{background:#54f89b}
+.mapKeys{right:22px;bottom:72px;display:grid;padding:4px}
+.mapKeys button{width:41px;height:41px;border-radius:10px}
+.mapCard{width:336px;bottom:30px;left:22px;overflow:auto;max-height:calc(100dvh - 124px);border-radius:19px;animation:mapReveal .24s ease}
+@keyframes mapReveal{from{opacity:.1;transform:translateY(9px)}}
+.mapCard>.realBank{display:block;width:100%;height:clamp(145px,27vh,232px);object-fit:cover}
+.mapCard section{padding:19px}
+.mapCard .siteType{color:#62ffaa;font:12px var(--mono);letter-spacing:.035em;text-transform:uppercase}
+.mapCard h2{font:600 25px/1.12 Space;letter-spacing:-.8px;margin:8px 0}
+.mapCard p{font:13px/1.4 system-ui;color:#bdd0c7;margin:9px 0}
+.dismissSite{position:absolute;right:10px;top:10px;width:32px;height:32px;border-radius:50%}
+.siteActions{margin-top:16px;padding-top:13px;border-top:1px solid #ffffff2e;display:flex;align-items:center;justify-content:space-between}
+.siteActions a{font:13px Space;text-decoration:none;color:#e6fff3}
+.siteActions button{padding:8px 12px;background:#5bff9d;color:#071b13;border-radius:9px}
+.tileNotice{left:50%;top:92px;transform:translateX(-50%);font:13px Space;padding:10px}
+@media(max-width:850px){
+ .atlasHead{top:12px;left:12px;right:12px;gap:6px}
+ .finder{position:relative;flex:1;min-width:0}
+ .finder form input{font-size:16px}
+ .atlasHead .returnEarth{padding:0 12px}
+ .mapLayers{right:auto;left:12px;top:72px;padding:3px}
+ .mapLayers button{font-size:13px;height:32px;padding:0 11px}
+ .mapKeys{bottom:auto;right:12px;top:73px}
+ .mapKeys button{width:35px;height:35px}
+ .mapCard{bottom:40px;left:10px;width:min(340px,calc(100% - 20px));max-height:calc(100dvh - 240px)}
+ .mapCard>.realBank{height:125px}
+ .mapCard section{padding:13px}
+ .mapCard h2{font-size:20px}
+ .mapCard p,.mapCard small{font-size:11px;margin:5px 0}
+ .siteActions{padding-top:8px;margin-top:8px}
+ .tileNotice{top:123px;max-width:70%;width:max-content}
+ #exploreMap{font-size:12px;top:12px;right:1%;padding:8px 10px}
+}
+@media(max-width:660px){
+ .atlasHead .returnEarth span{display:none}
+ .mapCard{width:calc(100% - 20px);display:grid;grid-template-columns:29% 1fr}
+ .mapCard>.realBank{width:100%;height:100%;max-height:none}
+ .mapCard section{padding:12px}
+ .mapCard .siteType{font-size:10px;padding-right:24px}
+ .mapCard .dismissSite{top:5px;right:6px;width:26px;height:26px}
+ .mapCard small{gap:4px}
+ .siteActions button{font-size:12px;padding:6px 9px}
+ .siteActions a{font-size:12px}
+ .mapCard h2{padding-right:10px}
+}
+@media(max-height:490px){.mapCard{max-height:calc(100dvh - 144px)}.mapCard>.realBank{height:95px}.mapCard{bottom:16px}}
+
+/* Extend the same globe beneath the HUD. Only its controls stay in the clear
+   area between the two panels. The canvas and projected pins share one origin. */
+#hero:has(#orbit){
+ --hud-left:12px;--hud-right:12px;
+ --hud-center:calc((100% + var(--hud-left) - var(--hud-right))/2);
+ --hud-width:calc(100% - var(--hud-left) - var(--hud-right))
+}
+#hero:has(#orbit) #middle{inset:0;margin:0;width:100%;max-height:none;height:auto}
+#hero:has(#orbit) #globe{mask-image:none;touch-action:none}
+#hero:has(#orbit) :is(#summary,#latest){z-index:5}
+#hero:has(#orbit) #replaySlot{left:var(--hud-center);width:min(460px,var(--hud-width));top:5px}
+#hero:has(#orbit) #modes{left:var(--hud-center);bottom:10px}
+#hero:has(#orbit) #tools{right:var(--hud-right);bottom:94px}
+#hero:is(:fullscreen,.expanded):has(#orbit){min-height:0;padding:0}
+#hero:is(:fullscreen,.expanded):has(#orbit) #middle{position:absolute;grid-area:auto;min-height:0}
+@media(min-width:941px){
+ #hero:not(:fullscreen,.expanded):has(#orbit){
+  --hud-left:calc(22% + var(--pad) + 76px);--hud-right:calc(min(25%,475px) + var(--pad) + 12px);
+  margin-left:-64px
+ }
+ #hero:not(:fullscreen,.expanded):has(#orbit) #summary{left:calc(64px + var(--pad))}
+ body:has(#orbit) #dock{background:#021410c9;backdrop-filter:blur(14px)}
+}
+@media(max-width:940px){
+ #hero:not(:fullscreen,.expanded):has(#orbit){padding:0 0 20px}
+ #hero:not(:fullscreen,.expanded):has(#orbit) #middle{grid-column:1/-1;min-height:clamp(566px,76svh,850px)}
+ #hero:not(:fullscreen,.expanded):has(#orbit) #latest{margin-inline:var(--pad);width:calc(100% - 2 * var(--pad))}
+ #hero #orbit .earthCredit{font-size:9px}
+ body:has(#orbit .mapCard:not([hidden])) #chatBubble{width:39px;height:39px;right:5px}
+}
+@media(min-width:691px) and (max-width:940px){
+ #hero:not(:fullscreen,.expanded):has(#orbit){--hud-left:37%}
+ #hero:not(:fullscreen,.expanded):has(#orbit) #summary{grid-column:1;padding-inline:var(--pad)}
+ #hero:not(:fullscreen,.expanded):has(#orbit) #tools{left:auto;right:var(--hud-right)}
+}
+@media(min-width:691px){
+ #hero:not(:fullscreen,.expanded):has(#orbit) #middle:after{
+  content:'';position:absolute;inset:0;pointer-events:none;z-index:4;
+  background:linear-gradient(90deg,#010c09d9, #010c0999 calc(var(--hud-left) - 4%),transparent var(--hud-left))
+ }
+}
+@media(max-width:690px){
+ #hero:has(#orbit) #tools{left:var(--hud-left);right:auto}
+ #hero:not(:fullscreen,.expanded):has(#orbit) #summary{margin-inline:var(--pad);width:calc(100% - 2 * var(--pad))}
+}
+#middle:has(#orbit) #exploreMap{display:none}
+#middle:has(#orbit) :is(#tools,#modes,#replaySlot){z-index:6;pointer-events:auto}
+#orbit{position:absolute;inset:0;z-index:4;pointer-events:none;container-type:inline-size;color:white}
+#orbit :is(.atlasHead,.mapLayers,.mapCard,.earthPin,.earthCredit){pointer-events:auto}
+#orbit .atlasHead{left:var(--hud-left);right:var(--hud-right);max-width:640px;top:67px;gap:6px}
+#orbit .finder{width:auto;flex:1;min-width:0}
+#orbit .finder form{height:38px}
+#orbit .finder input{flex:1;width:0;font-size:14px}
+#orbit .mapLayers{top:113px;left:var(--hud-left);right:auto;padding:3px}
+#orbit .mapLayers button{padding:0 9px;height:29px;font-size:12px}
+#orbit .mapCard{left:var(--hud-left);bottom:96px;width:220px;max-height:calc(100% - 255px);display:block}
+#orbit .mapCard[hidden],#orbit .earthPin[hidden]{display:none}
+#orbit .mapCard section{padding:10px}
+#orbit .mapCard h2{font-size:18px;margin:4px 0}
+#orbit .mapCard p,#orbit .mapCard small,#orbit .siteType,#orbit .siteActions a{font-size:11px}
+#orbit .siteActions{margin-top:7px;padding-top:6px}
+#orbit .siteActions button{font-size:11px;padding:6px}
+#orbit .mapCard>.realBank{height:120px}
+#orbit .matches{max-height:min(48dvh,420px);top:43px}
+#orbit .earthCredit{position:absolute;right:var(--hud-right);bottom:65px;display:flex;gap:10px;align-items:center;color:#c5e7da;background:#02140ccf;padding:4px 8px;font:10px system-ui;border-radius:5px}
+.earthCredit a{color:inherit}
+.earthCredit .scale{height:auto;margin:0;background:none;border-radius:0;width:70px;border:solid #a7edc5;border-width:0 1px 1px;text-align:center}
+.earthPin{position:absolute;top:0;left:0;width:32px;height:32px;display:grid;place-content:center;background:#76ffb4;color:#021a10;border:2px solid white;box-shadow:0 0 0 5px #53ffad68,0 2px 12px #001a0e;border-radius:50%}
+.earthPin.picked,.earthPin:hover{background:#fff;box-shadow:0 0 0 7px #33f5a77a,0 0 0 18px #33f5a735}
+.earthPin.placeDot{width:15px;height:15px}
+.bankIdentity{display:flex;align-items:center;justify-content:center;gap:16px;flex-direction:column;text-align:center;padding:15px;background:radial-gradient(circle at 50% 50%,#103c28,#031710);height:100%;font:600 22px Space}
+.bankIdentity img,.bankIdentity svg{width:48px;height:48px;border-radius:12px}
+@container(max-width:940px){
+ #orbit .returnEarth span{display:none}
+ #orbit .mapCard{left:var(--hud-left);width:min(420px,calc(var(--hud-width) - 44px));display:grid;grid-template-columns:28% 1fr;bottom:96px;max-height:min(175px,calc(50% - 125px))}
+ #orbit .mapCard>.realBank{height:100%;max-height:none}
+ #orbit .mapCard h2{padding-right:23px}
+ #orbit .siteActions{padding-right:37px;gap:5px;flex-wrap:wrap}
+ #orbit .mapCard p{margin:3px 0}
+ #orbit .finder input{font-size:16px}
+}
+@container(max-width:690px){
+ #orbit .mapCard{left:52px;width:calc(100% - 64px)}
+}
+@media(orientation:landscape) and (max-height:540px){
+ #hero:is(:fullscreen,.expanded):has(#orbit) #tools{left:auto;right:12px;top:12px;bottom:auto}
+ #hero:is(:fullscreen,.expanded) #orbit .atlasHead{right:64px}
+ #hero:is(:fullscreen,.expanded) #orbit .mapCard{left:12px;width:min(300px,44%);bottom:68px;max-height:calc(100% - 224px)}
+ #hero:is(:fullscreen,.expanded) #orbit .earthCredit{right:60px;bottom:65px;max-width:calc(53% - 65px)}
+}
+.bankModel{position:absolute;inset:0;touch-action:none;cursor:grab;background:radial-gradient(ellipse at 45% 42%,#223f38,#03100d 78%)}
+.bankModel:active{cursor:grabbing}
+.bankModel canvas{display:block}
+.modelInfo,.bankTools{position:absolute;z-index:2;bottom:12px;display:flex;color:#edfff4}
+.modelInfo{left:13px;right:192px;flex-direction:column;gap:4px;pointer-events:none;text-shadow:0 1px 5px black}
+.modelInfo span{color:#83ffb5;font:11px var(--mono);text-transform:uppercase;letter-spacing:.08em}
+.modelInfo strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bankTools{right:12px;background:#031b13ef;border:1px solid #89fabc44;border-radius:10px;padding:2px}
+.bankTools button{display:grid;width:31px;height:31px;place-content:center;color:#beffcd;border-radius:8px}
+.bankTools button:hover,.bankTools button:focus-visible{background:#91ffb3;color:#011e13}
+#roomPanel .bankTools{display:none}
+#roomPanel .modelInfo{right:13px}
+@media(max-width:720px){
+ .bankPhoto:has(.bankModel){height:345px}
+ .modelInfo{top:10px;bottom:auto;right:143px}
+ .modelInfo strong{font-size:12px}
+ .bankTools{bottom:9px;right:50%;transform:translateX(50%)}
+ .bankTools button{width:38px;height:36px}
+}

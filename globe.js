@@ -1,10 +1,11 @@
+import {earthSurface} from './earth-surface'
 import capitals from './capitals.json'
 import * as T from 'three'
 import {feature} from 'topojson-client'
 import {geoPath,geoEquirectangular,geoBounds,geoCentroid} from 'd3-geo'
 export const HEATMAP=4
 const band=n=>n>=25?4:n>=10?3:n>=4?2:n>0?1:0
-export async function globe(el,C,choose,tip){
+export async function globe(el,C,choose,tip,blurSearch){
  const world=await fetch('/world.json').then(r=>r.json()),features=feature(world,world.objects.countries).features
  const preference=matchMedia('(prefers-reduced-motion: reduce)'),motion=preference.matches
  const W=innerWidth<650?2048:4096,colors=document.createElement('canvas')
@@ -90,7 +91,7 @@ export async function globe(el,C,choose,tip){
   base=mix(base,vec3(.88,.99,.94),smoothstep(.49,.89,h));
   col=mix(water,base*(.74+.34*lum+.18*light+.9*hill)+relief*.46,m.r);
  }
- if(mode==2.) col=mix(afterDark,earth*(.92+.25*light)+relief*.3,dusk);
+ if(mode==2.) col=earth*(.82+.18*N.z+.08*light)+relief*.18;
  if(mode==5.) col=afterDark+lamps*.36;
  if(mode==4.||mode==6.){
   float level=clamp(4.*m.b/max(m.r,.001),0.,4.);
@@ -143,6 +144,8 @@ export async function globe(el,C,choose,tip){
  const overlay=document.createElement('canvas'),g=overlay.getContext('2d')
  el.append(renderer.domElement,overlay)
  let w,H,R,lat=23,lon=24,z=1,goal=[23,24,1],dirty=true,counts={},recent=new Set(),banks=false,sel='',spin=false,marks=[],last=0
+ const surface=earthSurface(sphere,()=>dirty=true)
+ const orbit=()=>uniforms.mode.value===2
  const hero=el.closest('#hero'),aura=el.previousElementSibling
  let entering=!motion&&!hero.inert&&!hero.classList.contains('war'),started=0,firstPaint=0
  const light=document.createElement('span')
@@ -271,7 +274,7 @@ export async function globe(el,C,choose,tip){
  if(!w||!H||document.hidden)return
  if(t-sunTime>30000||!sunTime){sunTime=t;dirty=true}
  if(entering&&(hero.inert||hero.classList.contains('war')||preference.matches))finishEntry()
- if(spin&&!hero.inert&&!pointers.size){goal[1]+=Math.min(60,t-last)*.002;dirty=true}
+ if(spin&&!hero.inert&&!pointers.size){goal[1]+=Math.min(60,t-last)*.002/Math.max(1,z);dirty=true}
  const dt=Math.min(96,t-last)
  last=t
  if(!hero.inert&&!showRisk&&outline.size&&!preference.matches&&t-pulseAt>=100){
@@ -279,8 +282,12 @@ export async function globe(el,C,choose,tip){
  }
  if(!dirty)return
  const a=motion?1:story?1-Math.exp(-dt/145):.097,delta=((goal[1]-lon)%360+540)%360-180
- lat+=(goal[0]-lat)*a;lon+=delta*a;z+=(goal[2]-z)*a
- dirty=Math.abs(goal[0]-lat)+Math.abs(delta)+Math.abs(goal[2]-z)>.001
+ if(orbit()){
+  const k=motion?1:1-Math.exp(-dt/72)
+  lat+=(goal[0]-lat)*k;lon+=delta*k
+  z*=Math.pow(goal[2]/z,k)
+ }else{lat+=(goal[0]-lat)*a;lon+=delta*a;z+=(goal[2]-z)*a}
+ dirty=(Math.abs(goal[0]-lat)+Math.abs(delta))*z+Math.abs(goal[2]-z)>.001
  const progress=started?clamp((t-started)/2650,0,1):0
  if(entering&&progress>=1)finishEntry()
  let cx=w/2,cy=H/2,r=R*(hero.inert?1:z),cameraLat=lat,cameraLon=lon
@@ -308,7 +315,7 @@ export async function globe(el,C,choose,tip){
  const stamp=Date.now(),days=stamp/864e5
  const tilt=23.44*Math.sin(((stamp-Date.UTC(new Date(stamp).getUTCFullYear(),2,20))/864e5)/365.2422*2*Math.PI)
  uniforms.sunDir.value.setFromSphericalCoords(1,(90-tilt)*rad,(.5-days%1)*Math.PI*2).applyQuaternion(sphere.quaternion)
- aura.style.width=aura.style.height=(2*r)+'px'
+ aura.style.width=aura.style.height=(2*Math.min(r,R*2))+'px'
  aura.style.opacity=(entering?ease(clamp((progress-.78)/.22,0,1)):1)*Math.max(0,1-Math.abs(r/R-1)*12)
  Object.assign(cam,{left:-cx/r,right:(viewWidth-cx)/r,top:(cy+topPad)/r,bottom:(cy+topPad-viewHeight)/r})
  cam.updateProjectionMatrix();renderer.render(scene,cam)
@@ -317,7 +324,9 @@ export async function globe(el,C,choose,tip){
  if(entering&&!started&&uniforms.photo.value.image&&uniforms.night.value.image)started=performance.now()
  if(entering&&!started&&!firstPaint)firstPaint=performance.now()
  if(entering&&!started&&t-firstPaint>400)started=t
- if(hero.inert||entering||showRisk)return
+ if(hero.inert||entering)return
+ if(orbit())surface.draw(lat,lon,z,r,w,H)
+ if(orbit()&&z>2.6&&!story){for(const node of pins.values())node.hidden=true;return}
  g.save()
  for(const [from,to] of links){
  const A=point(from),B=point(to)
@@ -374,22 +383,36 @@ export async function globe(el,C,choose,tip){
  const p=new T.Vector3(u,v,Math.sqrt(q)).applyQuaternion(sphere.quaternion.clone().invert())
  return codes[ctx.getImageData(W*(.5+Math.atan2(p.x,p.z)/(2*Math.PI)),W*(.25-Math.asin(p.y)/(2*Math.PI)),1,1).data[0]-1]
  }
+ function zoomTo(value,e){
+  const next=clamp(value,.7,orbit()?400000:20)
+  if(orbit()&&e&&R&&next>goal[2]){
+   const rect=el.getBoundingClientRect(),u=(e.clientX-rect.left-w/2)/R,v=(H/2-e.clientY+rect.top)/R
+   if(u*u+v*v<goal[2]**2){
+    const d=(1/goal[2]-1/next)/rad
+    goal[0]=clamp(goal[0]+v*d,-85,85)
+    goal[1]+=u*d/Math.max(.08,Math.cos(goal[0]*rad))
+   }
+  }
+  goal[2]=next
+  dirty=true
+ }
  let moved=false,dist=0
  const gap=()=>{const [a,b]=[...pointers.values()];return Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)}
- el.onpointerdown=e=>{story?.pause();el.setPointerCapture(e.pointerId);pointers.set(e.pointerId,e);moved=pointers.size>1;if(moved)dist=gap();tip()}
+ el.onpointerdown=e=>{blurSearch?.();story?.pause();el.setPointerCapture(e.pointerId);pointers.set(e.pointerId,e);moved=pointers.size>1;if(moved)dist=gap();tip()}
  el.onpointermove=e=>{
  const old=pointers.get(e.pointerId)
- if(!old){tip(hit(e),e);return}
+ if(!old){if(!orbit()||z<=2.6)tip(hit(e),e);return}
  pointers.set(e.pointerId,e)
- if(pointers.size===2){const d=gap();goal[2]=clamp(goal[2]*d/(dist||1),.7,20);dist=d}
- else{const f=65/(R*z);goal[1]-=(e.clientX-old.clientX)*f;goal[0]=clamp(goal[0]+(e.clientY-old.clientY)*f,-89,89);if(Math.hypot(e.clientX-old.clientX,e.clientY-old.clientY)>1)moved=true}
+ if(pointers.size===2){const d=gap();zoomTo(goal[2]*d/(dist||1));dist=d}
+ else{const f=(orbit()?1/rad:65)/(R*z);goal[1]-=(e.clientX-old.clientX)*f/(orbit()?Math.max(.08,Math.cos(lat*rad)):1);goal[0]=clamp(goal[0]+(e.clientY-old.clientY)*f,orbit()?-85:-89,orbit()?85:89);if(Math.hypot(e.clientX-old.clientX,e.clientY-old.clientY)>1)moved=true}
  dirty=true}
- el.onpointerup=e=>{pointers.delete(e.pointerId);if(!moved&&hit(e))choose(hit(e))}
+ el.onpointerup=e=>{pointers.delete(e.pointerId);if(!moved&&(!orbit()||z<=2.6)&&hit(e))choose(hit(e))}
  el.onpointercancel=e=>pointers.delete(e.pointerId)
  el.onpointerleave=()=>tip()
- el.addEventListener('wheel',e=>{if(e.ctrlKey||e.shiftKey||document.fullscreenElement){e.preventDefault();story?.pause();goal[2]=clamp(goal[2]*Math.exp(-e.deltaY*.003),.7,20);dirty=true}},{passive:false})
+ el.addEventListener('wheel',e=>{if(e.deltaY>0&&goal[2]<=.72&&!e.ctrlKey&&!document.fullscreenElement)return
+ e.preventDefault();story?.pause();zoomTo(goal[2]*Math.exp(clamp(-e.deltaY*.003,-.5,.5)),e)},{passive:false})
  el.onkeydown=e=>{const k=e.key;if(k==='Enter'){e.preventDefault();return choose('list')}
- if(k.startsWith('Arrow')){e.preventDefault();story?.pause();goal[1]+=k==='ArrowRight'?10:k==='ArrowLeft'?-10:0;goal[0]=clamp(goal[0]+(k==='ArrowUp'?10:k==='ArrowDown'?-10:0),-89,89);dirty=true}}
+ if(k.startsWith('Arrow')){e.preventDefault();story?.pause();const d=orbit()?10/Math.max(1,z):10,bound=orbit()?85:89;goal[1]+=(k==='ArrowRight'?d:k==='ArrowLeft'?-d:0)/(orbit()?Math.max(.08,Math.cos(lat*rad)):1);goal[0]=clamp(goal[0]+(k==='ArrowUp'?d:k==='ArrowDown'?-d:0),-bound,bound);dirty=true}}
  return (action,val)=>{
  if(action==='story'){
   pins.get(story?.key)?.classList.remove('replayTarget')
@@ -413,8 +436,27 @@ export async function globe(el,C,choose,tip){
  if(action==='burst'){burst=val;for(const [k,node] of pins)node.classList.toggle('burst',burst.has(k))}
  if(action==='recent'){recent=val;outline=new Set([...recent].filter(k=>counts[k]));paint(sel,counts)}
  if(action==='banks')updatePins(val)
- if(action==='mode')uniforms.mode.value=val
- if(action==='zoom')goal[2]=clamp(goal[2]*val,.7,20)
+ if(action==='mode'){
+  if(orbit()&&val!==2){goal[2]=z=Math.min(z,1.08);surface.set(null)}
+  uniforms.mode.value=val
+ }
+ if(action==='surface')surface.set(val)
+ if(action==='overview'){finishEntry();city='';goal=[lat,lon,1];z=1}
+ if(action==='locate'){
+  finishEntry();city=''
+  // A shared location can open before the first ResizeObserver callback.
+  if(!w||!H||w!==el.clientWidth||H!==el.clientHeight)resize()
+  const [la,lo]=val.point
+  const radius=256*2**val.level/(2*Math.PI*Math.max(.085,Math.cos(rad*la)))
+  const narrow=w<510
+  const dx=val.offset&&!narrow?-Math.min(110,w*.17):0,dy=val.offset&&narrow?55:0
+  lat=clamp(la-dy/radius/rad,-85,85);lon=lo+dx/radius/rad/Math.max(.085,Math.cos(rad*la))
+  z=clamp(radius/(R||290),1,400000)
+  goal=[lat,lon,z]
+ }
+ if(action==='center')return [lat,lon]
+
+ if(action==='zoom')zoomTo(goal[2]*val)
  if(action==='spin')spin=val
  if(action==='focus'){
  sel=val;paint(sel,counts);goal=[23,24,1]
@@ -423,7 +465,7 @@ export async function globe(el,C,choose,tip){
  if(!showRisk)for(const k of outline){
   if(!shapes[k]||k===sel)continue
   brush.beginPath();draw(shapes[k]);brush.lineWidth=W/1170
-  brush.strokeStyle='rgb(255,255,'+(showHeat?Math.round(255*shade(k,values)/4):0)+')';brush.stroke()
+  brush.strokeStyle='rgb(255,255,'+(showHeat?Math.round(255*shade(k,counts)/4):0)+')';brush.stroke()
  }
  if(shapes[sel]){const [[x,y],[X,Y]]=geoBounds(shapes[sel]);size=Math.max(Y-y,((X-x+360)%360)*Math.cos(C[sel][3]*rad))}
  goal=[C[sel][3],C[sel][4],clamp(58/size,1.25,17)]

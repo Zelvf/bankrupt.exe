@@ -1,0 +1,35 @@
+.lossChart{--leaf:#82f9b2;--gold:#fac578;box-sizing:border-box;min-width:0;container-type:inline-size;color:#e5fff0;padding:4px 0 18px;line-height:1.4}
+.lossControls,.lossSummary,.lossBars button,.lossEntry,.lossHeading{display:grid;align-items:center;gap:12px}
+.lossControls{grid-template-columns:1fr .84fr 1.24fr;margin:10px 0 16px}
+.lossControls label,.lossSummary small{font:500 11px/1.5 var(--mono);color:#acc9bb}
+.lossControls select{box-sizing:border-box;display:block;color:#ecfff4;background:#071b15;width:100%;min-width:0;font-family:inherit;font-size:14px;margin-top:5px;border:1px solid #325044;border-radius:7px;padding:9px 6px;cursor:pointer}
+.lossSummary{grid-template-columns:1.45fr 1fr 1fr;padding:15px 12px;background:linear-gradient(115deg,#0e3024,#041710);border:1px solid #265d44;border-radius:12px}
+.lossSummary strong,.lossSummary b{font:550 clamp(14px,3.8cqw,21px)/1.5 Space,sans-serif;display:block;font-variant-numeric:tabular-nums}
+.lossSummary strong{font-size:clamp(20px,5cqw,30px);color:var(--leaf)}
+.lossSummary i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
+.lossBars{padding:16px 0 4px}
+.lossBars button,.lossEntry{width:100%;text-align:left;background:transparent;border:0;min-height:44px;padding:10px 6px;font-size:14px;color:inherit}
+.lossBars button{display:grid;grid-template-columns:minmax(86px,27%) 1fr max(19%,70px);font-variant-numeric:tabular-nums;border-radius:7px}
+.lossBars button:hover,.lossBars button[aria-pressed=true],.lossEntry:hover{background:#123928}
+.lossBars button[aria-pressed=true]{outline:1px solid #67cf98}
+.lossBars b,.lossEntry span:nth-child(2){text-align:right}
+.lossTrack{display:flex;align-items:stretch;height:13px;border-radius:3px;background:repeating-linear-gradient(to right,#214736 0 1px,transparent 1px 25%),#0b241b;overflow:hidden}
+.lossTrack i{min-width:2px}
+.lossDoc{background:var(--leaf)}
+.lossEst{background:repeating-linear-gradient(120deg,#fac578 0 4px,#bd8338 4px 6px)}
+.lossHeading{display:flex;justify-content:space-between;margin:18px 0 5px;padding-bottom:9px;border-bottom:1px solid #224337;font-size:14px}
+.lossHeading button{font-size:12px;color:var(--leaf)}
+.lossEntry{display:grid;grid-template-columns:1fr auto 16px;border-bottom:1px solid #1d4033;gap:8px;padding:14px 4px;overflow-wrap:anywhere}
+.lossCaption,.lossEntry small,.lossChart p{font-size:12px;color:#adcaba;display:block;line-height:1.6}
+.lossEntry svg{color:var(--leaf)}
+.lossChart button:focus-visible,.lossChart select:focus-visible{outline:2px solid var(--leaf);outline-offset:2px}
+@container (max-width:430px){
+ .lossControls,.lossSummary{gap:7px;grid-template-columns:1fr 1fr}
+ .lossSummary>div:first-child{grid-column:1/-1}
+ .lossControls label:last-child{grid-column:1/-1}
+ .lossBars button{gap:6px;font-size:12px;grid-template-columns:89px 1fr 68px}
+ .lossEntry{font-size:13px}
+ .lossCaption,.lossEntry small{font-size:11px}
+}
+
+.lossEntry time{white-space:nowrap}
