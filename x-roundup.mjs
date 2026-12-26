@@ -1,3 +1,4 @@
+import {impact,discussion} from './x-impact.mjs'
 import {gap} from './x-priority.mjs'
 import {places} from './art/story.mjs'
 import {publicSource} from './x-wire.mjs'
@@ -76,7 +77,16 @@ function lead(group,lines,codes){
  const news=topics.replace(/^an? /,'')
  return prefix+news[0].toUpperCase()+news.slice(1)+' reported'+where+'.'
 }
-export function roundup(group,end){
+export function single({item,text},turn=0,closing){
+ if(item.phase==='discussion')return discussion(item)
+ const line=entry(text,item)
+ const [body,source]=line.split(/\n(?=https:\/\/)/)
+ const {title,question}=impact(body,turn)
+ const label=item.phase==='correction'?'CORRECTION':text.startsWith('🚨 BREAKING')?'BREAKING':'UPDATE'
+ const org=item.org&&body.includes(item.org)&&item.org.length<=48?' AT '+item.org.toUpperCase():''
+ return ['🚨 '+label+': '+title+org,body,closing||question,source].filter(Boolean).join('\n\n')
+}
+export function roundup(group,end,turn=Math.floor(end/gap),closing){
  const codes=new Set(),lines=[]
  for(const {item,text} of group){
   const line=entry(text,item)
@@ -85,7 +95,7 @@ export function roundup(group,end){
  }
  const count=group.length
  return {
-  text:[lead(group,lines,codes),...lines].join('\n\n'),
+  text:[lead(group,lines,codes).replace(/\.$/,'').toUpperCase(),...lines,closing||impact(lines[0],turn).question].join('\n\n'),
   art:{world:true,layout:0,codes:[...codes],label:'Banking news',dateOnly:true,stamp:new Date(end).toISOString().slice(0,16).replace('T',' '),
    headline:count+' updates'+(codes.size>1?' across '+codes.size+' countries':'')+' in 30 minutes',meta:''}
  }

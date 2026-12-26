@@ -1,4 +1,5 @@
-import {boundary,inWindow,roundup,separate} from './x-roundup.mjs'
+import {closingPair} from './x-impact.mjs'
+import {boundary,inWindow,roundup,single,separate} from './x-roundup.mjs'
 import {selective,available,rankNews,headline,gap} from './x-priority.mjs'
 import {storyArt} from './art/story.mjs'
 import {initDiscussions,discussionStatus,discussionCandidates,scheduledDiscussions} from './discussions.mjs'
@@ -58,7 +59,7 @@ export function publicationStatus(sql,env){
  const exhausted=maxAttempts!==null&&stats.attempts>=maxAttempts
  const earlyArticles=one(sql,`SELECT count(*) attempted,coalesce(sum(state='sent'),0) sent
   FROM news_x WHERE incident LIKE 'article:%'`)
- return {policy:selective(env)?{ranking,roundupFormat:"global-breaking",roundupMinutes:30,recapMinimum:85,images:"world-map",spacingMinutes:30,incidentVideos:2,recaps:1,ai:!!env.AI}:null,discussions:discussionStatus(sql,env,!!s?.enabled&&!exhausted),check,slot,byKind,earlyArticles,daily:dailyStatus(sql,env||{}),movies:movieStatus(sql,env),unlimited:maxAttempts===null,enabled:!!s?.enabled&&!exhausted,since:s?.since||null,reason:exhausted?'Existing credit allowance reached':s?.reason||null,...stats,limit:maxAttempts,last:last||null}
+ return {policy:selective(env)?{ranking,roundupFormat:"global-breaking",impactQuestions:true,roundupMinutes:30,recapMinimum:85,images:"world-map",spacingMinutes:30,incidentVideos:2,recaps:1,ai:!!env.AI}:null,discussions:discussionStatus(sql,env,!!s?.enabled&&!exhausted),check,slot,byKind,earlyArticles,daily:dailyStatus(sql,env||{}),movies:movieStatus(sql,env),unlimited:maxAttempts===null,enabled:!!s?.enabled&&!exhausted,since:s?.since||null,reason:exhausted?'Existing credit allowance reached':s?.reason||null,...stats,limit:maxAttempts,last:last||null}
 }
 export async function controlPublication(desk,enable,now=Date.now()){
  const {sql}=desk
@@ -244,8 +245,16 @@ export async function dispatchNews(desk,now=Date.now(),render){
   const group=desk.ctx.storage.transactionSync?desk.ctx.storage.transactionSync(reserve):reserve()
   if(group.length){
    const {item,hashes}=group[0]
-   const digest=group.length>1?roundup(group,end):null
-   const text=digest?.text||group[0].text
+   let pair
+   if(curated&&item.phase!=='discussion'){
+    const avoid=sql.exec("SELECT json_extract(body,'$.live') live FROM daily_copy WHERE json_extract(body,'$.live') IS NOT NULL ORDER BY stamp DESC LIMIT 12").toArray().map(r=>r.live)
+    pair=await closingPair(desk.env.AI,group.slice(0,6).map(r=>r.item.plain),avoid)
+    if(pair)sql.exec("UPDATE daily_copy SET body=json_set(body,'$.live',?,'$.daily',?) WHERE incident=?",pair.live,pair.daily,item.incident)
+    const gate=settings(sql)
+    if(!gate?.enabled||gate.since!==config.since||gate.owner!==config.owner)return
+   }
+   const digest=group.length>1?roundup(group,end,total.n,pair?.live):null
+   const text=digest?.text||(curated?single(group[0],total.n,pair?.live):group[0].text)
    const kind=digest?'roundup ('+group.length+')':item.kind
    if(curated){
     item.art=digest?.art||storyArt(item,text)

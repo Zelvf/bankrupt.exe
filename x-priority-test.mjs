@@ -58,13 +58,13 @@ assert.equal(art.motion.length,3)
 assert(art.motion.every(x=>x.length===6))
 console.log('Selective ranking, timing, image selection, discussion keywords, daily limits and 19-second recap passed.')
 
-import {entry,roundup,inWindow} from './x-roundup.mjs'
+import {entry,single,roundup,inWindow} from './x-roundup.mjs'
 assert(inWindow(now-gap,now))
 assert(!inWindow(now-gap-1,now))
 assert(!inWindow(now,now))
 const bulletin=roundup([{item:{cc:'CA'},text:'🚨 BREAKING 🇨🇦 Canada\n\nA bank reports a breach.'},{item:{cc:'IN'},text:'🇮🇳 India · A bank reports an outage.'}],now)
 assert.deepEqual(bulletin.art.codes,['CA','IN'])
-assert.match(bulletin.text,/^🚨 BREAKING: Reports of a data breach and a service disruption across 2 countries\.\n\n🇨🇦 Canada\nA bank/u)
+assert.match(bulletin.text,/^🚨 BREAKING: REPORTS OF A DATA BREACH AND A SERVICE DISRUPTION ACROSS 2 COUNTRIES\n\n🇨🇦 Canada\nA bank/u)
 assert.doesNotMatch(bulletin.text,/UTC|roundup|🏦/i)
 for(const host of ['x.com','mobile.twitter.com','t.co','www.x.com','x.com.']){
  const url='https://'+host+'/account/status/123'
@@ -83,12 +83,29 @@ const stories=[
  {item:{cc:'BR'},text:'Forest Bank has an outage.'}
 ]
 const header=items=>roundup(items,now).text.split('\n')[0]
-assert.equal(header(stories),'🚨 BREAKING: Banks across 3 countries hit by cyberattacks and service disruptions.')
-assert.doesNotMatch(header(stories.slice(2)),/cyber|countries/)
-assert.doesNotMatch(header([{item:{cc:'IN'},text:'A bank denies a cyberattack.'},stories[2]]),/cyberattack|hit by/)
-assert.doesNotMatch(header([{item:{cc:'IN'},text:'A bank may have suffered a cyberattack.'},stories[2]]),/hit by/)
+assert.equal(header(stories),'🚨 BREAKING: BANKS ACROSS 3 COUNTRIES HIT BY CYBERATTACKS AND SERVICE DISRUPTIONS')
+assert.doesNotMatch(header(stories.slice(2)),/cyber|countries/i)
+assert.doesNotMatch(header([{item:{cc:'IN'},text:'A bank denies a cyberattack.'},stories[2]]),/cyberattack|hit by/i)
+assert.doesNotMatch(header([{item:{cc:'IN'},text:'A bank may have suffered a cyberattack.'},stories[2]]),/hit by/i)
 
 const prompt={phase:'discussion',topic:'Transfer delays',heading:'Who pays when a bank transfer stalls?',text:'Imagine a bank pauses transfers. Should it cover late fees?'}
 assert.equal(headline(prompt,now),prompt.heading+'\n\n'+prompt.text)
 assert.equal(headline({...prompt,heading:undefined},now),prompt.topic+'\n\n'+prompt.text)
 assert.equal(headline({...prompt,text:'x'.repeat(255)},now),'x'.repeat(255))
+
+assert.match(bulletin.text,/\?$/)
+assert.match(single({item:prompt}),/^🚨 DISCUSSION: WHO PAYS WHEN A BANK TRANSFER STALLS\?\n\nImagine a bank pauses transfers\.\n\nShould it cover late fees\?$/)
+assert.match(single({item:{...prompt,poll:{}}}),/^🚨 POLL: /)
+const outage={item:{source:article},text:'🚨 BREAKING 🇮🇳 India\n\nA bank has reportedly paused transfers.'}
+assert.match(single(outage,0),/^🚨 BREAKING: BANKING ACCESS\n\n🇮🇳 India[\s\S]*reportedly paused transfers\.\n\nYour pay[\s\S]*\?\n\nhttps:/)
+assert.notEqual(single(outage,0),single(outage,1))
+assert.doesNotMatch(single({item:{source:'https://x.com/a/status/123'},text:'A bank denies a breach.'},0),/BREAKING|x\.com|password/i)
+import {closingPair} from './x-impact.mjs'
+const pair={live:'Who covers the late fee when your transfer stalls?',daily:'What backup do you have when rent is due and your bank is offline?'}
+const writer=(answer,approved)=>({run:async(_,req)=>({response:JSON.stringify(JSON.parse(req.messages[1].content).avoid?answer:{approved})})})
+assert.deepEqual(await closingPair(writer(pair,true),'Transfer delays',[]),pair)
+assert.equal(await closingPair(writer(pair,false),'Transfer delays',[]),undefined)
+assert.equal(await closingPair(writer(pair,true),'Transfer delays',[pair.live]),undefined)
+assert.equal(await closingPair(writer({...pair,live:'My money is stuck in this bank. Where is my rent?'},true),'Transfer delays',[]),undefined)
+assert.match(single(outage,1,pair.live),/Who covers the late fee/)
+assert.match(roundup(stories,now,0,pair.live).text,/Who covers the late fee when your transfer stalls\?$/)

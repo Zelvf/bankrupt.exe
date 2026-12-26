@@ -1,3 +1,4 @@
+import {impact} from '../x-impact.mjs'
 import {selective,available} from '../x-priority.mjs'
 // WAT has no daylight saving. Retain only edited summaries for the day,
 // never raw social posts, unreviewed headlines, or Telegram conversations.
@@ -97,8 +98,11 @@ export function dailyBrief(sql,end,snapshot){
  const day=iso(end-DAY).slice(0,10)
  const dateLabel=new Date(day).toUTCString().slice(5,16).toUpperCase()
  const places=new Set(items.map(r=>r.cc).filter(Boolean)).size
- const text=['⚠️ Financial security roundup · '+dateLabel]
  const ranked=[...items].sort((a,b)=>b.score-a.score||Number(!!b.record)-Number(!!a.record)||Number(!!a.credit)-Number(!!b.credit)||Number(a.early)-Number(b.early)||b.attempted-a.attempted)
+ const {question}=impact(ranked[0].line,Math.floor(end/DAY))
+ const topics=[...new Set(ranked.map(r=>impact(r.line,0).title))]
+ const headline=topics.length>2?'MAJOR BANKING STORIES':topics.join(' & ')
+ const text=['🚨 DAILY RECAP: '+headline+' · '+dateLabel]
  const art=recapArt(ranked,dateLabel,places)
  if(!art)return
  const ids=new Set(items.map(r=>r.record).filter(Boolean))
@@ -112,6 +116,7 @@ export function dailyBrief(sql,end,snapshot){
   if(used+line.length>22000){text.push('More reports are on our timeline.');break}
   text.push(line);used+=line.length+2
  }
+ text.push(ranked[0].daily||question)
  if(footer)text.push(footer)
  return {caption:text.join('\n\n'),videoOnly:true,art}
 }
