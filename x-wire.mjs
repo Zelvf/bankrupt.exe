@@ -27,11 +27,11 @@ function newsroom(link){
  const host=new URL(url).hostname.replace(/^(?:www|amp|m)\./,'')
  if(trustedPublisher(host))return outlet.get(host)||host
 }
-function story(org,phase,plain,source,original,stamp,kind,id){
+function story(org,phase,plain,source,original,stamp,kind,id,cc){
  if(!org||!plain||weight(plain)>250||!source)return
  const subject=eventKey(org,org)
  if(!subject)return
- return {incident:id||kind+':'+source,subject,phase,source,plain,original:original||plain,stamp,kind,
+ return {incident:id||kind+':'+source,subject,phase,source,plain,original:original||plain,stamp,kind,...(cc?{cc}:{}),
   text:source.startsWith('https://')?plain+'\n\n'+source:plain}
 }
 export function verifiedCandidate(item,org,stamp){
@@ -82,7 +82,7 @@ function headline(p,stamp){
  const phase=p.label==='Service restoration'?'restored':p.label
  const lead=p.headline.replace(/[.]+$/,'')
  if(phase==='restored'&&(!recovery.test(lead)||/\b(?:partial|partially|plans?|will|yet)\b/i.test(lead)))return
- return story(p.subject,phase,'🚨 '+p.source+' reports that '+p.subject+' '+lead.slice(p.subject.length+1).replace(/^./,v=>v.toLowerCase())+'.',link,null,stamp,phase==='restored'?'update':'breaking')
+ return story(p.subject,phase,'🚨 '+p.source+' reports that '+p.subject+' '+lead.slice(p.subject.length+1).replace(/^./,v=>v.toLowerCase())+'.',link,null,stamp,phase==='restored'?'update':'breaking',undefined,p.cc)
 }
 function reserve(sql,job){
  // Each note can be used only once, even after a restart or a long outage.

@@ -189,7 +189,7 @@ console.log('Mock X and Telegram passed. Account lock, private preview, cancel, 
 const first=message('/tweet Bank of India has paused online fund transfers.')
 const second=submit('/tweet BOI reportedly blocked digital transactions for customers.')
 assert.equal(await ask(first),'preview delivered')
-assert.match(previews.at(-1).payload.text,/🇮🇳 Bank of India/)
+assert.match(previews.at(-1).payload.text,/🇮🇳 India · Bank of India/)
 const pendingCount=previews.length
 await requestTweet(desk,room,owner,second,now)
 assert.equal(previews.length,pendingCount)

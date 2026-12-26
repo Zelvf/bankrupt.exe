@@ -9,7 +9,7 @@ import {resolveAuthors,uploadCard,postReference} from './early-x.mjs'
 import {DAY,recent,resurfaced} from './fresh.mjs'
 import {publicationTopic} from './story-topic.mjs'
 import {covered,recordStory} from './story-ledger.mjs'
-import {withFlags,postIdentity} from './x-flags.mjs'
+import {bankPost,locationIndex,postIdentity} from './x-flags.mjs'
 import {flag} from './cyber-briefs.mjs'
 import {moreCandidates,verifiedCandidate,publicSource as external} from './x-wire.mjs'
 const one=(sql,q,...args)=>sql.exec(q,...args).toArray()[0]
@@ -164,9 +164,10 @@ export async function dispatchNews(desk,now=Date.now(),render){
     ordered.add(articles.get(item.subject))
    ordered.add(item)
   }
+  const index=ordered.size?locationIndex(events.values()):undefined
   for(const item of ordered){
    if(postReference.test(item.plain)||resurfaced(item.plain,now))continue
-   const text=withFlags(item.text,item.art?.codes?.[0])
+   const text=bankPost(item.text,{cc:item.cc||item.art?.codes?.[0],bank:item.bank,index})
    if(Array.from(text.replace(/https?:\/\/\S+/g,'x'.repeat(23))).reduce((n,c)=>n+(c.codePointAt(0)<=4351?1:2),0)>280)continue
    const tokens=terms(item.plain.replace(/^🚨 EARLY REPORT\s+/u,''))
    const window=item.kind==='insight'?20*3600000:14*DAY

@@ -1,7 +1,7 @@
 // Only use already edited publication copy and identifiable, recent disclosures.
 // Prefer the disclosure for a known case. Keep claims tied to a speaker.
 import {flag} from '../cyber-briefs.mjs'
-import {countryCodes} from '../x-flags.mjs'
+import {countryCodes,bankPost} from '../x-flags.mjs'
 import {isTracked} from '../bank-targets.mjs'
 import {DAY,resurfaced} from '../fresh.mjs'
 
@@ -155,7 +155,7 @@ export function recapList(items,snapshot,end){
   const prior=groups.get(id)
   if(prior&&(['restored','scope'].includes(prior.phase)||(prior.priority||0)>=(entry.priority||0)))continue
   const body=name?name+' — '+detail:detail
-  const line=[flag(code),body].filter(Boolean).join(' ')
+  const line=bankPost([flag(code),body].filter(Boolean).join(' '),{cc:code,bank:name,long:true})
   const credit=entry.fromX?'From X':entry.fromNews?'Press coverage':''
   groups.set(id,{...r,priority:entry.priority,cc:code,name,text:body,line,credit,label:credit||category(body),record:entry.record})
  }

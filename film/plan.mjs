@@ -1,6 +1,6 @@
 import {mergeCoverage,liveReports,sourceId} from '../reports.mjs'
 import {feedRows} from '../services.mjs'
-import {countryCodes,withFlags} from '../x-flags.mjs'
+import {countryCodes,bankPost} from '../x-flags.mjs'
 import {flag} from '../cyber-briefs.mjs'
 import countries from '../public/countries.json' with {type:'json'}
 import {HOUR} from '../fresh.mjs'
@@ -54,7 +54,7 @@ export function selectFilm(item,top,now){
  const row=top[rank(item,top)]
  if(!row||!Number.isFinite(item.stamp)||Date.parse(row.date)>now||!Number.isFinite(Date.parse(row.date))||now-Date.parse(row.date)>6*HOUR||(!row.unconfirmed&&social&&row.item))return
  const summary=item.plain.replace(/^🚨\s*(?:EARLY REPORT|UPDATE[^\n]*\n)?/u,'').replace(/\p{Regional_Indicator}/gu,'').trim()
- const cc=row.cc||row.item?.c?.[0]||item.art?.codes?.[0]||countryCodes(summary)[0]
+ const cc=row.cc||row.item?.c?.[0]||item.cc||item.art?.codes?.[0]||countryCodes(summary)[0]
  if(!flag(cc)||!summary||/\b(?:sponsored|giveaway|unrelated|speculat\w*|betting|predictions?|will be hacked|hypothetical)\b/i.test(summary))return
  const theme=themes.find(([re])=>re.test(summary)),body=lines(summary)
  if(!theme||!body)return
@@ -87,7 +87,7 @@ export function selectFilm(item,top,now){
  // Keep the public caption short without cutting off a qualification or a source.
  const shorter=item.kind!=='article'&&summary.length>126&&org!==place&&!/disput|deni(?:al|ed|es)|no evidence|no sign|correction|false claim/i.test(summary)
  const headlineCopy=shorter?category+' at '+org+'. What the report says.':summary
- const caption=withFlags(flag(cc)+' '+(early?'Early report · ':item.phase==='restored'?'Service update · ':'')+headlineCopy+credit)
+ const caption=bankPost(flag(cc)+' '+(early?'Early report · ':item.phase==='restored'?'Service update · ':'')+headlineCopy+credit,{cc,bank:item.bank})
  if(Array.from(caption.replace(/https?:\/\/\S+/g,'x'.repeat(23))).reduce((n,c)=>n+(c.codePointAt(0)<=4351?1:2),0)>280)return
  return {caption,category,art:{source,iso:cc,place,location:[lon,lat],numeric,early,chip,scenes,dateLabel,
    fields:[place,date.toISOString().slice(5,10).replace('-',' / '),short,title]}}

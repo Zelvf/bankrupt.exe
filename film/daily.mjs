@@ -23,7 +23,7 @@ export function remember(sql,item,now){
  const text=item.plain.replace(/^🚨 UPDATE [^\n]*\n/,'').replace(/^🚨\s*(?:EARLY REPORT|BREAKING|UPDATE|ALERT)?\s*/,'')
    .replace(/\p{Regional_Indicator}/gu,'').replace(/\s+/g,' ').trim()
  if(!text||text.length>300||postReference.test(text)||/https?:|@|[<>]/i.test(text))return
- const cc=Object.keys(countries).find(k=>flag(k)&&item.plain.includes(flag(k)))||countryCodes(text,item.art?.codes?.[0])[0]
+ const cc=Object.keys(countries).find(k=>flag(k)&&item.plain.includes(flag(k)))||item.cc||countryCodes(text,item.art?.codes?.[0])[0]
  const key=publicationTopic(text,{bank:item.bank||item.subject,phase:item.phase})||item.subject+':'+item.phase
  sql.exec('INSERT OR IGNORE INTO daily_copy VALUES(?,?,?)',item.incident,now,JSON.stringify({text,cc,early,key}))
 }
