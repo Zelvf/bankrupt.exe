@@ -1,0 +1,97 @@
+/* Small, data-driven transitions confined to the overview. */
+#summary.mmReady,#summary.mmReady button{scroll-margin-block:12px 58px}
+#summary.mmReady .stats{
+ gap:5px;max-width:255px;align-items:stretch
+}
+#summary.mmReady .stats button{
+ flex:1 1 0;min-width:0;padding:9px 7px 10px;
+ border:1px solid #7affbb29;border-radius:13px;
+ background:linear-gradient(135deg,#10382b88,#061510a8);
+ white-space:nowrap;letter-spacing:-.02em;font-size:clamp(11px,.95vw,13px)
+}
+#summary.mmReady .stats b{font-variant-numeric:tabular-nums;margin-bottom:3px}
+#summary.mmReady .stats svg{margin-right:4px}
+#summary.mmReady .stats button:is(:hover,:focus-visible){
+ border-color:#69ffad80;background-color:#10472f;color:#b9ffe2
+}
+#summary.mmReady .mmCard{
+ position:relative;border-radius:16px
+}
+#summary.mmReady .mmCard:is(:hover,:focus-visible){
+ background-color:#103d2deb;border-color:#65eba477;
+ box-shadow:0 9px 34px #00150c77,inset 0 1px #b4ffdf33
+}
+#summary.mmReady button:focus-visible{
+ outline:2px solid #79ffc0;outline-offset:3px
+}
+#summary .mmPeek{
+ display:none;pointer-events:none;margin:0;gap:4px;
+ font:500 11px/1.25 var(--mono);letter-spacing:0;color:#aad6c1
+}
+#summary .mmHeading{display:flex;align-items:center;justify-content:space-between;font:600 12px Space,sans-serif;color:#ceffe4}
+#summary .mmDates{font:10px var(--mono);color:#9fcbb6}
+#summary .mmHistory svg{display:block;width:100%;max-height:62px;overflow:visible}
+#summary .mmGuides{stroke:#94ffb728;stroke-dasharray:2 3;fill:none}
+#summary .mmTrace{fill:none;stroke:#62fab1;stroke-width:1.7;stroke-linejoin:round}
+#summary .mmHistory circle{fill:#acffd7;stroke:#173d29;stroke-width:1}
+#summary .mmHistory text{font:10px var(--mono);fill:#ccffdf}
+#summary .mmPart{display:grid;grid-template-columns:10ch 1fr 3ch;align-items:center;gap:6px}
+#summary .mmPoints{color:#bbffde;text-align:right}
+#summary .mmTrack{height:5px;background:#75feb628;border-radius:5px}
+#summary .mmTrack:before{content:"";display:block;width:var(--fill);height:100%;background:#6ef7a6;border-radius:5px;transform-origin:left}
+@media(min-width:941px){
+ #summary.mmReady .stats{margin-block:clamp(9px,1.7vh,18px)}
+ #summary.mmReady .mmExpandable:not(.mmClosed):is(:hover,:focus-visible){border-radius:18px 0 0 18px;z-index:3}
+ #summary .mmPeek{
+  position:absolute;left:100%;top:-1px;bottom:-1px;
+  width:198px;padding:9px 13px;display:flex;flex-direction:column;justify-content:center;
+  border:1px solid #65eba477;border-left-color:#7affa232;border-radius:0 18px 18px 0;
+  background:linear-gradient(122deg,#10392dfc,#041811fc);
+  clip-path:inset(0 100% 0 0 round 0 18px 18px 0);visibility:hidden
+ }
+ #summary .mmCard:not(.mmClosed):is(:hover,:focus-visible) .mmPeek{
+  pointer-events:auto;
+  clip-path:inset(0 0 0 0 round 0 18px 18px 0);visibility:visible
+ }
+ #summary .mmParts{gap:2px;font-size:10.5px;padding-block:3px}
+ #summary.mmReady .mmCard:is(:hover,:focus-visible)>svg,
+ #summary.mmReady .mmCard:is(:hover,:focus-visible) .homeForecastTitle svg:last-child{color:#74ffb7}
+}
+@media(min-width:941px) and (max-width:1160px){
+ #summary.mmReady .stats button{padding-inline:6px}
+ #summary.mmReady .stats b{font-size:26px}
+}
+@media(max-width:690px){
+ #summary.mmReady .stats button{padding:7px 6px}
+ #summary .mmHistory{
+  grid-column:1/-1;display:grid;grid-template-columns:minmax(90px,1fr) minmax(0,1.4fr);
+  align-items:center;border-top:1px solid #69ffad26;padding-top:6px;margin-top:5px
+ }
+ #summary .mmHeading{flex-direction:column;align-items:start;gap:3px}
+}
+@property --mm-meter{syntax:'<percentage>';initial-value:0%;inherits:false}
+@media(prefers-reduced-motion:no-preference){
+ #summary.mmReady .mmCard,#summary.mmReady .stats button{
+  transition:border-radius .35s,border-color .3s,background-color .3s,box-shadow .3s,
+    flex-grow .34s cubic-bezier(.16,1,.3,1),transform .34s cubic-bezier(.16,1,.3,1)
+ }
+ #summary .mmPeek{transition:clip-path .38s cubic-bezier(.2,.76,.2,1),visibility .38s}
+ #summary .mmCard:not(.mmClosed):is(:hover,:focus-visible) .mmTrace,
+ #summary .mmTrace.mmPlay{animation:mmPlot .64s cubic-bezier(.22,.8,.24,1) both}
+ #summary .mmCard:not(.mmClosed):is(:hover,:focus-visible) .mmTrack:before{animation:mmFill .48s ease-out both}
+ #summary .mmPart:nth-child(2) .mmTrack:before{animation-delay:40ms}
+ #summary .mmPart:nth-child(3) .mmTrack:before{animation-delay:80ms}
+ #summary .mmPart:nth-child(4) .mmTrack:before{animation-delay:120ms}
+ #summary .mmDraw{
+  --mm-meter:var(--score);
+  background:conic-gradient(from -90deg,#5af7a1 var(--mm-meter),#1c3d30 0);
+  animation:mmSweep .8s cubic-bezier(.16,.85,.28,1) both
+ }
+ #summary.mmReady button:active{transform:scale(.985)}
+ @media(min-width:1161px){
+  #summary.mmReady .stats button:is(:hover,:focus-visible){flex-grow:1.18}
+ }
+ @keyframes mmSweep{from{--mm-meter:var(--mm-start)}to{--mm-meter:var(--score)}}
+ @keyframes mmFill{from{transform:scaleX(0)}}
+ @keyframes mmPlot{from{stroke-dasharray:1;stroke-dashoffset:1}to{stroke-dasharray:1;stroke-dashoffset:0}}
+}

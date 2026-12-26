@@ -1,0 +1,67 @@
+/* Live wire — compact headlines open into a single focused reading card. */
+#hero #latest{
+ background:linear-gradient(155deg,#0c241ef5,#031310f5 50%);
+ border:1px solid #7adde333;border-radius:21px;
+ box-shadow:0 18px 60px #0004,inset 0 1px #aeffde0d;
+}
+#latest>.line{border:0;padding:14px 14px 10px}
+#latest>.line h2{display:flex;align-items:center;gap:8px;letter-spacing:-.045em;font-size:17px}
+#latest>.line h2:before{content:"";width:7px;height:7px;border-radius:50%;background:#64ffad;box-shadow:0 0 0 4px #50ec9414,0 0 13px #23e47866}
+#latest .streamTabs{display:grid;grid-template-columns:.76fr 1fr 1fr;padding:3px;margin:0 10px 8px;background:#0004;border:1px solid #8eddb71f;border-radius:12px}
+#latest .streamTabs button{border-radius:9px}
+#latest .streamTabs button[aria-pressed=true]{background:#1b4837;color:#c0ffda;border-color:#73fac13d}
+#latest .pinLegend{background:none;font-size:11px;gap:6px;padding:2px 14px 8px;border:none;color:#ecc486}
+#latest .streamList{display:block;padding:0 8px 3px;overflow-x:hidden;overscroll-behavior:contain;overflow-anchor:none;scrollbar-width:thin}
+#latest .wireItem{
+ margin:0 0 6px;padding:7px 11px 11px;border-radius:15px;
+ background:#0b1f1a;border:1px solid #89efbe1d;
+}
+#latest .wireItem:is(:hover,:focus-within){border-color:#62e7a773}
+#latest .wireItem.isOpen{
+ background:linear-gradient(135deg,#153d30,#0c2921 75%);border-color:#77ffc663;
+ box-shadow:inset 0 1px #baffde0f,0 6px 18px #0002
+}
+#latest .wireHead{display:flex;align-items:center;position:relative}
+#latest .wireHead time{position:absolute;right:30px;font:10px var(--mono);color:#a2bfaf}
+#latest .wireToggle{
+ min-width:0;flex:1;display:flex;align-items:center;justify-content:space-between;
+ gap:4px;padding:0 0 4px;min-height:30px;color:#ace5ca;text-align:left;font:600 12px Space
+}
+#latest .wireToggle span{max-width:calc(100% - 108px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#latest .wireToggle svg{padding:3px;width:22px;height:22px;border-radius:50%;background:#d6ffea10;color:#c3f2d9}
+#latest .isOpen .wireToggle svg{transform:rotate(180deg);background:#98ffcc28}
+#latest .wireToggle:is(:focus-visible,:hover) svg{background:#a6ffca;color:#081b14}
+#latest .wireTitle{font:550 14px/1.32 Space;color:#f4fff8;letter-spacing:-.012em}
+#latest .wireTitle:is(:focus-visible,:hover){color:#93ffc5}
+#latest .wireMeta{gap:6px;margin-top:8px}
+#latest .wireMeta a{font:11px/1.45 var(--mono);color:#acdac3}
+#latest .wireMeta a:hover{text-decoration:underline;color:white}
+#latest .wireMeta .extraSources{margin-left:auto}
+.wireExpand{display:grid;grid-template-rows:0fr}
+.isOpen .wireExpand{grid-template-rows:1fr}
+.wireExpand>div{min-height:0;overflow:hidden}
+.wireContext p{font:13px/1.42 Space;color:#c4e1d2;margin:9px 0 0;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#latest .wireGo{margin:10px 0 0;padding:6px 10px;border-radius:20px;display:inline-flex;gap:8px;align-items:center;background:#97ffc3;color:#062e1a;font:650 12px Space}
+#latest .wireGo:is(:focus-visible,:hover){background:#ceffe3}
+#latest .more{font:600 13px Space;color:#a5f7c4;padding:12px 2px}
+.selectionTrail{pointer-events:none;position:absolute;transform-origin:left;border:1px solid #8affb966;border-radius:10px;background:#61faa219;z-index:2}
+#nav{position:relative}
+@media(min-width:941px) and (max-width:1210px){
+ #hero #latest .wireItem{padding-inline:9px}
+ #hero #latest .wireTitle{font-size:13px}
+ #latest .wireHead time{font-size:9px}
+ #latest .wireToggle span{max-width:calc(100% - 94px)}
+}
+@media(prefers-reduced-motion:no-preference){
+ .wireExpand{transition:grid-template-rows .32s cubic-bezier(.22,1,.36,1)}
+ #latest .wireToggle svg{transition:transform .38s cubic-bezier(.22,1.3,.45,1),background .18s}
+ #latest .wireItem{transition:background-color .24s,border-color .2s,box-shadow .24s}
+ :is(#dock,#toolbar,#modes,#nav,#latest,.mapLayers,#tools) button{transition:background-color .17s,color .17s,scale .19s cubic-bezier(.25,1.7,.6,1)}
+ :is(#dock,#toolbar,#modes,#nav,#latest,.mapLayers,#tools) button:active{scale:.96}
+ #latest .wireGo svg{transition:translate .22s}
+ #latest .wireGo:hover svg{translate:3px 0}
+}
+#latest .wireAction{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 10px;margin-top:10px}
+#latest .wireAction .wireGo{margin:0}
+.wireStamp{font:10px var(--mono);letter-spacing:-.02em;color:#a4cbb6}
+#latest .wireHead time{top:5px}

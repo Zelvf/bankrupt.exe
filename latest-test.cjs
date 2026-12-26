@@ -106,11 +106,21 @@ const root='https://bankruptdotexe.xyz'
  await outside('#detail')
  await p.click('[data-a="stream:all"]')
  if(!live){
+  const second=p.locator('.wireToggle').nth(1)
+  await second.click()
+  assert.equal(await second.getAttribute('aria-expanded'),'true')
+  const expanded=p.locator('.wireItem.isOpen')
+  assert.equal(await expanded.count(),1)
+  const selected=await expanded.getAttribute('data-key')
   await p.evaluate(()=>window.dispatchEvent(new Event('online')))
   await p.waitForSelector('[data-a="readx:12345678"]')
   await compact()
   assert.match(await p.innerText('.wireItem:first-child'),/Simulated bank update/)
   assert.equal(await p.innerText('#summary .big'),total)
+  assert.equal(await expanded.getAttribute('data-key'),selected)
+  assert.ok(await expanded.locator('.wireToggle').evaluate(el=>el===document.activeElement))
+  await expanded.locator('.wireToggle').press('Enter')
+  assert.equal(await expanded.count(),0)
  }
  for(const width of [1556,1280,960,768,390,320]){
   await p.setViewportSize({width,height:900})
