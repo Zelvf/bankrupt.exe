@@ -88,6 +88,24 @@ assert.equal(pick([a,{...b,screened:false}]),undefined)
 assert.equal(pick([a,{...b,article:{...b.article,date:new Date(t-86400000).toISOString()}}]),undefined)
 assert.match(pick([{...a,official:true,document:true}]).text,/North Bank disclosed a data breach/)
 assert.equal(pick([{...a,official:true}]),undefined)
+// Run the deployed policy against the same simulated owner and X transport.
+{
+ db.exec('SAVEPOINT curated')
+ env.X_EDITORIAL='selective'
+ env.AI={run:async(_,req)=>({response:JSON.stringify(JSON.parse(req.messages[1].content).map(()=>85))})}
+ await dispatchNews(desk,t+30,d=>renderImage(wasm,d))
+ assert.match(sent[0],/^🚨 BREAKING 🇬🇧 United Kingdom\n\nNorth Bank/)
+ assert.equal(media.length,1)
+ submit('New Bank',t+70000)
+ await dispatchNews(desk,t+71000)
+ assert.equal(sent.length,1)
+ await dispatchNews(desk,t+30+1800000)
+ assert.equal(sent.length,2)
+ db.exec('ROLLBACK TO curated; RELEASE curated')
+ delete env.X_EDITORIAL
+ delete env.AI
+ sent.length=media.length=uploaded=0
+}
 await Promise.all([dispatchNews(desk,t+30),dispatchNews(desk,t+30)])
 await dispatchNews(desk,t+65000)
 assert.equal(sent.length,1)
@@ -648,10 +666,10 @@ slotDb.close()
  add('45703',midnight-3*hr,'🚨 EARLY REPORT 🇮🇳 Bank of India reportedly paused digital transfers.','sent','https://example.org/bank-update')
  add('45704',midnight-12000,'Another bank reportedly closed accounts.','uncertain')
  add('45705',midnight-1000,'🇩🇪 Deutsche Bank has reportedly restored online banking services.')
- add('45706',midnight,'Next Bank reports a data breach.')
+ add('45706',midnight,'🇨🇦 Next Bank reports a data breach.')
  const expected=dailyBrief(sql,midnight)
  assert.equal(expected.art.stories,2)
- assert.equal(expected.art.cards.length,6)
+ assert.equal(expected.art.scenes.length,3)
  assert.equal(expected.art.places,2)
  assert.match(expected.caption,/🇮🇳 India · Bank of India — Paused digital transfers\./)
  assert.match(expected.caption,/🇩🇪 Germany · Deutsche Bank — Restored online banking services\./)
@@ -689,13 +707,13 @@ slotDb.close()
   assert.ok(id.startsWith('recap:'))
   if(action==='start'){
    starts++
-   assert.ok(body.daily)
-   assert.equal(body.cards.length,6)
+   assert.ok(body.recap&&!body.daily)
+   assert.equal(body.scenes.length,3)
    assert.doesNotMatch(JSON.stringify(body),/https:|VIDEO_ASTRA|NBCNews/)
    return Response.json({state:'startup'})
   }
   if(action==='movie')return new Response(film,{headers:{'Content-Type':'video/mp4'}})
-  return Response.json({state:'complete',progress:1728})
+  return Response.json({state:'complete',progress:570})
  }}
  const dailyTime=midnight+120000
  await Promise.all([run(dailyTime),run(dailyTime)])
@@ -731,7 +749,7 @@ slotDb.close()
  assert.equal(dailyStatus(sql,env,midnight).last.state,'uncertain')
  await run(dailyTime+2*day)
  assert.equal(starts,3,'Empty day creates no film')
- add('45707',midnight+3*day-1,'Example Bank says it has restored its app.')
+ add('45707',midnight+3*day-1,'🇬🇧 Example Bank says it has restored its app.')
  await run(dailyTime+3*day)
  await controlPublication(desk,false,dailyTime+3*day+1000)
  await run(dailyTime+3*day+60000)

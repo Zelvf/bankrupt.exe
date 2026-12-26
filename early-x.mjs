@@ -98,7 +98,7 @@ export function earlyCandidate(row,now){
   d.cc?'National cyber alert reported':d.sector?'Financial services security report':'Banking security report'
  const plain='🚨 EARLY REPORT\n\n'+text
  if(weight(plain)>280)return
- return {incident:'social:'+row.gid,source:'post:'+row.post,subject:key,bank:d.bank,phase,stamp:d.published,kind:'social',
+ return {incident:'social:'+row.gid,source:'post:'+row.post,subject:key,bank:d.bank,sector:d.sector,official:d.reason==='notice',phase,stamp:d.published,kind:'social',
   original:draft.tweet,plain,text:plain,
   art:{label:'Early report',headline:artwork,stamp:new Date(d.published).toISOString().slice(0,16).replace('T',' '),
    meta:'',codes:d.cc?[d.cc]:[],layout:d.cc||d.sector?1:0}}

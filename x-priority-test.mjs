@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict'
+import {DatabaseSync} from 'node:sqlite'
+import {available,rankNews,headline,filmRoom,dayStart,gap} from './x-priority.mjs'
+import {storyArt,emblem} from './art/story.mjs'
+import {recapArt} from './film/daily.mjs'
+import {compose} from './film/score.mjs'
+import {initPublication} from './x-publication.mjs'
+import {discussionCandidates} from './discussions.mjs'
+const db=new DatabaseSync(':memory:')
+const sql={exec(q,...args){
+ if(q.includes(';')&&!args.length)return db.exec(q)
+ const rows=db.prepare(q).all(...args)
+ return {toArray:()=>rows}
+}}
+initPublication(sql)
+const now=Date.parse('2026-12-26T12:00:00Z')
+let calls=0
+const env={X_EDITORIAL:'selective',X_DISCUSSIONS:'three-hour',AI:{run:async()=>{
+ calls++
+ return {response:'[0,85,95,95]'}
+}}}
+const desk={sql,env}
+const news=['A single customer reports a delay.','A bank reports a data breach.','A bank discloses a nationwide outage.','Reports suggest a nationwide outage.'].map((plain,k)=>({plain,text:plain,incident:String(k),stamp:now,phase:'incident',kind:k===2?'verified':'social'}))
+const ranked=await rankNews(desk,news,now)
+assert.deepEqual(ranked.map(i=>i.incident),['2','3','1'])
+assert.deepEqual(ranked.map(i=>i.urgent),[true,false,false])
+await rankNews(desk,news,now+60000)
+assert.equal(calls,1)
+assert.equal(headline(news[3],now),'🚨 BREAKING\n\nReports suggest a nationwide outage.')
+assert(!headline(news[3],now+3600001).includes('BREAKING'))
+assert.equal(storyArt(news[1],news[1].text).symbol,'files')
+assert.equal(storyArt(news[2],news[2].text).symbol,'pulse')
+assert.equal(storyArt({...news[1],poll:{}},''),undefined)
+assert(emblem('lock')!==emblem('files'))
+sql.exec('INSERT INTO discussion_start VALUES(1,?)',now-1)
+for(const slot of [now,now+10800000]){
+ const options=await discussionCandidates(desk,now-1,slot)
+ assert(options.length>0&&options.every(i=>/\bbanks?\b/i.test(i.plain)))
+}
+for(const id of ['a','b']){
+ assert(filmRoom(sql,now))
+ sql.exec("INSERT INTO news_x(incident,attempted,state) VALUES(?,?,'sent')",id,now)
+ sql.exec("INSERT INTO hourly_movies(incident,created,state) VALUES(?,?,'sent')",id,now)
+}
+assert(!filmRoom(sql,now))
+assert(filmRoom(sql,dayStart(now)+86400000))
+assert(!available(sql,now+gap-1))
+assert(available(sql,now+gap))
+assert(available(sql,now+60000,true))
+assert(!available(sql,now+59999,true))
+assert.equal(recapArt([{text:'Unknown location'}],'26 DEC 2026',0),undefined)
+const art=recapArt([{cc:'US',name:'Sample Bank',text:'Sample Bank — Services restored.'}],'26 DEC 2026',1)
+assert.equal(compose(art).duration,19)
+assert.equal(art.motion.length,3)
+assert(art.motion.every(x=>x.length===6))
+console.log('Selective ranking, timing, image selection, discussion keywords, daily limits and 19-second recap passed.')

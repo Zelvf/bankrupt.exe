@@ -1,3 +1,4 @@
+import {emblem} from './story.mjs'
 import {layoutFor} from './layout.mjs'
 // All illustrations are local. Headline text can never create SVG links, fonts or markup.
 import {initWasm,Resvg} from '@resvg/resvg-wasm'
@@ -68,7 +69,7 @@ function body(d,i){
   for(let x=760;x<1850;x+=37)grid+=line(x,0,x-215,640,'#285b49')
   for(let y=0;y<700;y+=36)grid+=line(800,y,1600,y,'#285b49')
   return rect(0,0,1600,640,'#02110f')+circle(1280,295,615,'url(#halo)')+'<g opacity=".45">'+grid+'</g>'+
-   '<image x="802" y="10" width="827" height="652" xlink:href="'+bank+'"/>'+
+   (emblem(d.symbol)||'<image x="802" y="10" width="827" height="652" xlink:href="'+bank+'"/>')+
    brand(58,47,mint)+line(60,127,801,127)+rect(60,169,12,20,mint)+mono(label,89,187,22,mint,696)+
    title(d.headline,57,meta?338:373,744,meta?247:289,76,paper)+(meta?mono(meta,60,507,23,'#b2ebd4',735):'')+line(60,550,799,550)+
    mono(stamp,60,598,21,paper,350)+mono('bankruptdotexe.xyz',798,598,21,mint,330,'end')

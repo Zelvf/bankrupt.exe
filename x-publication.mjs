@@ -1,3 +1,5 @@
+import {selective,available,rankNews,headline,gap} from './x-priority.mjs'
+import {storyArt} from './art/story.mjs'
 import {initDiscussions,discussionStatus,discussionCandidates,scheduledDiscussions} from './discussions.mjs'
 import {remember,dailyStatus} from './film/daily.mjs'
 // Only the scheduled Desk calls this publisher. The owner control never takes
@@ -49,10 +51,11 @@ export function publicationStatus(sql,env){
  const check=one(sql,'SELECT started,checked,result,eligible FROM wire_health WHERE id=1')
  const slot=one(sql,"SELECT created,state,json_extract(body,'$.style') style,json_extract(body,'$.expires') expires, json_extract(body,'$.topic')=subject sameTopic FROM editorial_jobs WHERE kind='two-hour' ORDER BY created DESC LIMIT 1")
  const byKind=sql.exec("SELECT kind,count(*) n FROM wire_log JOIN news_x USING(incident) WHERE state='sent' GROUP BY kind").toArray()
+ const ranking=selective(env)&&one(sql,"SELECT 1 FROM sqlite_master WHERE name='x_scores'")?one(sql,"SELECT count(*) cached,sum(reviewed) reviewed,sum(score>=70) selected FROM x_scores"):null
  const exhausted=maxAttempts!==null&&stats.attempts>=maxAttempts
  const earlyArticles=one(sql,`SELECT count(*) attempted,coalesce(sum(state='sent'),0) sent
   FROM news_x WHERE incident LIKE 'article:%'`)
- return {discussions:discussionStatus(sql,env,!!s?.enabled&&!exhausted),check,slot,byKind,earlyArticles,daily:dailyStatus(sql,env||{}),movies:movieStatus(sql,env),unlimited:maxAttempts===null,enabled:!!s?.enabled&&!exhausted,since:s?.since||null,reason:exhausted?'Existing credit allowance reached':s?.reason||null,...stats,limit:maxAttempts,last:last||null}
+ return {policy:selective(env)?{ranking,spacingMinutes:30,incidentVideos:2,recaps:1,ai:!!env.AI}:null,discussions:discussionStatus(sql,env,!!s?.enabled&&!exhausted),check,slot,byKind,earlyArticles,daily:dailyStatus(sql,env||{}),movies:movieStatus(sql,env),unlimited:maxAttempts===null,enabled:!!s?.enabled&&!exhausted,since:s?.since||null,reason:exhausted?'Existing credit allowance reached':s?.reason||null,...stats,limit:maxAttempts,last:last||null}
 }
 export async function controlPublication(desk,enable,now=Date.now()){
  const {sql}=desk
@@ -116,7 +119,7 @@ export function wireFailure(sql,now=Date.now()){
 }
 export async function dispatchNews(desk,now=Date.now(),render){
  if(!configured(desk.env)||desk.postingNews)return
- const {sql}=desk
+ const {sql}=desk,curated=selective(desk.env)
  const config=settings(sql)
  if(!config?.enabled||!config.owner)return
  desk.postingNews=true
@@ -136,7 +139,10 @@ export async function dispatchNews(desk,now=Date.now(),render){
   const choices=[]
   for(const row of pending){
    const linked=linkedStory(row,events,config.since,now)
-   if(linked)choices.push(verifiedCandidate(linked,events.get(row.id).org,row.created))
+   if(linked){
+    const signal=JSON.parse(row.body).find(s=>s.screened&&external(s.article?.link)===linked.source)
+    choices.push({...verifiedCandidate(linked,events.get(row.id).org,row.created),evidence:signal?.article?.title?.slice(0,200)})
+   }
   }
   choices.push(...moreCandidates(sql,config.since,now,Math.max(config.since,start),scheduledDiscussions(desk.env)))
   count=choices.length
@@ -165,9 +171,12 @@ export async function dispatchNews(desk,now=Date.now(),render){
    ordered.add(item)
   }
   const index=ordered.size?locationIndex(events.values()):undefined
-  for(const item of ordered){
+  const ranked=curated?await rankNews(desk,[...ordered],now):ordered
+  for(const item of ranked){
+   if(curated&&!available(sql,now,item.urgent))return mark('Spacing posts')
+   const interval=curated&&!item.urgent?gap:60000
    if(postReference.test(item.plain)||resurfaced(item.plain,now))continue
-   const text=bankPost(item.text,{cc:item.cc||item.art?.codes?.[0],bank:item.bank,index})
+   const text=bankPost(curated?headline(item,now):item.text,{cc:item.cc||item.art?.codes?.[0],bank:item.bank,index})
    if(Array.from(text.replace(/https?:\/\/\S+/g,'x'.repeat(23))).reduce((n,c)=>n+(c.codePointAt(0)<=4351?1:2),0)>280)continue
    const tokens=terms(item.plain.replace(/^🚨 EARLY REPORT\s+/u,''))
    const window=item.kind==='insight'?20*3600000:14*DAY
@@ -184,6 +193,7 @@ export async function dispatchNews(desk,now=Date.now(),render){
    }
    const hashes=await Promise.all([item.text,item.plain,item.original].map(s=>fingerprint(postIdentity(s))))
    // Recheck after the last await so Telegram and cron cannot race the claim.
+   if(curated&&!available(sql,now,item.urgent))return mark('Spacing posts')
    if(covered(sql,topic,now))continue
    const claim=one(sql,`INSERT OR IGNORE INTO news_x
     SELECT ?,?,?,?,?,?,'uncertain',NULL WHERE EXISTS(SELECT 1 FROM news_x_setting WHERE enabled=1 AND owner=? AND since=?)
@@ -192,12 +202,16 @@ export async function dispatchNews(desk,now=Date.now(),render){
     AND NOT EXISTS(SELECT 1 FROM wire_log w JOIN news_x n USING(incident)
       WHERE w.subject=? AND w.phase=? AND n.attempted>?)
     AND NOT EXISTS(SELECT 1 FROM tg_publish WHERE digest IN (?,?,?) AND (state IN ('sent','uncertain') OR (state IN ('pending','preparing') AND expires>?)))
-    RETURNING incident`,item.incident,item.source,...hashes,now,config.owner,config.since,maxAttempts,maxAttempts,now-60000,hashes[0],hashes[1],item.subject,item.phase,now-window,...hashes,now)
+    RETURNING incident`,item.incident,item.source,...hashes,now,config.owner,config.since,maxAttempts,maxAttempts,now-interval,hashes[0],hashes[1],item.subject,item.phase,now-window,...hashes,now)
    if(!claim)continue
    sql.exec('INSERT INTO wire_log VALUES(?,?,?,?,?,?)',item.incident,item.subject,item.phase,item.kind,item.stamp,JSON.stringify(tokens))
    recordStory(sql,'event:'+item.incident,topic,now)
    remember(sql,item,now)
-   if(reserveFilm(desk,item,menu,now,config.since))return mark('Video queued')
+   if(curated){
+    item.art=storyArt(item,text)
+    item.caption=text
+   }
+   if((!curated||(!item.urgent&&item.score>=85&&['incident','service'].includes(item.phase)))&&reserveFilm(desk,item,menu,now,config.since))return mark('Video queued')
    mark('Submitting '+item.kind)
    let state='auth failed',remote=null,pause=null,withImage=false
    try{

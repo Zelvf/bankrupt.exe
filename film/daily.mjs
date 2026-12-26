@@ -1,3 +1,4 @@
+import {selective,available} from '../x-priority.mjs'
 // WAT has no daylight saving. Retain only edited summaries for the day,
 // never raw social posts, unreviewed headlines, or Telegram conversations.
 import {DAY,HOUR} from '../fresh.mjs'
@@ -44,16 +45,33 @@ export function dailyStatus(sql,env,now=Date.now()){
  const recent=one(sql,`SELECT n.incident,n.state,n.remote,m.progress,m.reason FROM news_x n
   LEFT JOIN hourly_movies m USING(incident) WHERE n.incident LIKE 'recap:%' ORDER BY n.attempted DESC LIMIT 1`)
  return {enabled:!!(allowed(env)&&gate?.enabled&&start),started:start?.stamp,zone:'Africa/Lagos',
-  format:'institution-list',nextWindow:midnight(now)+DAY+120000,seconds:72,
+  format:'institution-list',nextWindow:midnight(now)+DAY+120000,seconds:19,
   reports:one(sql,"SELECT count(*) n FROM daily_copy c JOIN news_x n USING(incident) WHERE n.state='sent' AND n.attempted>=?",midnight(now)).n,
   last:recent||null}
 }
 const sourceFor=row=>/^post:[1-9]\d{0,21}$/.test(row.source)?'https://x.com/i/status/'+row.source.slice(5):
  /^https:\/\/[^\s]+$/.test(row.source)?row.source:null
-function card(r){
- const geo=countries[r.cc]
- return {text:r.text,label:r.label,early:r.early,place:geo?.[0]||'Financial security',
-  location:geo?[geo[4],geo[3]]:null}
+// Use the studio's 570-frame template. Keep the complete list in the caption.
+export function recapArt(ranked,dateLabel,places){
+ const pick=ranked.find(r=>countries[r.cc])
+ if(!pick)return
+ const [place,,numeric,lat,lon]=countries[pick.cc]
+ const stories=ranked.length
+ const split=pick.text.indexOf(' — ')
+ const detail=split>=0?pick.text.slice(split+3):pick.text
+ const words=detail.split(/\s+/),lines=['']
+ for(const word of words){
+  if((lines.at(-1)+' '+word).length>32)lines.push(word)
+  else lines[lines.length-1]=(lines.at(-1)+' '+word).trim()
+ }
+ const copy=lines.length<=2?lines:['See the full report','in the caption.']
+ const motion=[1,-1,1].map(dir=>[0,.1,.35,.65,.9,1].map(t=>[dir*(26*t-13),5-9*t,.9+.09*t,t,.6+.4*t]))
+ return {recap:true,stories,places,dateLabel,iso:pick.cc,place,location:[lon,lat],numeric,early:pick.early,chip:'DAILY',
+  shots:['switch','files','fields'],motion,fields:[dateLabel,stories+' reports',place,'Daily recap'],
+  scenes:[
+   ['Daily recap',stories+(stories===1?' report':' reports'),dateLabel,'Banking and financial security',''],
+   [pick.early?'Reported · '+place:'Spotlight · '+place,pick.name||place,pick.label||'Security',copy[0],copy[1]||''],
+   ['Daily recap','Full roundup','in the caption','See the institutions covered','and reporting sources.']]}
 }
 export function dailyBrief(sql,end,snapshot){
  const rows=sql.exec(`SELECT n.attempted,n.source,c.body,w.kind,w.phase,w.subject,
@@ -79,24 +97,9 @@ export function dailyBrief(sql,end,snapshot){
  const dateLabel=new Date(day).toUTCString().slice(5,16).toUpperCase()
  const places=new Set(items.map(r=>r.cc).filter(Boolean)).size
  const text=['⚠️ Financial security roundup · '+dateLabel]
- const highlights=[],taken=new Set()
  const ranked=[...items].sort((a,b)=>Number(!!b.record)-Number(!!a.record)||Number(!!a.credit)-Number(!!b.credit)||Number(a.early)-Number(b.early)||b.attempted-a.attempted)
- for(const r of ranked){
-  if(highlights.length===6)break
-  if(highlights.includes(r)||taken.has(r.cc))continue
-  highlights.push(r);taken.add(r.cc)
- }
- for(const r of ranked)if(highlights.length<6&&!highlights.includes(r))highlights.push(r)
- const order=(a,b)=>a.attempted-b.attempted
- const cards=highlights.sort(order).map(card)
- const context=[
-  ['Payment status','If a transfer stalls, check its status with your bank before trying again.'],
-  ['Service notices','A temporary pause in transfers alone does not establish that a bank was hacked.'],
-  ['Customer safety','Check service notices through your bank’s official app or website.'],
-  ['Account safety','Never share a one-time code with someone who calls to offer help.'],
-  ['Follow-up','Check the bank’s latest notice before relying on an earlier report about service availability.']
- ]
- for(const [title,body] of context)if(cards.length<6)cards.push({text:body,label:'Context',place:title})
+ const art=recapArt(ranked,dateLabel,places)
+ if(!art)return
  const ids=new Set(items.map(r=>r.record).filter(Boolean))
  const evidence=(snapshot?.articles||[]).filter(p=>ids.has(p.id)&&Date.parse(p.date)<end&&/^https:\/\//.test(p.link)&&!/(^|\.)x\.com$/.test(new URL(p.link).hostname)).map(p=>({source:p.link,outlet:p.source}))
  const names=sourceNames([...items,...evidence])
@@ -109,7 +112,7 @@ export function dailyBrief(sql,end,snapshot){
   text.push(line);used+=line.length+2
  }
  if(footer)text.push(footer)
- return {caption:text.join('\n\n'),videoOnly:true,art:{daily:true,iso:'ZZ',dateLabel,stories:items.length,places,cards}}
+ return {caption:text.join('\n\n'),videoOnly:true,art}
 }
 // Read-only owner preview. No reservation, studio request or publication.
 export function previewDaily(desk,current=false,now=Date.now()){
@@ -141,6 +144,7 @@ export async function queueDaily(desk,now,correction){
  }
  // Serialize with hourly films and recheck the owner after the hash await.
  return desk.ctx.storage.transactionSync(()=>{
+  if(selective(env)&&!correction&&!available(sql,now))return
   if(!one(sql,`INSERT OR IGNORE INTO news_x(incident,source,digest,attempted,state)
     SELECT ?,?,?,?,'rendering' WHERE EXISTS(SELECT 1 FROM news_x_setting WHERE enabled=1 AND since=? AND owner=?)
     AND NOT EXISTS(SELECT 1 FROM hourly_movies WHERE state IN ('queued','planning','rendering','uploading'))

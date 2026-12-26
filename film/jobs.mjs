@@ -1,3 +1,4 @@
+import {selective,filmRoom} from '../x-priority.mjs'
 import {initDaily} from './daily.mjs'
 import {sequence} from './sequence.mjs'
 import {direct} from './direct.mjs'
@@ -23,9 +24,10 @@ export function videoMenu(desk,now){
  return frontPage(intel,updatesForNews(desk.sql,now),now)
 }
 export function reserveFilm(desk,item,menu,now,gate){
- if(!menu)return false
+ if(!menu||selective(desk.env)&&!filmRoom(desk.sql,now))return false
  const plan=selectFilm(item,menu,now)
  if(!plan)return false
+ if(item.caption)plan.caption=item.caption
  const recent=desk.sql.exec("SELECT shots FROM film_scenes JOIN hourly_movies USING(incident) WHERE state='sent' ORDER BY film_scenes.created DESC LIMIT 2").toArray()
  plan.art.shots=sequence(plan.category,item.incident,...recent.map(r=>JSON.parse(r.shots)))
  const row=one(desk.sql,"INSERT OR IGNORE INTO hourly_movies SELECT ?,?,?,'queued',0,?,NULL,NULL WHERE NOT EXISTS(SELECT 1 FROM hourly_movies WHERE (created>? AND incident NOT LIKE 'recap:%') OR "+live+") RETURNING incident",item.incident,now,gate,JSON.stringify(plan),now-HOUR)
@@ -79,7 +81,7 @@ export async function advanceFilm(desk,now=Date.now(),plan=direct){
  if(!job)return
  desk.filming=true
  const id=job.incident,brief=JSON.parse(job.brief)
- const daily=brief.art?.daily===true
+ const daily=brief.art?.daily===true||brief.art?.recap===true
  const run=(action,body)=>env.STUDIO.run(id,action,body)
  const stop=()=>run('stop').then(r=>r.text()).catch(()=>{})
  const config=()=>one(sql,'SELECT * FROM news_x_setting WHERE id=1 AND enabled=1 AND since=?',job.gate)
@@ -119,7 +121,7 @@ export async function advanceFilm(desk,now=Date.now(),plan=direct){
   if(now-job.created>(daily?24:17)*60000)throw Error('render timeout')
   if(job.state==='queued'){
    set('planning')
-   const {motion,usage}=daily?{usage:[0,0]}:await plan(env.VIDEO_ASTRA,{iso:brief.art.iso,category:brief.category,early:brief.art.early,shots:brief.art.shots})
+   const {motion,usage}=daily?{usage:[0,0],motion:brief.art.motion}:await plan(env.VIDEO_ASTRA,{iso:brief.art.iso,category:brief.category,early:brief.art.early,shots:brief.art.shots})
    sql.exec('UPDATE hourly_movies SET usage=? WHERE incident=?',JSON.stringify(usage),id)
    if(!config()){finish('canceled');return}
    const result=await (await run('start',{...brief.art,motion})).json()
@@ -134,7 +136,7 @@ export async function advanceFilm(desk,now=Date.now(),plan=direct){
   const result=await (await run('status')).json()
   sql.exec('UPDATE hourly_movies SET progress=? WHERE incident=?',result.progress||0,id)
   if(result.state==='startup'||result.state==='rendering')return
-  if(result.state!=='complete'||result.progress!==(daily?1728:570))throw Error('renderer unavailable')
+  if(result.state!=='complete'||result.progress!==(brief.art.daily?1728:570))throw Error('renderer unavailable')
   const file=await run('movie')
   if(!file.ok||file.headers.get('content-type')!=='video/mp4')throw Error('render response')
   const buf=await file.arrayBuffer()
