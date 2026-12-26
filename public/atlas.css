@@ -193,3 +193,7 @@
  .bankTools{bottom:9px;right:50%;transform:translateX(50%)}
  .bankTools button{width:38px;height:36px}
 }
+/* Keep the imagery provider and scale readable above the assistant. */
+body:has(#hero:is(:fullscreen,.expanded) #orbit) #chatBubble{
+ bottom:max(8px,env(safe-area-inset-bottom));right:max(8px,env(safe-area-inset-right));width:40px;height:40px
+}
