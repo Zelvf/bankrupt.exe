@@ -1,3 +1,4 @@
+import {actionLabel} from './action-labels.mjs'
 import {replayGuide,replayName} from './replay.mjs'
 import {background} from './report-history.mjs'
 import {bindLossChart} from './money-view.mjs'
@@ -24,7 +25,12 @@ const $=s=>document.querySelector(s),html=(s,v)=>$(s).innerHTML=v
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 const icon=(k,size=17)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[k].map(([tag,a])=>'<'+tag+' '+Object.entries(a).map(([k,v])=>k+'="'+v+'"').join(' ')+'/>').join('')}</svg>`
 const btn=(a,v,cls='',title='')=>`<button data-a="${esc(a)}" class="${cls}" ${title?'title="'+esc(title)+'" aria-label="'+esc(title)+'"':''}>${v}</button>`
-const tool=(a,i,label,cls='',extra='')=>'<button data-a="'+esc(a)+'" class="tool '+cls+'" aria-label="'+esc(label)+'" data-hint="'+esc(label)+'">'+icon(i,20)+extra+'</button>'
+function tool(a,i,label,cls='',extra=''){
+ const map=extra.includes('mapWord')||/^(world|plus|minus|spin|full|rewind|prevEvent|replay|nextEvent|speed|mode:.*)$/.test(a)
+ const [word,hint]=map?[null,label]:actionLabel(a,label)
+ const visible=word?'<span class="actionText">'+esc(word)+'</span>':''
+ return '<button data-a="'+esc(a)+'" class="tool '+cls+(word?' namedAction':'')+'" aria-label="'+esc(label)+'" data-hint="'+esc(hint||label)+'">'+icon(i,20)+visible+extra+'</button>'
+}
 const pages=['Overview','Workspace','Incidents','Analytics','Insights','News','Outlook'],era='2022-11-30',day=d=>new Date(d).toISOString().slice(0,10),now=()=>day(Date.now()),ago=n=>day(Date.now()-864e5*n)
 let f=Object.fromEntries(new URLSearchParams(location.search)),page=pages.includes(f.view)?f.view:pages[0],pg=0,sort='Newest',mode=HEATMAP,spin=false,send=()=>{},data={},all=[],news=[],filtered=[],visible=[],counts={},metric='Incidents',posts=false
 delete f.view
@@ -488,9 +494,9 @@ function setupCenter(){
  html('#clock',(location.hostname.startsWith('bankrupt-research-preview.')?'PREVIEW · ':'')+icon('Radio',15)+'<time></time>')
  const tick=()=>$('#clock time').textContent=new Date().toISOString().slice(11,19)+' UTC'
  tick();setInterval(tick,1000)
- html('#right','<button class="tool" id="bell" popovertarget="notifications" data-hint="Notifications" aria-label="Notifications">'+icon('Bell',21)+'<span id="alertCount" hidden></span></button>'+tool('export','Download','Export CSV','export'))
+ html('#right','<button class="tool namedAction" id="bell" popovertarget="notifications" data-hint="Open recent alerts and notification history" aria-label="Notifications">'+icon('Bell',21)+'<span class="actionText">Alerts</span><span id="alertCount" hidden></span></button>'+tool('export','Download','Export CSV','export')+tool('hub:analyst','MessagesSquare','Chat','headerChat'))
  html('footer',btn('method','Data & methodology · EuRepoC / CC BY-NC 4.0','link')+tool('share','Share2','Copy view link'))
- center.innerHTML='<div class="line"><div><h2>Notifications</h2><small>Latest 3 bank incidents worldwide</small></div><div id="noticeTools"></div><button class="tool" popovertarget="notifications" popovertargetaction="hide" aria-label="Close notifications">'+icon('X',18)+'</button></div><div id="alerts"></div>'
+ center.innerHTML='<div class="line"><div><h2>Notifications</h2><small>Latest 3 bank incidents worldwide</small></div><div id="noticeTools"></div><button class="tool namedAction" data-hint="Close notifications" popovertarget="notifications" popovertargetaction="hide" aria-label="Close notifications">'+icon('X',18)+'<span class="actionText">Close</span></button></div><div id="alerts"></div>'
  center.addEventListener('beforetoggle',e=>{if(e.newState==='open'){hideHint();historyOpen=false;updateCenter();markSeen()}})
 }
 function updateCenter(){
@@ -597,6 +603,8 @@ function render(sync=true){
  html('#nav',pages.map((p,i)=>tool('go:'+p,['Landmark','LayoutDashboard','Shield','ChartNoAxesCombined','BrainCircuit','Newspaper','Telescope'][i],p,page===p?'active':'')).join(''))
  const overview=page==='Overview'
  const preset=f.start===era&&!f.end?'AI era':!f.start&&!f.end?'All time':f.start===ago(6)&&!f.end?'Last 7 days':f.start===ago(29)&&!f.end?'Last 30 days':'Custom dates'
+ const activeTab=$('#nav .active')
+ if(activeTab&&$('#nav').scrollWidth>$('#nav').clientWidth)$('#nav').scrollLeft=activeTab.offsetLeft-($('#nav').clientWidth-activeTab.offsetWidth)/2
  const pick=(a,i,t)=>tool(a,i,t,'pill')
  const active=Object.keys(fields).filter(k=>f[k])
  const applied=active.length+Number(!!(f.start||f.end))+Number(!!f.banks&&!overview)+Number(!!f.q)
@@ -879,7 +887,7 @@ function showPage(){
 function modal(title,body,drawer=false){
  if(playing)stopReplay()
  const d=$(drawer?'#drawer':'#detail');if(document.fullscreenElement&&!document.fullscreenElement.contains(d))document.fullscreenElement.append(d)
- d.innerHTML='<div class="line"><h2>'+esc(title)+'</h2>'+btn('close',icon('X',22),'','Close')+'</div>'+body
+ d.innerHTML='<div class="line"><h2>'+esc(title)+'</h2>'+tool('close','X','Close')+'</div>'+body
  if(!d.open)d.showModal()
  d.scrollTop=0
 }
@@ -1185,15 +1193,17 @@ function hideHint(){hint.hidden=true}
 function showHint(e){
  const b=e.target.closest('[data-hint]')
  if(!b||e.pointerType==='touch')return hideHint()
- const parent=b.closest('dialog')||document.fullscreenElement||document.body
+ if(e.type==='pointerover'&&e.relatedTarget instanceof Node&&b.contains(e.relatedTarget)&&!hint.hidden)return
+ const parent=b.closest('dialog,[popover]')||document.fullscreenElement||document.body
  if(hint.parentNode!==parent)parent.append(hint)
  hint.textContent=b.dataset.hint;hint.hidden=false
  const r=b.getBoundingClientRect()
  hint.style.left=Math.max(6,Math.min(innerWidth-hint.offsetWidth-6,r.left+(r.width-hint.offsetWidth)/2))+'px'
- hint.style.top=(r.bottom+46<innerHeight?r.bottom+7:r.top-39)+'px'
+ hint.style.top=Math.max(4,r.bottom+hint.offsetHeight+9<innerHeight?r.bottom+6:r.top-hint.offsetHeight-6)+'px'
 }
 document.addEventListener('pointerover',showHint);document.addEventListener('focusin',showHint)
-for(const ev of ['scroll','pointerout','focusout','pointerdown','keydown'])document.addEventListener(ev,hideHint,true)
+document.addEventListener('pointerout',e=>{if(!(e.relatedTarget instanceof Node)||!e.target.closest?.('[data-hint]')?.contains(e.relatedTarget))hideHint()},true)
+for(const ev of ['scroll','focusout','pointerdown','keydown'])document.addEventListener(ev,hideHint,true)
 async function start(){
  ;[C,archive,seed]=await Promise.all(['countries','archive','seed'].map(x=>get('/'+x+'.json')))
  try{data=JSON.parse(localStorage.desk||'{}')}catch{}

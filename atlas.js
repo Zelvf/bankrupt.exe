@@ -15,10 +15,10 @@ export function atlas({countries,rows,detail,esc,icon,send,mark,enter,leave}){
  let active
  const label=r=>r.org&&r.org!=='Not available'?r.org:'Banking institution'
  function model(r){
-  const tools=[['left','ArrowLeft','Rotate left'],['right','ArrowRight','Rotate right'],['in','Plus','Zoom in'],['out','Minus','Zoom out'],['reset','RotateCcw','Reset view']]
+  const tools=[['left','ArrowLeft','Rotate left','Left'],['right','ArrowRight','Rotate right','Right'],['in','Plus','Zoom in'],['out','Minus','Zoom out'],['reset','RotateCcw','Reset view','Reset']]
   return '<div class="bankModel" tabindex="0" aria-label="'+esc(label(r))+' · 3D illustration. Use the arrow keys to rotate."></div>'+
    '<div class="modelInfo"><span>3D illustration</span><strong>'+esc(label(r))+'</strong></div>'+
-   '<div class="bankTools">'+tools.map(([a,i,t])=>'<button type="button" data-bank="'+a+'" aria-label="'+t+'" title="'+t+'">'+icon(i,16)+'</button>').join('')+'</div>'
+   '<div class="bankTools">'+tools.map(([a,i,t,short=t])=>'<button type="button" data-bank="'+a+'" aria-label="'+t+'" title="'+t+'">'+icon(i,16)+'<span>'+short+'</span></button>').join('')+'</div>'
  }
  function building(r){
   const b=lookup(r)
@@ -58,7 +58,7 @@ export function atlas({countries,rows,detail,esc,icon,send,mark,enter,leave}){
   const box=document.createElement('section')
   box.id='orbit'
   box.setAttribute('aria-label','Satellite map and bank photographs')
-  box.innerHTML='<div class="atlasHead"><button class="returnEarth">'+icon('Earth',19)+'<span>Back</span></button><div class="finder"><form>'+icon('Search',19)+'<input aria-label="Search map" autocomplete="off" placeholder="Search banks, cities or addresses"><button type="submit" aria-label="Find place">'+icon('ArrowRight',18)+'</button></form><div class="matches" hidden></div></div></div>'+
+  box.innerHTML='<div class="atlasHead"><button class="returnEarth" aria-label="Back to globe" title="Back to globe">'+icon('Earth',19)+'<span>Back</span></button><div class="finder"><form>'+icon('Search',19)+'<input aria-label="Search map" autocomplete="off" placeholder="Search banks, cities or addresses"><button type="submit" aria-label="Find place" title="Find place">Find '+icon('ArrowRight',16)+'</button></form><div class="matches" hidden></div></div></div>'+
   '<div class="mapLayers"><button class="sat active">Satellite</button><button class="road">Streets</button><button class="labels active">Labels</button></div>'+
   '<div class="mapCard" hidden></div><div class="tileNotice" role="status" hidden></div><div class="earthCredit"><span class="scale"></span><a href="https://www.esri.com/en-us/arcgis/products/arcgis-living-atlas" target="_blank" rel="noopener noreferrer">Esri · Maxar · Earthstar Geographics</a></div>'
   const middle=document.querySelector('#middle')
@@ -118,7 +118,7 @@ export function atlas({countries,rows,detail,esc,icon,send,mark,enter,leave}){
   function select(b,jump){
    selected=b;matches.hidden=true;searchPin=null
    const reports=findReports(b)
-   card.innerHTML='<button class="dismissSite" aria-label="Close bank photo">'+icon('X',17)+'</button>'+photo(b)+'<section><div class="siteType">'+place(b)+'</div><h2>'+esc(b.name)+'</h2><p>'+(b.basis==='site'?'Building location':b.latlng.length?'Approximate photo location':b.basis==='country'?'Country view':'City view')+' · No incident location implied</p><small>'+credits(b)+'</small><div class="siteActions"><a target="_blank" rel="noopener noreferrer" href="'+esc(b.wiki)+'">Institution ↗</a>'+(reports.length?'<button class="openReports">'+reports.length+' report'+(reports.length>1?'s':'')+' →</button>':'')+'</div></section>'
+   card.innerHTML='<button class="dismissSite" aria-label="Close bank photo" title="Close bank photo">'+icon('X',15)+' Close</button>'+photo(b)+'<section><div class="siteType">'+place(b)+'</div><h2>'+esc(b.name)+'</h2><p>'+(b.basis==='site'?'Building location':b.latlng.length?'Approximate photo location':b.basis==='country'?'Country view':'City view')+' · No incident location implied</p><small>'+credits(b)+'</small><div class="siteActions"><a target="_blank" rel="noopener noreferrer" href="'+esc(b.wiki)+'">Institution ↗</a>'+(reports.length?'<button class="openReports">'+reports.length+' report'+(reports.length>1?'s':'')+' →</button>':'')+'</div></section>'
    card.hidden=false
    $('.dismissSite').onclick=clear
    if(reports.length)$('.openReports').onclick=()=>detail(reports[0],reports)

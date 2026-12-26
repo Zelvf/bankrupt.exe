@@ -71,7 +71,6 @@
  #exploreMap{font-size:12px;top:12px;right:1%;padding:8px 10px}
 }
 @media(max-width:660px){
- .atlasHead .returnEarth span{display:none}
  .mapCard{width:calc(100% - 20px);display:grid;grid-template-columns:29% 1fr}
  .mapCard>.realBank{width:100%;height:100%;max-height:none}
  .mapCard section{padding:12px}
@@ -101,10 +100,10 @@
 #hero:is(:fullscreen,.expanded):has(#orbit) #middle{position:absolute;grid-area:auto;min-height:0}
 @media(min-width:941px){
  #hero:not(:fullscreen,.expanded):has(#orbit){
-  --hud-left:calc(22% + var(--pad) + 76px);--hud-right:calc(min(25%,475px) + var(--pad) + 12px);
-  margin-left:-64px
+  --hud-left:calc(22% + var(--pad) + var(--dock-width,64px) + 12px);--hud-right:calc(min(25%,475px) + var(--pad) + 12px);
+  margin-left:calc(-1 * var(--dock-width,64px))
  }
- #hero:not(:fullscreen,.expanded):has(#orbit) #summary{left:calc(64px + var(--pad))}
+ #hero:not(:fullscreen,.expanded):has(#orbit) #summary{left:calc(var(--dock-width,64px) + var(--pad))}
  body:has(#orbit) #dock{background:#021410c9;backdrop-filter:blur(14px)}
 }
 @media(max-width:940px){
@@ -157,7 +156,6 @@
 .bankIdentity{display:flex;align-items:center;justify-content:center;gap:16px;flex-direction:column;text-align:center;padding:15px;background:radial-gradient(circle at 50% 50%,#103c28,#031710);height:100%;font:600 22px Space}
 .bankIdentity img,.bankIdentity svg{width:48px;height:48px;border-radius:12px}
 @container(max-width:940px){
- #orbit .returnEarth span{display:none}
  #orbit .mapCard{left:var(--hud-left);width:min(420px,calc(var(--hud-width) - 44px));display:grid;grid-template-columns:28% 1fr;bottom:96px;max-height:min(175px,calc(50% - 125px))}
  #orbit .mapCard>.realBank{height:100%;max-height:none}
  #orbit .mapCard h2{padding-right:23px}

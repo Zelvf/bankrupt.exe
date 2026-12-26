@@ -61,7 +61,7 @@ export function replayGuide(parent,icon,advance,pace){
  card.id='replayCard'
  card.hidden=true
  card.dataset.a='replayDetail'
- card.innerHTML='<span class="rpMeta"><span class="rpCountry"></span><time></time>'+icon('ArrowUpRight',15)+'</span>'+
+ card.innerHTML='<span class="rpMeta"><span class="rpCountry"></span><time></time><span class="rpOpen">Open '+icon('ArrowUpRight',13)+'</span></span>'+
   '<strong></strong><span class="rpCopy" aria-hidden="true"><span class="rpTyped"></span><span class="rpRest"></span></span>'+
   '<span class="rpFoot"><span class="rpTrack"><i></i></span><span class="rpIndex"></span></span>'
  const node=s=>card.querySelector(s)

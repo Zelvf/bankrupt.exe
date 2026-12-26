@@ -1,0 +1,115 @@
+/* Visible action names and keyboard hints share the existing controls. */
+body{--dock-width:148px}
+body :is(#nav,#right,#dock,#hub,#toolbar,#broadcast,#notifications,#ticker,#latest,.profile,.pulse,.line,footer) .tool.namedAction,
+body .tool.namedAction{
+ display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:0 0 auto;
+ width:auto;max-width:none;min-width:0;min-height:36px;height:auto;
+ padding:7px 10px;font:550 12px/1.3 Space,sans-serif;letter-spacing:-.015em;text-align:left
+}
+.namedAction .actionText{white-space:nowrap;pointer-events:none}
+.namedAction svg{flex:none;width:17px;height:17px;pointer-events:none}
+.namedAction:focus-visible{outline:2px solid #8efcc8;outline-offset:-2px}
+#hint{max-width:min(285px,92vw);white-space:normal;text-wrap:balance;line-height:1.35;text-align:center;box-shadow:0 4px 16px #0008}
+#nav,#right{gap:2px}
+body #nav .tool.namedAction{padding-inline:9px}
+#nav .active:after{display:none}
+#nav .tool.active{background:#14382b;color:#8dffb9;border-color:#295842}
+body #toolbar .tool.namedAction{min-height:40px;padding-inline:13px;border-radius:9px}
+#toolbar .namedAction .actionText{display:block;max-width:138px;text-overflow:ellipsis;overflow:hidden}
+#toolbar .field{min-width:0}
+#toolbar #search{min-width:0}
+#latest>.line{flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center;padding:13px 15px}
+#latest>.line .row{gap:5px;flex-wrap:wrap}
+body #latest>.line .tool.namedAction{min-height:31px;padding:5px 7px;font-size:11px;gap:4px;border:1px solid var(--line);color:#a1dfbe;border-radius:7px}
+#latest>.line .tool svg{width:14px;height:14px}
+body #notifications>.line{flex-wrap:wrap;gap:6px}
+#notifications>.line>div:first-child{flex:1 1 65%}
+#noticeTools{order:3;width:100%;display:flex;gap:5px}
+#notifications .tool.namedAction{min-height:34px}
+#copyAddress .copyWord{color:#8affc1;font:550 12px Space,sans-serif}
+#copyAddress svg{flex-shrink:0}
+body #chatBubble{display:flex;align-items:center;justify-content:center;overflow:visible}
+#chatBubble .chatWord{position:absolute;right:calc(100% + 2px);border:1px solid #38745d;border-radius:9px;background:#031e14f5;color:#a7fcd5;padding:6px 9px;font:600 12px Space,sans-serif}
+body #ticker .tool.namedAction{min-height:34px}
+body #ticker .tickerName span{display:inline}
+#ticker .tickerName{gap:6px;padding:0 12px}
+body .profile>.line,body #hub .dxLine,body .pulse .line,.roomHead{flex-wrap:wrap}
+body .profile>.line .tool.namedAction{max-width:100%}
+body #hub .tool.namedAction{flex-shrink:0}
+@media(min-width:941px){
+ body{padding-left:var(--dock-width)}
+ body #dock{width:var(--dock-width);padding:12px 8px;justify-content:safe center;gap:5px;z-index:6}
+ body #dock .tool.namedAction{width:100%;justify-content:start;min-height:42px;padding-left:10px;gap:10px}
+ #dock .namedAction svg{width:18px;height:18px;color:#87c3a8}
+ #ticker:not([hidden]),#hero.behind{left:var(--dock-width)}
+}
+@media(min-width:941px) and (max-width:1370px){
+ body{--dock-width:138px}
+ body #dock .tool.namedAction{padding-inline:7px;gap:7px}
+ header{gap:5px;padding-inline:15px}
+ body #nav .tool.namedAction,body #right .tool.namedAction{padding-inline:6px;gap:4px}
+ .brand{font-size:20px}
+ #toolbar{gap:5px}
+ body #toolbar .tool.namedAction{padding-inline:8px;font-size:11.5px}
+}
+@media(max-width:1235px){
+ header{height:auto;flex-wrap:wrap;row-gap:4px;padding-block:9px 5px}
+ header #right{margin-left:auto;order:1}
+ header #nav{position:relative;order:2;flex:1 0 100%;width:100%;height:auto;min-height:42px;justify-content:space-between}
+ body #nav .tool.namedAction{flex-grow:1;padding-inline:7px}
+}
+@media(max-width:940px){
+ body{--dock-width:0px}
+ body #nav,body #dock{width:100%;display:flex;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;justify-content:flex-start;scrollbar-width:thin;scrollbar-color:#2b664d transparent;gap:3px}
+ body #dock{padding:5px var(--pad)}
+ body #nav .tool.namedAction,body #dock .tool.namedAction{flex:1 0 auto;min-height:38px;padding-inline:9px}
+ #toolbar:not([hidden]){display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+ #toolbar .field{grid-column:1/-1;width:100%;max-width:none;margin:0}
+ body #toolbar .tool.namedAction{min-height:38px;width:100%;padding:5px 7px;gap:5px}
+ #toolbar .namedAction .actionText{max-width:none;margin:0}
+ #chatBubble .chatWord{font-size:11px;padding:4px 6px}
+}
+@media(max-width:700px){
+ #toolbar:not([hidden]){grid-template-columns:repeat(3,minmax(0,1fr))}
+ #copyAddress{gap:5px}
+ #address{font-size:clamp(9px,2.6vw,12px)}
+ body #right .tool.namedAction{padding-inline:6px;gap:4px;font-size:11px}
+ body #nav .tool.namedAction,body #dock .tool.namedAction{font-size:12px}
+ body #ticker .tool.namedAction{font-size:11px;padding-inline:5px;gap:4px}
+ #ticker .tickerName{padding-inline:8px;font-size:10px}
+ #latest>.line h2{font-size:15px}
+ #chatBubble .chatWord{right:calc(100% + 1px)}
+ .roomHead .tool.namedAction{min-height:30px;font-size:11px;padding-inline:6px}
+}
+@media(max-width:400px){
+ header .brand{font-size:18px;gap:5px}
+ header .brand svg{width:26px}
+ #toolbar .namedAction svg{width:14px;height:14px}
+ body #toolbar .tool.namedAction{font-size:11px;padding-inline:4px;gap:4px}
+ body #right .tool.namedAction{padding-inline:3px}
+}
+/* Give Chat a stable home outside the map's pan and zoom surface. */
+@media(min-width:941px){
+ body #right .headerChat.namedAction{display:none}
+ body:not(:has(#hero.expanded))>#chatBubble{position:fixed;right:auto;left:calc(var(--dock-width) - 62px);bottom:16px;width:43px;height:43px}
+ body:not(:has(#hero.expanded))>#chatBubble .chatWord{right:calc(100% + 7px)}
+ body #dock{padding-bottom:78px}
+}
+@media(max-width:940px){
+ body:not(:has(#hero.expanded))>#chatBubble{display:none}
+ body #right .headerChat.namedAction{color:#91f4b5}
+ header #right{gap:7px}
+}
+@media(max-width:475px){
+ header{gap:2px;padding-inline:12px}
+ header #right{gap:5px}
+ body #right .tool.namedAction{padding-inline:4px;gap:3px}
+ header #right .tool svg{width:14px;height:14px}
+ #right #alertCount{top:-8px;right:-4px}
+}
+@media(max-width:365px){
+ header .brand{font-size:15px;letter-spacing:-.9px;gap:2px}
+ header .brand svg{width:20px}
+ header #right{gap:3px}
+ body #right .tool.namedAction{font-size:10px;padding-inline:2px}
+}
