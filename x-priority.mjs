@@ -48,7 +48,12 @@ export async function rankNews({sql,env},items,now){
  return items.filter(i=>i.score>=70).sort((a,b)=>Number(b.urgent)-Number(a.urgent)||b.score-a.score||b.stamp-a.stamp)
 }
 export function headline(item,now){
- if(item.phase==='discussion')return item.text
+ if(item.phase==='discussion'){
+  const heading=item.heading||item.topic
+  if(!heading)return item.text
+  const full=heading+'\n\n'+item.text
+  return Array.from(full).reduce((n,c)=>n+(c.codePointAt(0)<=4351?1:2),0)<=280?full:item.text
+ }
  const fresh=now-item.stamp<=HOUR&&['incident','service'].includes(item.phase)
  const prefix=fresh?'🚨 BREAKING\n\n':''
  const clean=item.text.replace(/^🚨 EARLY REPORT\s+/u,'')

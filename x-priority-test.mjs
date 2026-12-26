@@ -87,3 +87,8 @@ assert.equal(header(stories),'🚨 BREAKING: Banks across 3 countries hit by cyb
 assert.doesNotMatch(header(stories.slice(2)),/cyber|countries/)
 assert.doesNotMatch(header([{item:{cc:'IN'},text:'A bank denies a cyberattack.'},stories[2]]),/cyberattack|hit by/)
 assert.doesNotMatch(header([{item:{cc:'IN'},text:'A bank may have suffered a cyberattack.'},stories[2]]),/hit by/)
+
+const prompt={phase:'discussion',topic:'Transfer delays',heading:'Who pays when a bank transfer stalls?',text:'Imagine a bank pauses transfers. Should it cover late fees?'}
+assert.equal(headline(prompt,now),prompt.heading+'\n\n'+prompt.text)
+assert.equal(headline({...prompt,heading:undefined},now),prompt.topic+'\n\n'+prompt.text)
+assert.equal(headline({...prompt,text:'x'.repeat(255)},now),'x'.repeat(255))
