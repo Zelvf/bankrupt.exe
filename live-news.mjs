@@ -1,3 +1,4 @@
+import {accessUpdates} from './account-access.mjs'
 import {reportTopic} from './report-topic.mjs'
 import {appendEarly} from './early-reports.mjs'
 import {banks} from './signals.mjs'
@@ -45,7 +46,7 @@ function subject(r){
 // The public feed gets category labels and original links only. Never
 // return raw X posts, private Telegram copy, internal scores or recipients.
 export function updatesForNews(sql,now=Date.now()){
- const updates=[]
+ const updates=accessUpdates(sql,now)
  const rows=sql.exec(`SELECT a.post,a.seen,
   json_extract(c.body,'$.text') AS summary,json_extract(c.body,'$.kind') AS kind,json_extract(c.body,'$.lane') AS lane,
   json_extract(c.body,'$.cc') AS cc,json_extract(c.body,'$.bank') AS bank,

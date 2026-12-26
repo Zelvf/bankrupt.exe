@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "test": "node qa.cjs",
-    "test:monitor": "node monitor/market-test.mjs && node monitor/spectator-test.mjs && node monitor/bank-test.mjs && node monitor/finance-test.mjs && node monitor/migrate-test.mjs && node monitor/recovery-test.mjs && node monitor/relay-test.mjs && node monitor/screen-test.mjs && node monitor/x-monitor-test.mjs",
+    "test:monitor": "node monitor/access-test.mjs && node monitor/market-test.mjs && node monitor/spectator-test.mjs && node monitor/bank-test.mjs && node monitor/finance-test.mjs && node monitor/migrate-test.mjs && node monitor/recovery-test.mjs && node monitor/relay-test.mjs && node monitor/screen-test.mjs && node monitor/x-monitor-test.mjs",
     "build": "node prepare-facts.mjs && esbuild exports.mjs --supported:template-literal=false --legal-comments=inline --bundle --minify --format=esm --outfile=public/exports.js && esbuild app.js --bundle --external:./exports.js --minify --outfile=public/app.js",
     "dev": "wrangler dev",
     "deploy": "npm run build && wrangler deploy",

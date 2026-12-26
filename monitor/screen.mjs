@@ -1,3 +1,4 @@
+import {accessBanks} from '../account-access.mjs'
 import {marketFacts} from '../market-brief.mjs'
 import {spectator,alertPlace} from './spectator.mjs'
 import {financeInstructions,financialDecision} from '../finance-coverage.mjs'
@@ -13,10 +14,10 @@ INCIDENT — a report naming a bank or credit union as the target of a specific 
 An attempted cyberattack causing a named bank to suspend transfers qualifies even when theft is unconfirmed. A report about multiple banks can qualify. Keep each bank’s impact separate. A routine transfer pause or an individual transaction dispute alone does not qualify.
 UNCLEAR — rumors, ordinary disruptions, unsourced general claims or insufficient detail.
 Interpret each language directly. Select the most specific matching code.`
-export const decisions=new Set(['MARKET','NATIONAL','INCIDENT','NOTICE','UPDATE','FINANCE','FINANCE_UPDATE','OTHER','OPINION','UNCLEAR'])
-export const worthy=code=>financialDecision(code)||code==='MARKET'||code==='NATIONAL'||['INCIDENT','NOTICE','UPDATE'].includes(code)
-export function request(post,source,national=false,market=false){
- const guidance=market?'\nMARKET — A named survey reports cyber risk rankings or a respondent share. A survey about future risks reports a present finding. Return UNCLEAR for misattribution, contradiction, a different risk ranked first, an old survey recycled as new, or self-promotion.':national?'\nNATIONAL — a concrete new increase in a country’s cybersecurity threat or alert level, even without a named bank. A nationwide cyber warning is not a bank incident. Exclude speculation, politics, old news and routine advice.':''
+export const decisions=new Set(['ACCESS','MARKET','NATIONAL','INCIDENT','NOTICE','UPDATE','FINANCE','FINANCE_UPDATE','OTHER','OPINION','UNCLEAR'])
+export const worthy=code=>financialDecision(code)||code==='ACCESS'||code==='MARKET'||code==='NATIONAL'||['INCIDENT','NOTICE','UPDATE'].includes(code)
+export function request(post,source,national=false,market=false,access=false){
+ const guidance=access?'\nACCESS — Select for a concrete current report that multiple customers of a named bank cannot access accounts, log in or use digital banking. This overrides UNCLEAR for a specific widespread access report, even without official confirmation or a known cause. Exclude individual complaints, rumors framed as questions without an assertion, old incidents, routine maintenance, impersonation, solicitations or financial advice.':market?'\nMARKET — A named survey reports cyber risk rankings or a respondent share. A survey about future risks reports a present finding. Return UNCLEAR for misattribution, contradiction, a different risk ranked first, an old survey recycled as new, or self-promotion.':national?'\nNATIONAL — a concrete new increase in a country’s cybersecurity threat or alert level, even without a named bank. A nationwide cyber warning is not a bank incident. Exclude speculation, politics, old news and routine advice.':''
  return {messages:[{role:'system',content:policy+guidance},{role:'user',content:JSON.stringify({source,post})}],temperature:0,reasoning_effort:'low',max_tokens:512,stream:false}
 }
 export function verdict(out){
@@ -28,7 +29,7 @@ export function initScreen(sql){
  sql.exec('CREATE TABLE IF NOT EXISTS screening(post TEXT PRIMARY KEY,seen INTEGER,decision TEXT,input INTEGER,output INTEGER)')
 }
 export function stats(sql){
- return sql.exec("SELECT count(*) reviewed, coalesce(sum(decision IN ('INCIDENT','UPDATE','NOTICE','FINANCE','FINANCE_UPDATE','NATIONAL','MARKET')),0) selected, coalesce(sum(decision IN ('OTHER','OPINION','UNCLEAR')),0) held, coalesce(sum(decision='UNAVAILABLE'),0) failures, coalesce(sum(decision='PENDING'),0) pending,coalesce(sum(input),0) inputs,coalesce(sum(output),0) outputs FROM screening").toArray()[0]
+ return sql.exec("SELECT count(*) reviewed, coalesce(sum(decision IN ('ACCESS','INCIDENT','UPDATE','NOTICE','FINANCE','FINANCE_UPDATE','NATIONAL','MARKET')),0) selected, coalesce(sum(decision IN ('OTHER','OPINION','UNCLEAR')),0) held, coalesce(sum(decision='UNAVAILABLE'),0) failures, coalesce(sum(decision='PENDING'),0) pending,coalesce(sum(input),0) inputs,coalesce(sum(output),0) outputs FROM screening").toArray()[0]
 }
 export async function screen(desk,packet,now){
  const {sql}=desk,d=packet.data
@@ -43,15 +44,19 @@ export async function screen(desk,packet,now){
  const tags=(packet.matching_rules||[]).map(r=>r.tag||'')
  const source=tags.some(t=>t.startsWith('k2t.notice.'))?'Bank account':(exactByline(tags)||tags.includes('k2t.darkweb')||spectator(packet)||tags.includes('k2t.news')||tags.includes('k2t.press')||tags.includes('k2t.bankwire'))?'News account':'Public report'
  const national=!!alertPlace(packet)
+ const access=!national&&!market&&!!accessBanks(post)
  let result='UNAVAILABLE',input=0,output=0,timer
  try{
   const response=await Promise.race([
-   desk.env.AI.run(model,request(post,source,national,!!market)),
+   desk.env.AI.run(model,request(post,source,national,!!market,access)),
    new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('timeout')),30000)})
   ])
   result=verdict(response)
   // A headline reporting a named poll can be tagged as opinion because
   // it looks forward. Require a separately parsed finding for this exception.
+  if(access&&worthy(result))result=['ACCESS','INCIDENT','NOTICE','UPDATE'].includes(result)?'ACCESS':'UNCLEAR'
+  if(!access&&tags.length&&tags.every(t=>t==='k2t.access')&&worthy(result)&&!/(?:cyber|breach|ransomware|hack|ddos|stolen|unauthori[sz]ed)/i.test(post))result='UNCLEAR'
+  if(!access&&result==='ACCESS')result='UNCLEAR'
   if(market)result=['MARKET','OPINION'].includes(result)?'MARKET':'UNCLEAR'
   else if(result==='MARKET')result='UNCLEAR'
   if(result==='NATIONAL'&&!national)result='UNCLEAR'

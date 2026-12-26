@@ -10,7 +10,7 @@ const after=rules('pilot')
 let active=oldRules('pilot')
 assert.equal(active.length,23)
 assert.deepEqual(after.slice(0,23),active)
-assert.equal(after.length,32)
+assert.equal(after.length,33)
 assert.ok(after.every(r=>r.value.length<=1024&&r.value.endsWith(' -is:retweet -is:reply')))
 assert.equal(new Set(after.map(r=>r.tag)).size,after.length)
 const networks=after.find(r=>r.tag==='k2t.networks')
@@ -43,7 +43,7 @@ const desk={sql,env:{X_STREAM_BEARER:'fake',AI:{run:async(_,req)=>{
 }}}}
 await provision(desk,'pilot');await provision(desk,'pilot')
 assert.equal(adds,1)
-assert.equal(desk.verifiedFilters,32)
+assert.equal(desk.verifiedFilters,33)
 async function test(id,text,ref){
  const packet={data:{id:String(id),text,referenced_tweets:ref?[{type:ref}]:[]},matching_rules:after.slice(23,26)}
  const code=await screen(desk,packet,Date.now())
@@ -71,9 +71,9 @@ assert.equal(sent.length,4)
 verdict='UNCLEAR'
 await test(8,'Bank temporarily suspended transfers for maintenance.')
 assert.equal(sent.length,4)
-console.log('23 -> 32 append-only upgrade, mocked AI review, multi-rule, cross-source, quote and transfer grouping tests passed.')
+console.log('23 -> 33 append-only upgrade, mocked AI review, multi-rule, cross-source, quote and transfer grouping tests passed.')
 {
- const rule=after.at(-1)
+ const rule=after.find(r=>r.tag==='k2t.darkweb')
  assert.equal(rule.tag,'k2t.darkweb')
  assert.match(rule.value,/^from:DarkWebInformer .*banking.*-from:Bankruptexe -is:retweet -is:reply$/)
  const packet={data:{id:'2136131102569836571',text:'An alleged data breach at China Merchants Bank involves 230 million records.',created_at:new Date().toISOString()},matching_rules:[rule]}

@@ -153,7 +153,7 @@ export class Desk extends DurableObject{
    activate(this.sql)
    received=receiveReports(this.sql,evidence)
    const ids=queueAlerts(this.sql,items)
-   for(const item of items)if(item&&ids.includes(item.gid))xSignal(this.sql,item)
+   for(const item of items)if(item&&!item.access&&ids.includes(item.gid))xSignal(this.sql,item)
    return ids
   })
   if(ack.length)this.liveNews=null

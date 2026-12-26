@@ -30,9 +30,11 @@ const extra=[
  ['context','(banks OR banking) ("heightened alert" OR "cash on hand" OR "data leaks" OR "disclosed cyberattacks" OR "emergency cash")'],
  ['watch','(from:Kalshi OR from:Polymarket OR from:coinbureau OR from:BRICSinfo OR from:LeadingReport OR from:DSBatten) (cybersecurity OR "encryption standards" OR "digital heist" OR cyberattack OR cyberattacks OR ransomware)']
 ]
+// A widespread loss of access need not mention an attack or transfer freeze.
+const access=['access',`(bank OR banks OR banking OR Chase OR "Wells Fargo" OR BofA OR HSBC OR Barclays OR Santander OR Citibank OR JPMorgan OR HDFC OR Maybank) (customers OR clients OR users OR "account holders" OR depositors OR thousands OR hundreds OR millions OR widespread OR nationwide OR "multiple banks" OR "several banks") ("cannot access" OR "can not access" OR "can't access" OR "unable to access" OR "lost access" OR "locked out" OR "cannot log in" OR "can't log in" OR "unable to log in" OR "cannot login" OR "unable to login" OR "cannot sign in" OR "can't sign in" OR "unable to sign in" OR "login issues" OR "login problems" OR "app down" OR "banking down" OR "banking unavailable" OR outage OR outages) lang:en`]
 export function rules(profile){
  if(!['pilot','extended'].includes(profile))throw Error('Unknown rule profile')
- return [...primary,...local,...financeRules,...bankRules,spectatorRule,networks,...bylines,darkWeb,...(profile==='extended'?extra:[])].map(([tag,value])=>({tag:'k2t.'+tag,value:value+exclude+' -is:retweet -is:reply'}))
+ return [...primary,...local,...financeRules,...bankRules,spectatorRule,networks,...bylines,darkWeb,access,...(profile==='extended'?extra:[])].map(([tag,value])=>({tag:'k2t.'+tag,value:value+exclude+' -is:retweet -is:reply'}))
 }
 export function credentialReady(env){
  return typeof env.X_STREAM_BEARER==='string'&&/^[A-Za-z0-9%_.~+\/=-]{45,768}$/.test(env.X_STREAM_BEARER)

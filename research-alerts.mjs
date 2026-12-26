@@ -1,3 +1,4 @@
+import {initAccess,saveAccess} from './account-access.mjs'
 import {marketSummary} from './market-brief.mjs'
 import {handleOf,verifiedSource} from './source-identity.mjs'
 import countries from './public/countries.json' with {type:'json'}
@@ -17,16 +18,22 @@ const aiClaims=new Set(['AI disputed','Possible defensive AI','AI mentioned · u
 const id=s=>typeof s==='string'&&/^[1-9]\d{0,21}$/.test(s)
 const day=86400000
 export function initAlerts(sql){
+ initAccess(sql)
  sql.exec('CREATE TABLE IF NOT EXISTS alert_copy(gid TEXT PRIMARY KEY,body TEXT,seen INTEGER)')
  sql.exec('CREATE TABLE IF NOT EXISTS research_alerts(gid TEXT PRIMARY KEY, post TEXT UNIQUE, seen INTEGER, note TEXT)')
 }
 export function queueAlerts(sql,items,now=Date.now()){
  if(!Array.isArray(items)||items.length>25)throw Error('Invalid batch')
  const accepted=[]
+ sql.exec('DELETE FROM access_reports WHERE stamp<=?',now-day)
  sql.exec('DELETE FROM alert_copy WHERE seen<?',now-day)
  sql.exec('DELETE FROM research_alerts WHERE seen<?',now-day)
  for(const item of items){
   if(!item||!id(item.post)||!id(item.gid)||!Number.isSafeInteger(item.seen)||item.seen<now-day||item.seen>now+30000||!types.has(item.kind)||!lanes.has(item.lane))continue
+  if(item.access!==undefined){
+   if(saveAccess(sql,item,now))accepted.push(item.gid)
+   continue
+  }
   const market=item.market
   if(market&&(!marketSummary(market)||item.kind!=='Sector context'||item.lane!=='Context'||item.bank||item.sector||item.disclosure||item.cc||item.copy?.text!==marketSummary(market).text))continue
   const cc=item.spectator===true&&item.kind==='Sector context'&&item.lane==='Context'&&flag(item.cc)?item.cc:undefined

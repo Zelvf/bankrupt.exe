@@ -14,7 +14,7 @@ export class Reader extends DurableObject{
   const decision=await screen(this,packet,now)
   if(!decision)return
   let result
-  if(worthy(decision)&&decision!=='MARKET'){
+  if(worthy(decision)&&decision!=='MARKET'&&decision!=='ACCESS'){
    result=await compose(this.env.AI,packet,decision,now)
    this.sql.exec('UPDATE screening SET input=input+?,output=output+? WHERE post=?',result.input,result.output,packet.data.id)
   }
@@ -45,6 +45,12 @@ export class Reader extends DurableObject{
   return true
  }
  async alarm(){await this.poll()}
+ trace(post){
+  const result=this.sql.exec(`SELECT s.seen,s.decision,l.group_id AS gid,f.stamp AS forwarded
+   FROM screening s LEFT JOIN x_leads l ON l.post=s.post LEFT JOIN forwarded f ON f.gid=l.group_id
+   WHERE s.post=?`,post).toArray()[0]
+  return result||{decision:null}
+ }
  status(){const m=monitorStatus(this);return {...m,recovery:summary(this.sql,m.unlimited?Infinity:m.cap),ownerGuard:!!this.owner,screening:stats(this.sql),marketWatch:this.sql.exec("SELECT count(*) selected,max(seen) latest FROM screening WHERE decision='MARKET'").one(),...this.sql.exec('SELECT count(*) classified,count(DISTINCT group_id) leads FROM x_leads').one(),finance:this.sql.exec("SELECT count(*) selected,count(DISTINCT group_id) groups FROM x_leads WHERE json_extract(body,'$.review') IN ('FINANCE','FINANCE_UPDATE')").one(),originalsAndQuotes:this.verifiedFilters||0,verifiedAt:this.verifiedAt||null,relay:this.relayState||null,forwarded:this.sql.exec("SELECT count(*) n FROM forwarded").one().n,heartbeat:this.heartbeat||null,reason:this.reason||null}}
  clean(){purge(this.sql);this.sql.exec('DELETE FROM screening WHERE seen<?',Date.now()-7*86400000);this.sql.exec('DELETE FROM forwarded WHERE stamp<?',Date.now()-7*86400000)}
 }
@@ -81,6 +87,11 @@ export default {
   }
   if(path==='/wake'&&r.method==='POST'&&eq(r.headers.get('authorization'),'Bearer '+key))
    return Response.json({scheduled:await reader(e).wake()},{headers:meta})
+  if(path==='/trace'&&r.method==='GET'&&eq(r.headers.get('authorization'),'Bearer '+key)){
+   const post=new URL(r.url).searchParams.get('post')
+   if(!/^[1-9]\d{0,21}$/.test(post||''))return deny()
+   return Response.json(await reader(e).trace(post),{headers:meta})
+  }
   if(path==='/status'&&r.method==='GET'&&eq(r.headers.get('authorization'),'Bearer '+key))
    return Response.json(await reader(e).status(),{headers:meta})
   if(path==='/'&&r.method==='GET'&&await valid(key,(r.headers.get('cookie')||'').match(/(?:^|; )__Host-km=([^;]+)/)?.[1],'view:',172800000))

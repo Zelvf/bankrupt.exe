@@ -1,3 +1,4 @@
+import {accessBanks} from '../account-access.mjs'
 import {observation} from '../report-evidence.mjs'
 import {marketFacts,marketSummary} from '../market-brief.mjs'
 import {alertPlace,spectator} from './spectator.mjs'
@@ -111,6 +112,7 @@ function cluster(lead,text){
  return {institutions,family,change,scope}
 }
 function groupsTogether(a,b){
+ if(a.access||b.access)return !!(a.access&&b.access&&a.access.join('|')===b.access.join('|'))
  if(a.review==='MARKET'||b.review==='MARKET')return a.review===b.review&&a.market?.issuer===b.market?.issuer&&a.market?.year===b.market?.year
  if(a.review==='NATIONAL'||b.review==='NATIONAL')return a.review===b.review&&a.cc===b.cc
  if(a.disclosure||b.disclosure)return false
@@ -137,6 +139,11 @@ export function ingest(sql,item,now,decision,copy){
  if(old&&BigInt(old.post)>=BigInt(d.id))return
  let lead=classify(item)
  const place=alertPlace(item)
+ if(decision==='ACCESS'){
+  const access=accessBanks(d.note_tweet?.text||d.text||'')
+  if(!access||!Number.isFinite(Date.parse(d.created_at))||Date.parse(d.created_at)<=now-DAY||Date.parse(d.created_at)>now+30000)return
+  lead={access,bank:access[0],kind:'Disruption',lane:'Service notice',source:'Public report',ai:'No AI mention',draft:''}
+ }
  if(decision==='MARKET'){
   const market=marketFacts(item,now),summary=marketSummary(market)
   if(!summary)return
@@ -157,7 +164,7 @@ export function ingest(sql,item,now,decision,copy){
   if(spectator(item)){lead.spectator=true;lead.source='News account'}
   const published=Date.parse(d.created_at)
   if(Number.isFinite(published)&&published<=now+30000)lead.published=Math.min(now,published)
-  if(financialDecision(decision)||lead.sector&&worthy(decision)){
+  if(!lead.access&&(financialDecision(decision)||lead.sector&&worthy(decision))){
    const target=financeTarget(d.note_tweet?.text||d.text||'')
    lead.bank=''
    lead.lane='Financial services'
@@ -166,8 +173,8 @@ export function ingest(sql,item,now,decision,copy){
    if(!financialDecision(decision))decision=decision==='UPDATE'?'FINANCE_UPDATE':'FINANCE'
   }
   lead.review=decision
-  if(!lead.sector&&!lead.market&&decision!=='NATIONAL')lead.disclosure=disclosure(item,decision,'k2t.notice.',now)
-  if(!worthy(decision))lead.draft=''
+  if(!lead.access&&!lead.sector&&!lead.market&&decision!=='NATIONAL')lead.disclosure=disclosure(item,decision,'k2t.notice.',now)
+  if(lead.access||!worthy(decision))lead.draft=''
   else{
    if(lead.sector&&copy&&!copy.firm)copy=null
    lead.copy=formatDraft(copy)?{label:copy.label,reason:copy.reason,text:copy.text}:fallback(lead)

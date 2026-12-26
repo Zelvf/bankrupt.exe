@@ -8,7 +8,7 @@ export async function flush(desk){
  desk.inFlight=true
  try{
   const now=Date.now()
-  const items=desk.sql.exec(`SELECT group_id,post,seen,body FROM x_leads WHERE json_extract(body,'$.review') IN ('INCIDENT','UPDATE','NOTICE','FINANCE','FINANCE_UPDATE','NATIONAL','MARKET') AND seen>=? AND group_id NOT IN (SELECT gid FROM forwarded) ORDER BY seen LIMIT 25`,now-86400000).toArray()
+  const items=desk.sql.exec(`SELECT group_id,post,seen,body FROM x_leads WHERE json_extract(body,'$.review') IN ('ACCESS','INCIDENT','UPDATE','NOTICE','FINANCE','FINANCE_UPDATE','NATIONAL','MARKET') AND seen>=? AND group_id NOT IN (SELECT gid FROM forwarded) ORDER BY seen LIMIT 25`,now-86400000).toArray()
   // Keep source-level acknowledgements independent of the notification group.
   desk.sql.exec('DELETE FROM sent_evidence WHERE stamp<?',now-86400000)
   const evidence=desk.sql.exec(`SELECT x.root,x.post,x.body FROM x_leads x
@@ -18,8 +18,8 @@ export async function flush(desk){
    .map(({root,post,body})=>({root,post,report:JSON.parse(body).observation}))
   if(!items.length&&!evidence.length&&desk.lastAck&&now-desk.lastAck<600000)return
   const leads=[...new Map(items.map(x=>[x.group_id,x])).values()].map(x=>{
-   const {bank,kind,lane,ai,copy,disclosure,sector,cc,spectator,published,reporter,citation,byline,backup,market}=JSON.parse(x.body)
-   return {gid:x.group_id,post:x.post,seen:x.seen,bank,kind,lane,ai,copy,disclosure,...(market?{market}:{}),...(sector?{sector}:{}),...(cc?{cc}:{}),...(spectator?{spectator:true}:{}),...(published?{published}:{}),...(reporter?{reporter}:{}),...(citation?{citation}:{}),...(byline?{byline}:{}),...(backup===false?{edited:true}:{})}
+   const {access,bank,kind,lane,ai,copy,disclosure,sector,cc,spectator,published,reporter,citation,byline,backup,market}=JSON.parse(x.body)
+   return {...(access?{access}:{}),gid:x.group_id,post:x.post,seen:x.seen,bank,kind,lane,ai,copy,disclosure,...(market?{market}:{}),...(sector?{sector}:{}),...(cc?{cc}:{}),...(spectator?{spectator:true}:{}),...(published?{published}:{}),...(reporter?{reporter}:{}),...(citation?{citation}:{}),...(byline?{byline}:{}),...(backup===false?{edited:true}:{})}
   })
   const res=await desk.env.ALERTS.accept(leads,evidence)
   if(res.received)for(const {root,post} of evidence)
