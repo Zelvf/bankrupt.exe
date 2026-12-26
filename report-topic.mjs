@@ -1,3 +1,4 @@
+import {chinaPayments} from './china-payments.mjs'
 import {storyTopic,storyFact} from './story-topic.mjs'
 
 // Feed matching is scoped to the rolling wire. Never use a category label
@@ -35,6 +36,7 @@ export function reportTopic(text,opts={}){
  return topic?org+topic.slice(topic.indexOf(':')):storyFact(s,org,{...opts,kind:'Cyber incident'})
 }
 export function coverageKey(row){
+ if(row.item?.id===chinaPayments.id||row.id===chinaPayments.id||row.topic===chinaPayments.topic)return chinaPayments.topic
  if(row.label==='Market Watch'||row.title?.endsWith(' · National cyber alert'))return
  const name=row.item?.org||(row.social&&row.title?.includes(' · ')?row.title.split(' · ')[0]:'')
  const topic=row.topic==='GR-DIAS-20261221'?'dias:exposure':row.topic||reportTopic(row.title,{bank:name})

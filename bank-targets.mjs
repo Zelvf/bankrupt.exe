@@ -1,3 +1,4 @@
+import {chinaPayments} from './china-payments.mjs'
 import {banks} from './signals.mjs'
 // Explicit bank targets in the fixed EuRepoC extract. For multi-target records,
 // isolate the bank, not an unrelated first-listed victim or its country.
@@ -15,12 +16,17 @@ const financialCases=new Map([
 ])
 const nonBankSectors=new Set([...financialCases.values()].map(([,sector])=>sector).concat('Payment processor','Brokerage','Fintech'))
 export function isTracked(r){
+ // This country-level report has one original publication. Keep it separate
+ // from corroborated financial cases and out of the bank-only dataset.
+ if(r?.id===chinaPayments.id)return r.org===chinaPayments.org&&r.sector===chinaPayments.sector&&
+  r.c?.length===1&&r.c[0]===chinaPayments.cc&&r.coverage==='Feed'&&r.confidence==='Reported'&&
+  r.aggregate===true&&r.backfill===true&&r.websiteOnly===true&&r.verified===false
  const entry=financialCases.get(r?.id)
  if(r?.financialReview&&r.verified&&r.websiteOnly&&r.coverage==='Feed'&&/^V[a-f0-9]{32}$/.test(r.id)&&nonBankSectors.has(r.sector)&&r.publishers>=2)return true
  return isBank(r)||!!(entry&&r.org===entry[0]&&r.sector===entry[1]&&r.verified&&r.websiteOnly)
 }
 export function isBank(r){
- if(!r||financialCases.has(r.id)||nonBankSectors.has(r.sector))return false
+ if(!r||r.id===chinaPayments.id||financialCases.has(r.id)||nonBankSectors.has(r.sector))return false
  if(r.verified===true&&r.coverage==='Feed')return true
  if(r.coverage==='Archive')return reviewed.has(r.id)||r.id.startsWith('H_')
  if(r.id.startsWith('B_')||r.id==='L27')return true // DataBreaches explicitly identifies targeted banks.

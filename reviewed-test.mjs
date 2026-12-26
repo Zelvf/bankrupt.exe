@@ -195,3 +195,37 @@ assert.ok(variants.some(row=>row.name==='BOI'&&row.cc==='IE'))
  assert.equal(snapshot([],[],[],prior).events.find(r=>r.id===id).money[1],90000000)
  console.log('Snapshot correction replaces only the previous estimate, once, without a new alert.')
 }
+
+// This is a single reported campaign affecting multiple unnamed providers.
+// Reprints and related posts are not extra incidents or verified bank attacks.
+{
+ const {chinaPayments:caseInfo,chinaPaymentPosts}=await import('./china-payments.mjs')
+ const {liveReports,mergeCoverage,socialReports}=await import('./reports.mjs')
+ const {apiResponse}=await import('./services.mjs')
+ const [row]=feedRows(repeat).filter(r=>r.id===caseInfo.id)
+ assert.equal(row.confidence,'Reported')
+ assert.equal(row.verified,false)
+ assert.ok(row.websiteOnly&&row.aggregate&&!isBank(row))
+ assert.deepEqual(row.c,['CN'])
+ assert.equal(row.reports.at(-1).date,'2026-12-26T10:56:42.000Z')
+ assert.match(row.impact,/more than 50 payment firms/)
+ assert.match(row.evidence,/same reporting/)
+ assert.match(row.loss,/one company/)
+ assert.equal(ledger([row]).stolen.CNY,undefined)
+ assert.equal(ledger([row]).reported.CNY,undefined)
+ for(const change of [{org:'Another firm'},{c:['US']},{id:'unknown'},{websiteOnly:false},{aggregate:false}])
+  assert.equal(isTracked({...row,...change}),false)
+ const at=Date.parse('2026-12-26T19:00Z')
+ assert(!compareFeed(previous,repeat,at).some(d=>d.incident===row.id))
+ assert(!frontPage(repeat,[],at).some(r=>r.id===row.id))
+ const api=apiResponse(feedRows(repeat),new URL('https://example.org/?country=CN&since=2026-12-26'),repeat.created)
+ assert.equal(api.incidents.filter(r=>r.id===row.id).length,1)
+ const coverage=[...chinaPaymentPosts].map(post=>({social:true,topic:caseInfo.topic,cc:'CN',
+  link:'https://x.com/i/status/'+post,title:'Additional coverage',date:'2026-12-26T17:00:00Z'}))
+ const live=liveReports(coverage,repeat.articles,{country:'CN'},countries,{},false,at)
+ const groups=mergeCoverage([{...row.reports[0],item:row}],live)
+ assert.equal(groups.length,1)
+ assert.equal(groups[0].also.length,5)
+ assert.equal(socialReports(live).length,1)
+ console.log('China payment incident passed. One country case, five related posts, no invented loss or bank, no outgoing post.')
+}

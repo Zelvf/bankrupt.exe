@@ -1,3 +1,4 @@
+import {chinaPayments,chinaPaymentPosts} from './china-payments.mjs'
 import {broadCoverage,incidentHeadline} from './feed-headline.mjs'
 import {accessUpdates} from './account-access.mjs'
 import {reportTopic} from './report-topic.mjs'
@@ -65,7 +66,8 @@ export function updatesForNews(sql,now=Date.now()){
   const posted=Number((BigInt(r.post)>>22n)+1288834974657n)
   const stamp=r.published||(posted>1577836800000?posted:r.seen)
   if(stamp<=now-DAY||stamp>now)continue
-  const target=r.issuer?[r.issuer]:topic(r)
+  const related=chinaPaymentPosts.has(r.post)
+  const target=related?[chinaPayments.org,chinaPayments.cc]:r.issuer?[r.issuer]:topic(r)
   const broad=target[2]&&broadCoverage(r,target[0])
   const [name,cc,bank]=broad?['Banking']:target
   const title=r.issuer?name+' · '+r.outlook+' market risk survey':name+' · '+subject(r)
@@ -74,7 +76,7 @@ export function updatesForNews(sql,now=Date.now()){
   const trusted=verifiedSource(r.byline)||(institutional(r.authorType)||bankAccounts.has(r.byline)?handleOf(r.byline):undefined)
   const handle=trusted||handleOf(r.byline)||(r.spectator?'spectatorindex':/^[a-z0-9_]{1,15}$/i.test(r.reporter||'')?r.reporter:'')
   const link='https://x.com/'+(handle||'i')+'/status/'+r.post
-  const topicKey=!broad&&!r.issuer&&!r.cc&&reportTopic(r.summary||title,{...r,bank:bank?name:r.bank})
+  const topicKey=related?chinaPayments.topic:!broad&&!r.issuer&&!r.cc&&reportTopic(r.summary||title,{...r,bank:bank?name:r.bank})
   updates.push({...(topicKey?{topic:topicKey}:{}),social:true,unconfirmed:!r.issuer,...(r.issuer?{label:'Market Watch'}:{}),...(trusted?{verifiedSource:trusted}:{}),link,title,headline,...(pendingDetails?{pendingDetails:true}:{}),date:new Date(stamp).toISOString(),source:handle?'X · @'+handle:'X',
     ...(cc?{cc}:{}),...(bank?{bank:true}:{})})
  }

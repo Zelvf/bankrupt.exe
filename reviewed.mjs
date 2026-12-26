@@ -1,6 +1,7 @@
+import {chinaPayments} from './china-payments.mjs'
 import {coinbaseUSD,coinbaseEstimate} from './coinbase-estimate.mjs'
 // Editorial review of bank disclosures and reporting from 23 Nov through
-// 25 Dec 2026. Store the publication time, never the time of this import.
+// 26 Dec 2026. Store the publication time, never the time of this import.
 // Midnight UTC denotes a date-only document. Keep translated titles concise.
 const source=(date,lang,source,link,title)=>({
  date:new Date(date.length===10?date+'T00:00:00Z':date).toISOString(),
@@ -15,7 +16,7 @@ function entry(id,org,c,cat,confidence,impact,reports,fields={}){
   evidence:confidence==='Disclosed'?'Reviewed bank or regulator disclosure. Dates follow the linked publications.':'Reviewed coverage from multiple publishers. Dates follow the linked publications.',
   ...fields}
 }
-export const reviewVersion='2026-12-26.4'
+export const reviewVersion='2026-12-26.5'
 export const reviewed=[
  entry('indian_bank','Indian Bank','IN','Disruption','Corroborated',
   'Indian Bank took internet banking offline after a surge of malicious bot traffic. It restored access on December 23. Mobile banking remained available.',[
@@ -205,7 +206,16 @@ export const reviewed=[
   source('2026-12-25T18:28:02Z','en','The Next Web','https://thenextweb.com/news/coinbase-corporate-cash-theft-deposit-bug','Coinbase confirms theft of company cash as analysts offer different estimates')
  ],{id:'F_coinbase_20261225',sector:'Crypto exchange',websiteOnly:true,verified:true,
   evidence:'Coinbase confirmed the theft. The tracker uses Lookonchain’s '+coinbaseEstimate+' estimate once. The earlier identity verification vendor breach is a separate incident.',
-  loss:coinbaseEstimate+' estimated by Lookonchain',money:['USD',coinbaseUSD]})
+  loss:coinbaseEstimate+' estimated by Lookonchain',money:['USD',coinbaseUSD]}),
+ entry('china_payments_20261226',chinaPayments.org,chinaPayments.cc,'Theft','Reported',
+  'Payment industry sources told Caixin that hackers used AI tools to target corporate settlement accounts linked to more than 50 payment firms in China. Attackers reportedly sent fraudulent transfer orders to banks from compromised company systems. The latest wave occurred on December 24. One company reportedly lost several million yuan.',[
+  source('2026-12-26T18:56:42+08:00','zh','Caixin','https://finance.caixin.com/2026-12-26/102519369.html','AI-assisted attacks targeted accounts linked to over 50 Chinese payment firms, Caixin reports'),
+  source('2026-12-26T14:34:26Z','zh','Odaily','https://www.odaily.news/zh-CN/newsflash/551311','Caixin reports AI-assisted attacks on accounts linked to over 50 Chinese payment firms')
+ ],{id:chinaPayments.id,sector:chinaPayments.sector,websiteOnly:true,verified:false,aggregate:true,
+  evidence:'Caixin cited multiple industry sources. Odaily summarized the same reporting. The affected companies were not named, and the reporting does not establish a breach of bank systems.',
+  ai:'Industry sources told Caixin the attackers used AI tools. No specific model was identified.',
+  loss:'Several million yuan reportedly stolen from one company. Total losses unknown.',
+  aliases:['China payment providers','Chinese payment companies','Chinese settlement accounts','银企直连','第三方支付机构']})
 ]
 
 // Target a known old estimate. Never replace a later company disclosure.
