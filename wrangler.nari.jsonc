@@ -1,6 +1,6 @@
 {
   "name": "bankrupt-nari-map-preview",
-  "main": "nari-preview.mjs",
+  "main": "nari-worker.mjs",
   "compatibility_date": "2026-06-01",
   "workers_dev": true,
   "preview_urls": false,
@@ -10,5 +10,7 @@
     "run_worker_first": true
   },
   "services": [{ "binding": "PUBLIC_FEED", "service": "bankocalypse" }],
+  "durable_objects": { "bindings": [{"name":"COMMUNITY","class_name":"Community"}] },
+  "migrations": [{"tag":"community-v1","new_sqlite_classes":["Community"]}],
   "triggers": { "crons": [] }
 }

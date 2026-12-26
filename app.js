@@ -1,3 +1,4 @@
+import {communityClient} from './community-client.mjs'
 import {installChartMotion} from './chart-motion'
 import {installMetricMotion} from './metric-motion'
 import {reportCards,slideSelection,revealPanel,installGlassLight} from './report-motion'
@@ -22,8 +23,8 @@ import {atlas} from './atlas'
 import {isTracked,isBank,bankTarget,bankAlerts} from './bank-targets.mjs'
 import {globe,HEATMAP} from './globe'
 import {assemble} from './stories'
-import {Search,ChevronDown,CalendarDays,Earth,Globe,SlidersHorizontal,Download,Shield,Activity,Radio,ArrowRight,ArrowUpRight,Plus,Minus,Maximize,Rotate3d,Mountain,Satellite,RotateCcw,Info,Layers,Building2,X,ChevronRight,Sparkles,Share2,MapPin,ChartNoAxesCombined,Landmark,Newspaper,Telescope,BrainCircuit,Infinity as AllTime,ArrowLeft,Clock,CalendarRange,MapPinOff,ScanEye,Box,Bell,History,Volume2,VolumeX,Play,Pause,MessagesSquare,Bookmark,BookmarkCheck,Fingerprint,Coins,Terminal,Code,MonitorPlay,Command,Rewind,SkipBack,SkipForward,Grid3X3,Flame,Moon,LayoutDashboard,Network,FileText,Check} from 'lucide'
-const icons={Search,ChevronDown,CalendarDays,Earth,Globe,SlidersHorizontal,Download,Shield,Activity,Radio,ArrowRight,ArrowUpRight,Plus,Minus,Maximize,Rotate3d,Mountain,Satellite,RotateCcw,Info,Layers,Building2,X,ChevronRight,Sparkles,Share2,MapPin,ChartNoAxesCombined,Landmark,Newspaper,Telescope,BrainCircuit,AllTime,ArrowLeft,Clock,CalendarRange,MapPinOff,ScanEye,Box,Bell,History,Volume2,VolumeX,Play,Pause,MessagesSquare,Bookmark,BookmarkCheck,Fingerprint,Coins,Terminal,Code,MonitorPlay,Command,Rewind,SkipBack,SkipForward,Grid3X3,Flame,Moon,LayoutDashboard,Network,FileText,Check}
+import {Search,ChevronDown,CalendarDays,Earth,Globe,SlidersHorizontal,Download,Shield,Activity,Radio,ArrowRight,ArrowUpRight,Plus,Minus,Maximize,Rotate3d,Mountain,Satellite,RotateCcw,Info,Layers,Building2,X,ChevronRight,Sparkles,Share2,MapPin,ChartNoAxesCombined,Landmark,Newspaper,Telescope,BrainCircuit,Infinity as AllTime,ArrowLeft,Clock,CalendarRange,MapPinOff,ScanEye,Box,Bell,History,Volume2,VolumeX,Play,Pause,MessagesSquare,Users,MessageCircle,Bookmark,BookmarkCheck,Fingerprint,Coins,Terminal,Code,MonitorPlay,Command,Rewind,SkipBack,SkipForward,Grid3X3,Flame,Moon,LayoutDashboard,Network,FileText,Check} from 'lucide'
+const icons={Search,ChevronDown,CalendarDays,Earth,Globe,SlidersHorizontal,Download,Shield,Activity,Radio,ArrowRight,ArrowUpRight,Plus,Minus,Maximize,Rotate3d,Mountain,Satellite,RotateCcw,Info,Layers,Building2,X,ChevronRight,Sparkles,Share2,MapPin,ChartNoAxesCombined,Landmark,Newspaper,Telescope,BrainCircuit,AllTime,ArrowLeft,Clock,CalendarRange,MapPinOff,ScanEye,Box,Bell,History,Volume2,VolumeX,Play,Pause,MessagesSquare,Users,MessageCircle,Bookmark,BookmarkCheck,Fingerprint,Coins,Terminal,Code,MonitorPlay,Command,Rewind,SkipBack,SkipForward,Grid3X3,Flame,Moon,LayoutDashboard,Network,FileText,Check}
 const $=s=>document.querySelector(s),html=(s,v)=>$(s).innerHTML=v
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 const icon=(k,size=17)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[k].map(([tag,a])=>'<'+tag+' '+Object.entries(a).map(([k,v])=>k+'="'+v+'"').join(' ')+'/>').join('')}</svg>`
@@ -49,7 +50,20 @@ const unique=a=>[...new Set(a)].sort(),get=async url=>{const r=await fetch(url,{
 const geo=k=>C[k]?.[0]||'Unlocated',flag=k=>C[k]?String.fromCodePoint(...[...k].map(c=>127397+c.charCodeAt(0))):'◌'
 let C,archive,seed
 let previousMode=HEATMAP
-const explorer=atlas({countries:()=>C,rows:()=>banksNow(),esc,icon,detail,send:(...args)=>send(...args),mark:r=>mark(r),enter:satellite,leave:exitSatellite})
+const community=communityClient({esc,icon,geo,flag,country:()=>f.country,redraw:()=>{
+ if(!inReplay&&!roomItems.length&&!playing)mapData()
+},locate:r=>{
+ if(!C[r.country])return
+ for(const el of document.querySelectorAll('dialog[open]'))el.close()
+ exitSatellite()
+ if(inReplay)leaveReplay()
+ if(roomItems.length)endRoom()
+ page='Overview';spin=false;send('spin',false)
+ update({country:r.country},true)
+ send('focus',r.country)
+ $('#middle').scrollIntoView({block:'center',behavior:reduced?'instant':'smooth'})
+}})
+const explorer=atlas({community:community.tools,countries:()=>C,rows:()=>banksNow(),esc,icon,detail,send:(...args)=>send(...args),mark:r=>mark(r),enter:satellite,leave:exitSatellite})
 function exitSatellite(){
  if(!explorer.active)return
  explorer.close();mode=previousMode;send('mode',mode);controls()
@@ -129,6 +143,7 @@ function ingest(){
  ;({all,news}=data.intel?.version===2?restore(data.intel):assemble(archive,seed,data.rows||[],data.withdrawn,C))
  for(const r of all)if(isTracked(r))Object.assign(r,bankTarget(r))
  riskByCountry=new Map(countryOutlook(banksNow()).map(r=>[r.name,r]))
+ community.index(all)
  updateCenter()
  for(const r of all)r.search=[r.title,r.org,...(r.aliases||[]),...(bankNames.find(b=>b[0]===r.org)?.slice(2)||[]),r.impact,r.cat,r.sector,r.actor,locations(r),r.id,...r.reports.map(p=>p.title+' '+p.source)].join(' ').toLowerCase()
 }
@@ -921,7 +936,7 @@ function mapData(){
  }}
  const reports=new Map()
  for(const r of standaloneReports())if(C[r.cc])reports.set(r.cc,'Latest reports · '+geo(r.cc))
- send('banks',{only:true,reports,pins:new Map([...pins].map(([k,rows])=>[k,bankName(rows[0])+' · '+geo(k)]))})
+ send('banks',{only:true,reports,community:community.markers(f),pins:new Map([...pins].map(([k,rows])=>[k,bankName(rows[0])+' · '+geo(k)]))})
 }
 function bankList(k){
  const list=filtered.filter(r=>isTracked(r)&&(!k||r.c.includes(k))).sort((a,b)=>b.date.localeCompare(a.date))
@@ -958,7 +973,7 @@ function detail(r,related=[]){
  const picker=related.length>1?'<label class="bankPicker">Bank reports<select id="chooseBank">'+related.map(row=>'<option value="'+esc(row.id)+'" '+(row.id===r.id?'selected':'')+'>'+esc(bankName(row))+' · '+esc(row.date)+'</option>').join('')+'</select></label>':''
  const hud=building?'<aside class="hud"><div class="eyebrow">'+icon('Landmark')+' '+esc(r.c[0]||'—')+'</div><h3>'+esc(r.org==='Not available'?'Unnamed banking institution':r.org)+'</h3>'+explorer.address(r)+[r.cat,r.period||r.date,r.confidence,r.loss,r.records].filter(Boolean).map(v=>'<div>'+esc(v)+'</div>').join('')+'</aside>':''
  const linked=moreSources({also:relatedSources(r,currentReports().filter(p=>!p.pendingDetails))})
- modal(r.title,(building?'<div class="scene">'+building+hud+'</div>':'')+picker+linked+(building?bankView.actions(r)+dossier(r)+relatedMarkup(r,esc):'')+'<div class="bodycopy">'+tag(r)+' <small>'+r.id+'</small>'+(building?'':'<p>'+esc(r.impact)+'</p>')+'<dl>'+Object.entries({'Organization':r.org,'Country':locations(r),'Precision':r.c.length?'Country only':'Unknown','Sector':r.sector,'Category':r.cat,'Actor':r.actor,'Motive':r.motive,[r.basis||'Start date']:archive&&!r.published?(r.period||r.date):'','Reported':r.reports[0]?.date||r.published||'','Named group':actor(r),'Publishers':r.publishers,'Assessment':r.evidence,'AI evidence':r.ai||'No explicit evidence coded','Loss / recovery':r.loss,'Affected customers':r.customers?.toLocaleString('en-US'),'Affected records':r.records,'Retrieved':r.reports[0]?.seen}).map(([k,v])=>'<dt>'+k+'</dt><dd>'+esc(v||'Not established')+'</dd>').join('')+'</dl><h3>Sources</h3>'+r.reports.map(p=>'<p>'+external(p.link,p.source)+' · '+time(p.date)+'<br><small>'+esc(p.normalized?p.normalized+' · '+p.title:p.title)+'</small>'+'</p>').join('')+(r.links||[]).map(l=>'<p>'+external(l)+'</p>').join('')+(r.id.startsWith('E')?external('https://zenodo.org/records/14965395','EuRepoC · '+r.id):'')+'</div>')
+ modal(r.title,(building?'<div class="scene">'+building+hud+'</div>':'')+picker+community.tools(r)+linked+(building?bankView.actions(r)+dossier(r)+relatedMarkup(r,esc):'')+'<div class="bodycopy">'+tag(r)+' <small>'+r.id+'</small>'+(building?'':'<p>'+esc(r.impact)+'</p>')+'<dl>'+Object.entries({'Organization':r.org,'Country':locations(r),'Precision':r.c.length?'Country only':'Unknown','Sector':r.sector,'Category':r.cat,'Actor':r.actor,'Motive':r.motive,[r.basis||'Start date']:archive&&!r.published?(r.period||r.date):'','Reported':r.reports[0]?.date||r.published||'','Named group':actor(r),'Publishers':r.publishers,'Assessment':r.evidence,'AI evidence':r.ai||'No explicit evidence coded','Loss / recovery':r.loss,'Affected customers':r.customers?.toLocaleString('en-US'),'Affected records':r.records,'Retrieved':r.reports[0]?.seen}).map(([k,v])=>'<dt>'+k+'</dt><dd>'+esc(v||'Not established')+'</dd>').join('')+'</dl><h3>Sources</h3>'+r.reports.map(p=>'<p>'+external(p.link,p.source)+' · '+time(p.date)+'<br><small>'+esc(p.normalized?p.normalized+' · '+p.title:p.title)+'</small>'+'</p>').join('')+(r.links||[]).map(l=>'<p>'+external(l)+'</p>').join('')+(r.id.startsWith('E')?external('https://zenodo.org/records/14965395','EuRepoC · '+r.id):'')+'</div>')
  if(picker)$('#chooseBank').onchange=e=>detail(related.find(row=>row.id===e.target.value),related)
  if(building){$('#detail').classList.add('bankDialog');disposeBank=explorer.mount($('#detail'),r)}
 }
@@ -1001,6 +1016,7 @@ function globePick(k,pin=false){
  if(items.length)return visit(items[0],items)
  return
  }
+ if(pin==='community')return community.showCountry(k)
  if(pin==='reports'){
   const rows=foldHeadlines(standaloneReports().filter(r=>r.cc===k))
   if(rows.length)modal(geo(k)+' · Latest reports','<p>Early reports and context. These markers do not change bank incident counts.</p>'+rows.map(liveStory).join(''))
@@ -1221,7 +1237,7 @@ async function start(){
  ;[C,archive,seed]=await Promise.all(['countries','archive','seed'].map(x=>get('/'+x+'.json')))
  try{data=JSON.parse(localStorage.desk||'{}')}catch{}
  archive=[...archive,...historical]
- setupCenter();ingest();render(!location.hash)
+ setupCenter();ingest();render(!location.hash);community.install()
  cards.install($('#latest'))
  installChartMotion()
  installGlassLight()

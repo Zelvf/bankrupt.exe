@@ -1,4 +1,5 @@
-// The preview has no database, scheduler, publisher or credentials. Only the
+import {communityRoute} from './community-edge.mjs'
+// Community storage and the moderator key belong only to this preview. Only the
 // exact public routes below may reach the live Worker over its service binding.
 const origin='https://bankruptdotexe.xyz'
 const read=new Set(['/api','/api/v1/incidents','/api/v2/incidents','/api/v2/weekly'])
@@ -54,6 +55,7 @@ async function asset(req,url,env){
 
 export default {async fetch(req,env){
  const url=new URL(req.url),api=url.pathname==='/api'||url.pathname.startsWith('/api/')
+ if(url.pathname==='/api/community'||url.pathname==='/api/community/moderate')return communityRoute(req,env)
  let res
  try{res=api?await live(req,url,env):await asset(req,url,env)}
  catch{res=unavailable()}

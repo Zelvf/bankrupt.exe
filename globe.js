@@ -177,7 +177,8 @@ export async function globe(el,C,choose,tip,blurSearch){
   goal=[Math.min(88,latitude+Math.asin(offset)/rad),longitude,zoom]
  }
  const pins=new Map()
- function updatePins({only,pins:labels,reports=new Map()}){
+ function updatePins({only,pins:labels,reports=new Map(),community=new Map()}){
+ for(const [cc,label] of community)labels.set('~'+cc,label)
  for(const [cc,label] of reports)labels.set('@'+cc,label)
  banks=only
  for(const [key,node] of pins)if(!labels.has(key)){node.remove();pins.delete(key)}
@@ -187,13 +188,18 @@ export async function globe(el,C,choose,tip,blurSearch){
  node=document.createElement('button')
  node.className='bankPin';node.dataset.country=key;node.hidden=true
  node.innerHTML='<svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2 1 8v1h22V8zM4 10h3v8H4zm6.5 0h3v8h-3zm6.5 0h3v8h-3zM3 19h18v1H3zm-2 2h22v2H1z"/></svg>'
- const early=key.startsWith('@')
+ const early=key.startsWith('@'),social=key.startsWith('~')
  if(early){
   node.dataset.country=key.slice(1)
   node.classList.add('reportPin')
   node.innerHTML='<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="2" fill="currentColor"/><path d="M6 6a6 6 0 0 0 0 8m8-8a6 6 0 0 1 0 8M3.5 3.5a9 9 0 0 0 0 13m13-13a9 9 0 0 1 0 13"/></svg>'
  }
- node.onclick=e=>{e.stopPropagation();tip();choose(early?key.slice(1):key,early?'reports':true)}
+ if(social){
+  node.dataset.country=key.slice(1)
+  node.classList.add('communityPin')
+  node.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a9 9 0 0 1-9 9 10 10 0 0 1-4-.9L3 21l1.3-5.1A9 9 0 1 1 21 11.5Z"/><path d="M8 10h8M8 14h5"/></svg>'
+ }
+ node.onclick=e=>{e.stopPropagation();tip();choose(early||social?key.slice(1):key,social?'community':early?'reports':true)}
  for(const evt of ['pointerdown','pointermove','pointerup','keydown'])node.addEventListener(evt,e=>{e.stopPropagation();tip()})
  el.append(node);pins.set(key,node)
  }
@@ -212,7 +218,7 @@ export async function globe(el,C,choose,tip,blurSearch){
   const i=locations.findIndex(m=>m[2]===story.key)
   if(i>0)locations.unshift(...locations.splice(i,1))
  }
- for(const key of pins.keys())if(key.startsWith('@')){
+ for(const key of pins.keys())if(key.startsWith('@')||key.startsWith('~')){
   const p=point(key.slice(1)).applyQuaternion(sphere.quaternion)
   if(p.z>=.04)locations.push([w/2+p.x*R*z,H/2-p.y*R*z,key])
  }
@@ -244,7 +250,7 @@ export async function globe(el,C,choose,tip,blurSearch){
  if(k===story?.key)story.place(Math.round(px),Math.round(py),w,H,ready)
  node.hidden=false;node.style.transform='translate3d('+Math.round(px)+'px,'+Math.round(py)+'px,0) translate(-50%,-50%)'
  if(Math.hypot(px-x,py-y)>radius){
- g.beginPath();g.moveTo(x,y);g.lineTo(px,py);g.strokeStyle=k.startsWith('@')?'#ffc966a8':'#87ffb4b5';g.stroke()
+ g.beginPath();g.moveTo(x,y);g.lineTo(px,py);g.strokeStyle=k.startsWith('~')?'#78d8ffa8':k.startsWith('@')?'#ffc966a8':'#87ffb4b5';g.stroke()
  }
  }
  if(story&&!visible.has(story.key))story.place(null,null,w,H,false)

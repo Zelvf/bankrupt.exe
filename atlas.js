@@ -7,7 +7,7 @@ const streetZoom=19
 const locations=new Map(buildings.map(b=>[b,streetLocation(b)]))
 const norm=s=>String(s).normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')
 const index=new Map(buildings.flatMap(b=>[b.name,...b.aliases].map(n=>[norm(n),b])))
-export function atlas({countries,rows,detail,esc,icon,send,mark,enter,leave}){
+export function atlas({community=()=>'',countries,rows,detail,esc,icon,send,mark,enter,leave}){
  const casePhotos={E906:'Oesterreichische Nationalbank',E923:'Alfa-Bank',E770:'Bank of Russia',E769:'Central Bank of Azerbaijan',E3700:'Central Bank of Iran',H_est:'Hansapank'}
  const lookup=r=>index.get(norm(casePhotos[r.id]||r.org))
  const center=r=>countries()[r.c?.[0]]?.slice(3,5)||[22,10]
@@ -164,7 +164,7 @@ export function atlas({countries,rows,detail,esc,icon,send,mark,enter,leave}){
    card.classList.toggle('officeOnly',local)
    card.innerHTML='<button class="dismissSite" aria-label="Close bank photo" data-hint="Close this bank’s photo and details">'+icon('X',15)+' Close</button>'+
     (local?'':photo(b))+'<section><div class="siteType">'+(local?esc(address.kind):place(b))+'</div><h2>'+esc(name)+'</h2>'+view+
-    '<p>'+precision+' · No incident location implied</p>'+office(b,record,true)+(local?'':'<small>'+credits(b)+'</small>')+
+    '<p>'+precision+' · No incident location implied</p>'+office(b,record,true)+(local?'':'<small>'+credits(b)+'</small>')+community(record,name,true)+
     '<div class="siteActions">'+institution+(reports.length?'<button class="openReports" data-hint="Read the incident reports for this bank">'+reports.length+' report'+(reports.length>1?'s':'')+' →</button>':'')+'</div></section>'
    card.hidden=false;card.scrollTop=0
    $('.dismissSite').onclick=clear

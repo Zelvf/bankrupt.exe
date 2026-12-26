@@ -1,0 +1,150 @@
+// All writes go to the isolated local preview running under workerd. The
+// deployed preview smoke test visits pages only and leaves no demo content.
+const {chromium}=require('playwright')
+const assert=require('node:assert/strict')
+const {mkdirSync}=require('node:fs')
+const base=process.env.URL||'http://127.0.0.1:8942',out=process.env.SHOTS||'tests'
+const writable=base==='http://127.0.0.1:8942'
+const errors=[],pages=[]
+async function run(browser){
+ const page=async(width,label)=>{
+  const p=await browser.newPage({viewport:{width,height:width<500?840:900},serviceWorkers:'block',reducedMotion:'reduce'})
+  pages.push(p)
+  p.setDefaultTimeout(18000)
+  p.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)})
+  p.on('response',async r=>{if(r.url().endsWith('/api/community')&&!r.ok())console.error('Community HTTP',r.status(),(await r.text().catch(()=>'' )).slice(0,200))})
+  await p.goto(base,{waitUntil:'domcontentloaded'})
+  await p.waitForSelector('#watchingNow')
+  await p.waitForSelector('#summary .big')
+  await p.waitForSelector('#globe .bankPin:visible')
+  console.log(label,await p.innerText('#watchingNow'))
+  return p
+ }
+ const snap=(p,label)=>p.screenshot({path:out+'/'+label+'.png'})
+ const a=await page(1440,'Desktop')
+ const total=await a.innerText('#summary .big')
+ await snap(a,'community-home')
+ const b=await page(390,'Phone')
+ await snap(b,'community-mobile')
+ await a.click('#openCommunity')
+ await a.waitForSelector('#cpResults')
+ await snap(a,'community-reports')
+ await b.click('#submitCommunity')
+ await b.waitForSelector('#communityBank')
+ await snap(b,'community-submit')
+ const checkBounds=async p=>{
+  const problems=await p.evaluate(()=>{
+   const who=['#copyAddress','#watchingNow','#openCommunity','#submitCommunity'].map(k=>document.querySelector(k).getBoundingClientRect())
+   const issues=[]
+   for(const [i,r] of who.entries()){
+    if(r.left<0||r.right>innerWidth)issues.push([i,r.left,r.right])
+    for(const [j,s] of who.entries())if(i<j&&r.left<s.right&&s.left<r.right&&s.top<r.bottom&&r.top<s.bottom)issues.push([i,j,'overlap'])
+   }
+   const panel=document.querySelector('#communityPanel')
+   if(panel.scrollWidth>panel.clientWidth+1)issues.push('overflow')
+   return issues
+  })
+  assert.deepEqual(problems,[])
+ }
+ for(const width of [1440,1281,1250,1121,1024,820,390,320]){
+  const p=width<500?b:a
+  await p.setViewportSize({width,height:width<500?840:900})
+  await checkBounds(p).catch(e=>{console.error('width',width);throw e})
+ }
+ await a.setViewportSize({width:1440,height:900});await b.setViewportSize({width:390,height:840})
+ const tab=(p,name)=>p.click('[data-community-tab='+name+']')
+ const close=p=>p.click('[data-cp=close]')
+ const cp=(p,name)=>p.click('[data-cp='+name+']')
+ await tab(a,'profile')
+ await a.waitForSelector('#communityName')
+ await snap(a,'community-profile')
+ if(writable){
+  await a.fill('#communityName','Coast '+Date.now().toString(36).slice(-4))
+  await a.click('#communityProfileForm button[type=submit]');await a.waitForSelector('#cpStatus:not([hidden])')
+  await tab(a,'chat')
+  await a.selectOption('#communityRoom','bank:Barclays')
+  await a.waitForSelector('#cpAudience:has-text("this bank")')
+  await cp(a,'follow')
+  await a.waitForSelector('[data-cp=follow][aria-pressed=true]')
+  await b.selectOption('#communityBank','Barclays')
+  await b.selectOption('#communityCountry','GB')
+  await b.selectOption('#communityKind','Login failure')
+  await b.fill('#communityText','The sign in screen keeps refreshing. Local test.')
+  await b.click('#communityReportForm button[type=submit]')
+  await b.waitForSelector('[data-cp=edit]')
+  await snap(b,'community-card')
+  await cp(b,'edit')
+  assert.match(await b.inputValue('#communityText'),/refreshing/)
+  await b.fill('#communityText','The page returns to sign in on every attempt.')
+  await b.click('#communityReportForm button[type=submit]')
+  await b.waitForSelector('[data-cp=edit]')
+  await tab(a,'alerts')
+  await a.waitForSelector('.cpNew')
+  await snap(a,'community-alerts')
+  await cp(a,'read')
+  await a.waitForSelector('[data-cp=read]',{state:'detached'})
+  await tab(a,'reports')
+  await a.waitForSelector('[data-cp=affected]')
+  assert.equal(await a.locator('[data-cp=edit]').count(),0)
+  await cp(a,'affected')
+  await a.waitForSelector('.cpCount:has-text("2 reporting")')
+  await cp(a,'discuss')
+  await a.fill('#communityMessage','Has the app started working again?')
+  await a.keyboard.press('Enter')
+  await a.waitForSelector('.cpMessage')
+  await cp(b,'discuss')
+  await b.waitForSelector('.cpMessage')
+  await b.fill('#communityMessage','I will check again shortly.')
+  await b.keyboard.press('Enter')
+  await a.waitForSelector('.cpMessage:has-text("check again")')
+  await snap(a,'community-thread')
+  await cp(a,'affected')
+  await a.waitForSelector('.cpCount:has-text("1 reporting")')
+  await cp(a,'locate')
+  await a.waitForSelector('.communityPin[data-country=GB]:visible')
+  await a.click('.communityPin[data-country=GB]')
+  await a.waitForSelector('.cpFilter:has-text("United Kingdom")')
+  await close(a)
+  await tab(b,'profile')
+  await b.waitForSelector('#cpMyReports [data-cp=edit]')
+  await cp(b,'withdraw')
+  await cp(b,'cancelDelete')
+  await cp(b,'withdraw')
+  await cp(b,'withdraw')
+  await b.waitForSelector('[data-cp=withdraw]',{state:'detached'})
+  await close(b)
+  await a.goto(base)
+  await a.waitForSelector('#summary .big')
+  await a.waitForSelector('#watchingNow')
+  assert.equal(await a.locator('.communityPin').count(),0)
+  assert.equal(await a.innerText('#summary .big'),total)
+ }else{
+  await close(b);await close(a)
+ }
+ await a.goto(base+'/#incident=E4092')
+ await a.waitForSelector('#detail[open] .commContext')
+ await a.click('#detail [data-room="incident:E4092"]')
+ await a.waitForSelector('#cpTopic h3')
+ await snap(a,'community-incident')
+ await close(a);await a.keyboard.press('Escape')
+ await a.goto(base+'/#satellite=0')
+ await a.waitForSelector('.mapCard .commContext')
+ await a.click('.mapCard [data-comm="chat"]')
+ await a.waitForSelector('#cpAudience:has-text("this bank")')
+ assert.equal(await a.inputValue('#communityRoom'),'bank:Bank of India')
+ await snap(a,'community-bank')
+ await close(a)
+ assert.deepEqual(errors,[])
+ console.log('Passed',writable?'two-user edits, confirmations, alerts, globe, live chat and deletion':'read-only preview','+ 8 layouts, incident and satellite rooms.')
+}
+;(async()=>{
+ mkdirSync(out,{recursive:true})
+ const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
+ try{await run(browser)}catch(e){
+  for(const [i,p] of pages.entries()){
+   console.log(i,(await p.locator('#communityPanel[open]').allTextContents()).join(' ').slice(0,300))
+   await p.screenshot({path:out+'/community-error-'+i+'.png'}).catch(()=>{})
+  }
+  throw e
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

@@ -5,12 +5,13 @@ import preview from './nari-preview.mjs'
 
 const config=JSON.parse(readFileSync(new URL('./wrangler.nari.jsonc',import.meta.url)))
 assert.equal(config.name,'bankrupt-nari-map-preview')
-assert.equal(config.main,'nari-preview.mjs')
+assert.equal(config.main,'nari-worker.mjs')
 assert.equal(config.assets.directory,'./public')
 assert.equal(config.assets.run_worker_first,true)
 assert.deepEqual(config.services,[{binding:'PUBLIC_FEED',service:'bankocalypse'}])
 assert.deepEqual(config.triggers.crons,[])
-assert.equal(config.durable_objects,undefined)
+assert.deepEqual(config.durable_objects.bindings,[{name:'COMMUNITY',class_name:'Community'}])
+assert.deepEqual(config.migrations,[{tag:'community-v1',new_sqlite_classes:['Community']}])
 assert.deepEqual(Object.keys(preview),['fetch'])
 const csp=readFileSync(new URL('./public/_headers',import.meta.url),'utf8').match(/Content-Security-Policy: (.+)/)[1]
 for(const host of ['server.arcgisonline.com','photon.komoot.io','platform.twitter.com'])assert.ok(csp.includes(host))
@@ -89,6 +90,10 @@ try{
  assert.equal((await post('/api/report',{ids:[]})).status,400)
  assert.equal((await post('/api/chat',{q:'',ids:[]})).status,400)
  const before=calls.length
+ // A missing preview community binding never falls back to production.
+ for(const path of ['/api/community','/api/community/moderate']){
+  assert.equal((await post(path,{action:'state'})).status,503)
+ }
  for(const path of ['/api/x','/api/x/status','/api/x/preview','/api/x/callback','/api/x/post','/api/admin','/api/chat/','/api/owner']){
   assert.equal((await get(path)).status,404)
   assert.equal((await post(path,{})).status,404)

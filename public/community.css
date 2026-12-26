@@ -1,0 +1,60 @@
+/* The community has its own signal colour so it cannot be mistaken for the
+   green incident pins or the amber editorial feed. */
+#globe .bankPin.communityPin{background:#052336;border-color:#71d8ff;color:#a1e4ff;box-shadow:0 0 0 2px #04203390,0 0 14px #45d8ff63}
+#globe .bankPin.communityPin:is(:hover,:focus-visible){color:#031f33;background:#98e7ff}
+#globe .bankPin.communityPin:after{display:none}
+#communityBar{display:contents}
+#communityBar button,.commContext button,#commInbox{
+ display:inline-flex;align-items:center;justify-content:center;gap:6px;color:#b3e9d1;white-space:nowrap;
+ font:600 12.5px/1.2 Space,sans-serif;min-height:32px;padding:4px 10px;border-radius:18px;
+ border:1px solid transparent;transition:background .18s,border-color .18s,color .18s
+}
+#communityBar :is(#watchingNow,#openCommunity,#submitCommunity){position:absolute;top:50%;transform:translateY(-50%)}
+#communityBar #watchingNow{left:calc(var(--pad) + 127px);color:#acf3cb;font:500 11.5px var(--mono)}
+#communityBar #openCommunity{right:calc(var(--pad) + 157px)}
+#communityBar #submitCommunity{right:var(--pad);color:#92ffc0;border-color:#69efa445;background:linear-gradient(135deg,#55e8991f,#4affa409)}
+#communityBar svg,.commContext button svg{color:#84f9b6}
+#communityBar #watchingNow:not(.isOffline):before,.commBankCount:not(:empty):before{
+ content:"";width:6px;height:6px;background:#50ff9a;border-radius:50%;box-shadow:0 0 0 3px #54ff9c1a,0 0 9px #54ff9c62;margin-right:3px
+}
+#commUnread{background:#82e3ff;color:#05202c;font:600 11px var(--mono);padding:2px 5px;min-width:16px;border-radius:12px}
+#commInbox{width:100%;justify-content:flex-start;color:#93dbff;padding:9px 12px;margin-bottom:7px;border:1px solid #64caf441;background:#102d37;border-radius:10px}
+#commInbox svg:last-child{margin-left:auto}
+.commContext{display:none}
+.commReady .commContext{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:12px 0}
+.commBankCount{display:inline-flex;align-items:center;gap:5px;font:12px var(--mono);color:#b7e4cc;margin-right:4px}
+.commBankCount:empty{display:none}
+#detail .commContext button,#orbit .mapCard .commContext button{font:600 12px Space,sans-serif;background:#0e3025;border:1px solid #8bf6be31;min-height:32px;border-radius:10px}
+#detail .commContext [data-comm=reports],#orbit .mapCard .commContext [data-comm=reports]{color:#a1e4ff;border-color:#64caf441;background:#102d37}
+#orbit .mapCard .commContext{padding:8px 0 0}
+#orbit .mapCard .commContext button{padding:5px 7px;min-height:28px}
+#orbit .mapCard .commBankCount:not(:empty){width:100%;font-size:11px;margin-left:4px}
+#communityBar button:is(:hover,:focus-visible),#communityBar #submitCommunity:is(:hover,:focus-visible),
+#detail .commContext button:is(:hover,:focus-visible),#orbit .mapCard .commContext button:is(:hover,:focus-visible){background:#183e30;color:#fff;border-color:#77ebac73}
+@media(max-width:1280px){
+ .commReady #contract{justify-content:flex-start;padding-left:calc(var(--pad) + 146px)}
+ .commReady #clock{display:none}
+ #communityBar #watchingNow{left:var(--pad);padding-left:4px}
+}
+@media(max-width:1120px){
+ .commReady #contract{flex-direction:column;align-items:center;padding:0}
+ .commReady #copyAddress{min-height:34px;padding-block:5px}
+ #communityBar{position:relative;display:flex;align-items:center;justify-content:center;gap:16px;padding:0 5px 6px;width:100%}
+ #communityBar :is(#watchingNow,#openCommunity,#submitCommunity){position:static;transform:none}
+ #communityBar button{min-height:34px}
+}
+@media(max-width:590px){
+ #communityBar{gap:2px;justify-content:space-between;padding:0 10px 5px}
+ #communityBar button{font-size:11.5px;gap:4px;padding:5px 6px}
+ #communityBar #watchingNow{font-size:10.5px}
+ #communityBar #openCommunity{position:relative;inset:auto}
+ #commUnread{position:absolute;top:-5px;right:-4px}
+ #communityBar svg{width:14px}
+ #detail .commContext button{padding:6px 8px}
+}
+@media(max-width:375px){
+ #communityBar{padding-inline:6px}
+ #communityBar button{font-size:11px;padding-inline:4px}
+ #communityBar #watchingNow{font-size:10px;gap:2px}
+ #openCommunity svg{display:none}
+}
