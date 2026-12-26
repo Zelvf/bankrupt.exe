@@ -250,7 +250,15 @@ const banksNow=()=>all.filter(isTracked).sort(byDate)
 const panels=[
  ['watchdesk','Radio','Service watch'],
  ['analyst','MessagesSquare','Incident analyst'],['watch','Bookmark','Watchlist'],['groups','Fingerprint','Threat groups'],['finance','Coins','Financial impact'],['compare','CalendarRange','Compare periods'],['console','Terminal','Processing terminal'],['api','Code','Developer API'],['room','MonitorPlay','War room'],['palette','Command','Commands · ⌘ K']]
-const menu=panels.filter(([key])=>key!=='analyst').map(([a,i,t])=>tool('hub:'+a,i,t)).join('')
+const menu=[
+ ['Monitor',['watchdesk','watch','room']],
+ ['Research',['groups','finance','compare']],
+ ['Tools',['console','api','palette']]
+].map(([title,keys])=>'<div class="dockGroup" role="group" aria-label="'+title+'"><span class="dockTitle" aria-hidden="true">'+title+'</span>'+
+ keys.map(key=>{
+  const [a,i,t]=panels.find(([name])=>name===key)
+  return tool('hub:'+a,i,t)
+ }).join('')+'</div>').join('')
 const hub=document.createElement('dialog')
 hub.id='hub';document.body.append(hub)
 let activePanel='',watch=new Set(),conversation=[],chatContext=[],previous='',pending=false,speed=1,roomTimer,roomDraw,roomItems=[],roomIndex=0,roomPaused=false
@@ -267,7 +275,7 @@ const listRows=a=>a.map(caseRow).join('')||'<p class="muted">No incidents in thi
 const refreshLossChart=bindLossChart(banksNow,{geo,esc,icon,btn})
 const board=observatoryUI({esc,icon,geo,flag,btn,modal,banks:banksNow,data:()=>data})
 let riskByCountry=new Map()
-const bankView=profiles({banksNow,esc,icon,geo,locations,launchRow,mark})
+const bankView=profiles({banksNow,esc,icon,geo,locations,launchRow,mark,address:explorer.address})
 const lab=deskUI({banksNow,esc,btn,icon,geo,external:(...args)=>external(...args),chat:()=>data.chatEnabled,signals:()=>data.serviceSignals||[]})
 hub.addEventListener('close',()=>{if(!hub.open&&lab.has(location.hash.slice(1)))history.replaceState(null,'',location.pathname+location.search)})
 const hubTitles=Object.fromEntries([...panels,...lab.tabs].map(([a,,t])=>[a,t]))
@@ -944,7 +952,7 @@ function detail(r,related=[]){
  const building=isBank(r)?explorer.building(r):''
 
  const picker=related.length>1?'<label class="bankPicker">Bank reports<select id="chooseBank">'+related.map(row=>'<option value="'+esc(row.id)+'" '+(row.id===r.id?'selected':'')+'>'+esc(bankName(row))+' · '+esc(row.date)+'</option>').join('')+'</select></label>':''
- const hud=building?'<aside class="hud"><div class="eyebrow">'+icon('Landmark')+' '+esc(r.c[0]||'—')+'</div><h3>'+esc(r.org==='Not available'?'Unnamed banking institution':r.org)+'</h3>'+[r.cat,r.period||r.date,r.confidence,r.loss,r.records].filter(Boolean).map(v=>'<div>'+esc(v)+'</div>').join('')+'</aside>':''
+ const hud=building?'<aside class="hud"><div class="eyebrow">'+icon('Landmark')+' '+esc(r.c[0]||'—')+'</div><h3>'+esc(r.org==='Not available'?'Unnamed banking institution':r.org)+'</h3>'+explorer.address(r)+[r.cat,r.period||r.date,r.confidence,r.loss,r.records].filter(Boolean).map(v=>'<div>'+esc(v)+'</div>').join('')+'</aside>':''
  const linked=moreSources({also:mergeCoverage((r.reports||[]).map(p=>({...p,item:r})),currentReports())
   .filter(p=>p.item===r).flatMap(p=>p.also||[]).filter(p=>p.item!==r)})
  modal(r.title,(building?'<div class="scene">'+building+hud+'</div>':'')+picker+linked+(building?bankView.actions(r)+dossier(r)+relatedMarkup(r,esc):'')+'<div class="bodycopy">'+tag(r)+' <small>'+r.id+'</small>'+(building?'':'<p>'+esc(r.impact)+'</p>')+'<dl>'+Object.entries({'Organization':r.org,'Country':locations(r),'Precision':r.c.length?'Country only':'Unknown','Sector':r.sector,'Category':r.cat,'Actor':r.actor,'Motive':r.motive,[r.basis||'Start date']:archive&&!r.published?(r.period||r.date):'','Reported':r.reports[0]?.date||r.published||'','Named group':actor(r),'Publishers':r.publishers,'Assessment':r.evidence,'AI evidence':r.ai||'No explicit evidence coded','Loss / recovery':r.loss,'Affected customers':r.customers?.toLocaleString('en-US'),'Affected records':r.records,'Retrieved':r.reports[0]?.seen}).map(([k,v])=>'<dt>'+k+'</dt><dd>'+esc(v||'Not established')+'</dd>').join('')+'</dl><h3>Sources</h3>'+r.reports.map(p=>'<p>'+external(p.link,p.source)+' · '+time(p.date)+'<br><small>'+esc(p.normalized?p.normalized+' · '+p.title:p.title)+'</small>'+'</p>').join('')+(r.links||[]).map(l=>'<p>'+external(l)+'</p>').join('')+(r.id.startsWith('E')?external('https://zenodo.org/records/14965395','EuRepoC · '+r.id):'')+'</div>')
@@ -956,7 +964,7 @@ const method=`<div class="bodycopy"><h3>Incident count</h3><p>The total includes
 <p>The ${external('https://zenodo.org/records/14965395','EuRepoC Global Dataset v1.3.2')} by Zettl-Schabath et al. covers politically relevant incidents in 2000–2024. Adapted, shortened and regrouped under ${external('https://creativecommons.org/licenses/by-nc/4.0/','CC BY-NC 4.0')}. Selected FBI histories extend the timeline to 1988. A Marks & Spencer update uses the company’s publication date. Selected 2025 and 2026 reports supplement the archive. Additional sources include Banking Dive, Finextra, FinTech Futures, Cyber Security News, Infosecurity Magazine and The Hacker News. Google News search is supplementary and subject to availability. The report panel uses the latest publication per incident. Playback visits dated targets in sequence, skipping gaps. No continuous historical monitoring is implied.</p>
 <p>Country centers indicate named targets or organizational bases, never attack origins or street addresses. One event may affect several countries. Heat covers country polygons using the selected metric. Dark land has no matching reports. Bank symbols are country-level controls. Sector, actor and type summarize primary classifications. Missing data is not a measured zero.</p>
 <p>Reviewed means archive research. Disclosed indicates reported acknowledgment, Reported indicates press coverage, Claim indicates an allegation. Verified indicates corroborated reporting. Bank disclosure indicates a direct statement from the bank. Reports can still share sources. The assessment and source links appear in each incident. Older automated entries used headline matching. Repeat links and matching titles are combined. Matching organizations are compared by event date, named group and type. Similar reports can merge within 14 to 90 days. Matches can be wrong. Unresolved locations remain unplaced. Mint rings highlight feed incidents first reported within 24 hours.</p>
-<p>Bank symbols group reports by country. Photos show documented buildings, with a labeled 3D illustration when no photo is available. Map pins identify buildings or approximate photo locations and do not establish where an incident happened. Scroll or pinch to zoom into satellite imagery. Select Globe to return.</p>
+<p>Bank symbols group reports by country. Photos show documented buildings, with a labeled 3D illustration when no photo is available. Office addresses link to institutional or public records. A published office can differ from the pictured branch. These addresses don’t establish where an incident occurred. Map pins identify buildings or approximate photo locations and do not establish where an incident happened. Scroll or pinch to zoom into satellite imagery. Select Globe to return.</p>
 <p>Geography · Natural Earth via world-atlas, ${external('https://github.com/mledoze/countries','world-countries (ODbL)')}. Earth imagery via Three.js examples and WebGL Earth.</p></div>`
 function options(k){
  if(k==='country')return ['??',...Object.keys(C).sort((a,b)=>geo(a).localeCompare(geo(b)))]
@@ -1189,14 +1197,16 @@ document.addEventListener('click',e=>{
  }
 },true)
 const hint=document.createElement('div');hint.id='hint';hint.hidden=true
-function hideHint(){hint.hidden=true}
+if(hint.showPopover)hint.popover='manual'
+function hideHint(){if(hint.showPopover&&hint.matches(':popover-open'))hint.hidePopover();hint.hidden=true}
 function showHint(e){
  const b=e.target.closest('[data-hint]')
- if(!b||e.pointerType==='touch')return hideHint()
+ if(!b||e.pointerType==='touch'||e.type==='focusin'&&b.dataset.hint===b.textContent.trim())return hideHint()
  if(e.type==='pointerover'&&e.relatedTarget instanceof Node&&b.contains(e.relatedTarget)&&!hint.hidden)return
  const parent=b.closest('dialog,[popover]')||document.fullscreenElement||document.body
  if(hint.parentNode!==parent)parent.append(hint)
  hint.textContent=b.dataset.hint;hint.hidden=false
+ if(hint.showPopover&&!hint.matches(':popover-open'))hint.showPopover()
  const r=b.getBoundingClientRect()
  hint.style.left=Math.max(6,Math.min(innerWidth-hint.offsetWidth-6,r.left+(r.width-hint.offsetWidth)/2))+'px'
  hint.style.top=Math.max(4,r.bottom+hint.offsetHeight+9<innerHeight?r.bottom+6:r.top-hint.offsetHeight-6)+'px'

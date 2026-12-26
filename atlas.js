@@ -1,6 +1,11 @@
 import {bank as drawBank} from './bank'
 import buildings from './buildings.json'
+import {byInstitution,byCase} from './bank-addresses.mjs'
 import capitals from './capitals.json'
+// Office records and camera coordinates refer to different things. Keep
+// the office out of case geography, map placement and financial attribution.
+const officeByName=new Map(Object.entries(byInstitution))
+const officeByCase=new Map(Object.entries(byCase))
 const norm=s=>String(s).normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')
 const index=new Map(buildings.flatMap(b=>[b.name,...b.aliases].map(n=>[norm(n),b])))
 export function atlas({countries,rows,detail,esc,icon,send,mark,enter,leave}){
@@ -11,6 +16,15 @@ export function atlas({countries,rows,detail,esc,icon,send,mark,enter,leave}){
  const credits=b=>'<a href="'+esc(b.source)+'" target="_blank" rel="noopener noreferrer">Photo · '+esc(b.credit||'Wikimedia Commons')+' ↗</a> <a target="_blank" rel="noopener noreferrer" href="'+esc(b.terms||b.source)+'">'+esc(b.license)+'</a>'
  const photo=b=>'<img class="realBank" alt="'+esc(b.name+' · '+b.city)+'" src="/buildings/'+b.id+'.jpg">'
  const place=b=>esc(b.city+' · '+b.type)
+ function office(b,r){
+  const record=officeByCase.get(r?.id)||officeByName.get(b?.name)
+  if(!record)return ''
+  const {kind,address,source}=record
+  const url='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(address)
+  const link=(href,text,hint)=>'<a target="_blank" rel="noopener noreferrer" data-hint="'+hint+'" href="'+esc(href)+'">'+text+' '+icon('ArrowUpRight',13)+'</a>'
+  return '<address class="bankOffice"><strong>'+icon('MapPin',14)+esc(kind)+'</strong><span>'+esc(address)+'</span><span class="officeLinks" role="group" aria-label="Office address links">'+
+    link(url,'Map','Look up this address in Google Maps')+link(source,'Source','Check the published office address')+'</span></address>'
+ }
  const findReports=b=>rows().filter(r=>lookup(r)===b||r.id==='H_est'&&b.name==='SEB Pank')
  let active
  const label=r=>r.org&&r.org!=='Not available'?r.org:'Banking institution'
@@ -118,8 +132,8 @@ export function atlas({countries,rows,detail,esc,icon,send,mark,enter,leave}){
   function select(b,jump){
    selected=b;matches.hidden=true;searchPin=null
    const reports=findReports(b)
-   card.innerHTML='<button class="dismissSite" aria-label="Close bank photo" data-hint="Close this bank’s photo and details">'+icon('X',15)+' Close</button>'+photo(b)+'<section><div class="siteType">'+place(b)+'</div><h2>'+esc(b.name)+'</h2><p>'+(b.basis==='site'?'Building location':b.latlng.length?'Approximate photo location':b.basis==='country'?'Country view':'City view')+' · No incident location implied</p><small>'+credits(b)+'</small><div class="siteActions"><a target="_blank" rel="noopener noreferrer" href="'+esc(b.wiki)+'">Institution ↗</a>'+(reports.length?'<button class="openReports" data-hint="Read the incident reports for this bank">'+reports.length+' report'+(reports.length>1?'s':'')+' →</button>':'')+'</div></section>'
-   card.hidden=false
+   card.innerHTML='<button class="dismissSite" aria-label="Close bank photo" data-hint="Close this bank’s photo and details">'+icon('X',15)+' Close</button>'+photo(b)+'<section><div class="siteType">'+place(b)+'</div><h2>'+esc(b.name)+'</h2>'+office(b)+'<p>'+(b.basis==='site'?'Building location':b.latlng.length?'Approximate photo location':b.basis==='country'?'Country view':'City view')+' · No incident location implied</p><small>'+credits(b)+'</small><div class="siteActions"><a target="_blank" rel="noopener noreferrer" href="'+esc(b.wiki)+'">Institution ↗</a>'+(reports.length?'<button class="openReports" data-hint="Read the incident reports for this bank">'+reports.length+' report'+(reports.length>1?'s':'')+' →</button>':'')+'</div></section>'
+   card.hidden=false;card.scrollTop=0
    $('.dismissSite').onclick=clear
    if(reports.length)$('.openReports').onclick=()=>detail(reports[0],reports)
    if(jump)move(anchor(b),b.latlng.length?17:b.basis==='country'?5:12)
@@ -174,5 +188,5 @@ export function atlas({countries,rows,detail,esc,icon,send,mark,enter,leave}){
   else send('overview')
   $('.returnEarth').focus({preventScroll:true})
  }
- return {get active(){return !!active},close:()=>active?.dispose(),reset:()=>active?.reset(),blur:()=>active?.blurSearch(),open,building,mount,lookup,byId:id=>buildings.find(b=>b.id===id)}
+ return {get active(){return !!active},close:()=>active?.dispose(),reset:()=>active?.reset(),blur:()=>active?.blurSearch(),open,building,mount,lookup,address:r=>office(lookup(r),r),byId:id=>buildings.find(b=>b.id===id)}
 }

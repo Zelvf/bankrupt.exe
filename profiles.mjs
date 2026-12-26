@@ -130,7 +130,7 @@ async function illustration(canvas,r,locations){
  text(citation,1524,831,Math.min(25,Math.floor(1200/citation.length)),mint,true,748)
 }
 
-export function profiles({banksNow,esc,icon,locations,geo,launchRow,mark}){
+export function profiles({banksNow,esc,icon,locations,geo,launchRow,mark,address=()=>''}){
  const modal=document.createElement('dialog')
  modal.id='prPanel'
  modal.setAttribute('aria-labelledby','prName')
@@ -153,7 +153,7 @@ export function profiles({banksNow,esc,icon,locations,geo,launchRow,mark}){
   const history=rows.filter(x=>same(r,x)).sort(byDate)
   const sourcesCount=unique(history.flatMap(x=>links(x).map(p=>p.url))).length
   const facts=[[history.length,'Incidents'],[sourcesCount,'Sources'],[unique(history.map(category)).length,'Attack types']]
-  return '<div class="prBanner"><div><div class="prMicro">All recorded periods</div><div class="prFacts">'+facts.map(([n,label])=>'<div><strong>'+n+'</strong><span>'+label+'</span></div>').join('')+'</div><p>'+
+  return address(r)+'<div class="prBanner"><div><div class="prMicro">All recorded periods</div><div class="prFacts">'+facts.map(([n,label])=>'<div><strong>'+n+'</strong><span>'+label+'</span></div>').join('')+'</div><p>'+
    (named(r)?'History matches the institution name and country on file. Coverage varies by year.':'This record covers a group or unnamed institution. Its history is limited to this case.')+'</p></div><canvas width="460" height="400" aria-hidden="true"></canvas></div>'+
    '<div class="prStep">Incident history</div><div class="prTimeline">'+history.map(x=>
     '<article><div class="prMeta">'+esc(dateLabel(x)+' · '+day(x))+'<em>'+esc(assessment(x))+'</em></div><h3>'+esc(x.title||category(x))+'</h3>'+

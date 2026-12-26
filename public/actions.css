@@ -1,5 +1,5 @@
 /* Visible action names and keyboard hints share the existing controls. */
-body{--dock-width:148px}
+body{--dock-width:148px;--chat-height:66px;--chat-left:max(10px,env(safe-area-inset-left))}
 body :is(#nav,#right,#dock,#hub,#toolbar,#broadcast,#notifications,#ticker,#latest,.profile,.pulse,.line,footer) .tool.namedAction,
 body .tool.namedAction{
  display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:0 0 auto;
@@ -9,7 +9,7 @@ body .tool.namedAction{
 .namedAction .actionText{white-space:nowrap;pointer-events:none}
 .namedAction svg{flex:none;width:17px;height:17px;pointer-events:none}
 .namedAction:focus-visible{outline:2px solid #8efcc8;outline-offset:-2px}
-#hint{max-width:min(285px,92vw);white-space:normal;text-wrap:balance;line-height:1.35;text-align:center;box-shadow:0 4px 16px #0008}
+#hint{margin:0;inset:auto;max-width:min(285px,92vw);white-space:normal;text-wrap:balance;line-height:1.35;text-align:center;box-shadow:0 4px 16px #0008}
 #nav,#right{gap:2px}
 body #nav .tool.namedAction{padding-inline:9px}
 #nav .active:after{display:none}
@@ -28,8 +28,15 @@ body #notifications>.line{flex-wrap:wrap;gap:6px}
 #notifications .tool.namedAction{min-height:34px}
 #copyAddress .copyWord{color:#8affc1;font:550 12px Space,sans-serif}
 #copyAddress svg{flex-shrink:0}
-body #chatBubble{display:flex;align-items:center;justify-content:center;overflow:visible}
-#chatBubble .chatWord{position:absolute;right:calc(100% + 2px);border:1px solid #38745d;border-radius:9px;background:#031e14f5;color:#a7fcd5;padding:6px 9px;font:600 12px Space,sans-serif}
+/* Dock groups share the same buttons in the horizontal phone layout. */
+.dockGroup{display:flex;gap:3px}
+#dock .actionText,#chatBubble .chatWord,#hub.chatPanel .actionText{margin-left:0}
+.dockTitle{display:none}
+#dock .dockGroup .tool{border-color:transparent;background:transparent}
+#dock .dockGroup .tool:is(:hover,:focus-visible){border-color:#48cc8655;background:#103828;color:#adffd3}
+#dock .dockGroup .tool:is(:hover,:focus-visible) svg{color:#77ffae}
+#dock .dockGroup [data-a="hub:watchdesk"]{color:#8bfbbc;background:#0f2d22;border-color:#23543d}
+#dock .dockGroup [data-a="hub:palette"]{border-color:var(--line)}
 body #ticker .tool.namedAction{min-height:34px}
 body #ticker .tickerName span{display:inline}
 #ticker .tickerName{gap:6px;padding:0 12px}
@@ -38,14 +45,25 @@ body .profile>.line .tool.namedAction{max-width:100%}
 body #hub .tool.namedAction{flex-shrink:0}
 @media(min-width:941px){
  body{padding-left:var(--dock-width)}
- body #dock{width:var(--dock-width);padding:12px 8px;justify-content:safe center;gap:5px;z-index:6}
- body #dock .tool.namedAction{width:100%;justify-content:start;min-height:42px;padding-left:10px;gap:10px}
+ body #dock{
+  width:var(--dock-width);height:calc(100dvh - var(--chat-height));padding:0 9px;
+  align-items:stretch;justify-content:flex-start;gap:0;z-index:6;
+  scrollbar-width:thin;scrollbar-color:#2b664d transparent;overscroll-behavior:contain
+ }
+ #dock .dockGroup{flex:1 0 auto;flex-direction:column;justify-content:center;padding:10px 0}
+ #dock .dockGroup+.dockGroup{border-top:1px solid var(--line)}
+ #dock .dockTitle{
+  display:block;padding:2px 10px 8px;color:#76a991;
+  font:600 10px/1.4 var(--mono);text-transform:uppercase;letter-spacing:.14em
+ }
+ body #dock .tool.namedAction{width:100%;justify-content:start;min-height:clamp(40px,5.7dvh,54px);padding-inline:9px;gap:9px;font-size:12.5px}
  #dock .namedAction svg{width:18px;height:18px;color:#87c3a8}
  #ticker:not([hidden]),#hero.behind{left:var(--dock-width)}
 }
 @media(min-width:941px) and (max-width:1370px){
  body{--dock-width:138px}
- body #dock .tool.namedAction{padding-inline:7px;gap:7px}
+ body #dock .tool.namedAction{padding-inline:6px;gap:7px;font-size:12px}
+ #dock .dockTitle{padding-inline:7px}
  header{gap:5px;padding-inline:15px}
  body #nav .tool.namedAction,body #right .tool.namedAction{padding-inline:6px;gap:4px}
  .brand{font-size:20px}
@@ -62,12 +80,13 @@ body #hub .tool.namedAction{flex-shrink:0}
  body{--dock-width:0px}
  body #nav,body #dock{width:100%;display:flex;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;justify-content:flex-start;scrollbar-width:thin;scrollbar-color:#2b664d transparent;gap:3px}
  body #dock{padding:5px var(--pad)}
+ #dock .dockGroup{flex:1 0 auto}
+ #dock .dockGroup+.dockGroup{border-left:1px solid var(--line);padding-left:6px;margin-left:3px}
  body #nav .tool.namedAction,body #dock .tool.namedAction{flex:1 0 auto;min-height:38px;padding-inline:9px}
  #toolbar:not([hidden]){display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
  #toolbar .field{grid-column:1/-1;width:100%;max-width:none;margin:0}
  body #toolbar .tool.namedAction{min-height:38px;width:100%;padding:5px 7px;gap:5px}
  #toolbar .namedAction .actionText{max-width:none;margin:0}
- #chatBubble .chatWord{font-size:11px;padding:4px 6px}
 }
 @media(max-width:700px){
  #toolbar:not([hidden]){grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -78,7 +97,6 @@ body #hub .tool.namedAction{flex-shrink:0}
  body #ticker .tool.namedAction{font-size:11px;padding-inline:5px;gap:4px}
  #ticker .tickerName{padding-inline:8px;font-size:10px}
  #latest>.line h2{font-size:15px}
- #chatBubble .chatWord{right:calc(100% + 1px)}
  .roomHead .tool.namedAction{min-height:30px;font-size:11px;padding-inline:6px}
 }
 @media(max-width:400px){
@@ -88,17 +106,42 @@ body #hub .tool.namedAction{flex-shrink:0}
  body #toolbar .tool.namedAction{font-size:11px;padding-inline:4px;gap:4px}
  body #right .tool.namedAction{padding-inline:3px}
 }
-/* Give Chat a stable home outside the map's pan and zoom surface. */
-@media(min-width:941px){
- body #right .headerChat.namedAction{display:none}
- body:not(:has(#hero.expanded))>#chatBubble{position:fixed;right:auto;left:calc(var(--dock-width) - 62px);bottom:16px;width:43px;height:43px}
- body:not(:has(#hero.expanded))>#chatBubble .chatWord{right:calc(100% + 7px)}
- body #dock{padding-bottom:78px}
+/* Put the launcher and its dialog on the same lower-left edge. */
+body #right .headerChat.namedAction{display:none}
+body #chatBubble{
+ display:flex;align-items:center;justify-content:center;gap:8px;position:fixed;top:auto;
+ left:0;right:auto;bottom:0;width:var(--dock-width);height:var(--chat-height);
+ background:#071c15;border-right:1px solid var(--line);border-radius:0;
+ color:#a8f7c9;font:600 14px Space,sans-serif
+}
+body #chatBubble svg{width:35px;animation:none;filter:drop-shadow(0 0 7px #52ff9f25)}
+body #chatBubble:is(:hover,:focus-visible){background:#0d3021;color:#c2ffdf;outline-offset:-3px}
+body #hub.chatPanel{
+ inset:auto auto calc(var(--chat-height) + env(safe-area-inset-bottom) + 6px) var(--chat-left);
+ max-width:none;max-height:calc(100dvh - var(--chat-height) - 24px - env(safe-area-inset-bottom) - env(safe-area-inset-top));
+ width:min(420px,calc(100vw - var(--chat-left) - max(10px,env(safe-area-inset-right))));
 }
 @media(max-width:940px){
- body:not(:has(#hero.expanded))>#chatBubble{display:none}
- body #right .headerChat.namedAction{color:#91f4b5}
+ body{--chat-height:41px;--chat-width:76px}
+ body #chatBubble{
+  bottom:env(safe-area-inset-bottom);left:env(safe-area-inset-left);right:auto;
+  width:var(--chat-width);height:var(--chat-height);gap:4px;font-size:12px;
+  border-top:1px solid #7cf5b24d
+ }
+ body #chatBubble svg{width:25px}
+ body #ticker:not([hidden]){padding-left:calc(var(--chat-width) + env(safe-area-inset-left))}
+ body #ticker .tickerName{padding:0 6px;font-size:9px;gap:4px;letter-spacing:.04em}
+ body #ticker .tickerName svg{width:12px}
+ body:not(.withTicker)>#chatBubble{border-radius:0 10px 0 0}
  header #right{gap:7px}
+}
+@media(max-width:360px){
+ #hub.chatPanel>.line{padding-inline:12px 6px}
+ #hub.chatPanel h2{font-size:16px;gap:2px}
+ #hub.chatPanel>.line .tool.namedAction{padding-inline:4px}
+}
+@media(max-height:450px){
+ body #hub.chatPanel{bottom:var(--chat-left);max-height:calc(100dvh - 2 * var(--chat-left))}
 }
 @media(max-width:475px){
  header{gap:2px;padding-inline:12px}

@@ -111,7 +111,6 @@
  #hero:not(:fullscreen,.expanded):has(#orbit) #middle{grid-column:1/-1;min-height:clamp(566px,76svh,850px)}
  #hero:not(:fullscreen,.expanded):has(#orbit) #latest{margin-inline:var(--pad);width:calc(100% - 2 * var(--pad))}
  #hero #orbit .earthCredit{font-size:9px}
- body:has(#orbit .mapCard:not([hidden])) #chatBubble{width:39px;height:39px;right:5px}
 }
 @media(min-width:691px) and (max-width:940px){
  #hero:not(:fullscreen,.expanded):has(#orbit){--hud-left:37%}
@@ -156,7 +155,7 @@
 .bankIdentity{display:flex;align-items:center;justify-content:center;gap:16px;flex-direction:column;text-align:center;padding:15px;background:radial-gradient(circle at 50% 50%,#103c28,#031710);height:100%;font:600 22px Space}
 .bankIdentity img,.bankIdentity svg{width:48px;height:48px;border-radius:12px}
 @container(max-width:940px){
- #orbit .mapCard{left:var(--hud-left);width:min(420px,calc(var(--hud-width) - 44px));display:grid;grid-template-columns:28% 1fr;bottom:96px;max-height:min(175px,calc(50% - 125px))}
+ #orbit .mapCard{left:var(--hud-left);width:min(420px,calc(var(--hud-width) - 44px));display:grid;grid-template-columns:28% 1fr;bottom:96px;max-height:min(250px,calc(50% - 108px))}
  #orbit .mapCard>.realBank{height:100%;max-height:none}
  #orbit .mapCard h2{padding-right:23px}
  #orbit .siteActions{padding-right:37px;gap:5px;flex-wrap:wrap}
@@ -191,7 +190,23 @@
  .bankTools{bottom:9px;right:50%;transform:translateX(50%)}
  .bankTools button{width:38px;height:36px}
 }
-/* Keep the imagery provider and scale readable above the assistant. */
-body:has(#hero:is(:fullscreen,.expanded) #orbit) #chatBubble{
- bottom:max(8px,env(safe-area-inset-bottom));right:max(8px,env(safe-area-inset-right));width:40px;height:40px
+
+/* Office contact details stay separate from the map pin and photo credits. */
+.bankOffice{display:grid;gap:6px;text-align:left;font:400 13px/1.45 Space,system-ui,sans-serif;color:#ebfaf4;overflow-wrap:anywhere;min-width:0}
+.bankOffice strong,.bankOffice a,.bankOffice .officeLinks{display:flex;align-items:center}
+.bankOffice strong{gap:5px;font-size:12px;line-height:1.3;font-weight:600;color:#8af7b3}
+.bankOffice span:not(.officeLinks){user-select:text;cursor:text}
+.bankOffice .officeLinks{flex-wrap:wrap;gap:5px 14px}
+.bankOffice a{gap:2px;color:#91e9b6;text-decoration:underline;text-decoration-color:#90e9b655;text-underline-offset:3px;font-weight:550;font-size:12px}
+.bankOffice a:is(:hover,:focus-visible){color:white;text-decoration-color:currentColor}
+.bankOffice svg{flex-shrink:0}
+.hud .bankOffice{border-top:1px solid #3fff8a33;padding:11px 0}
+#orbit .mapCard .bankOffice{margin:9px 0 7px;font-size:12px;line-height:1.35;gap:5px}
+#orbit .mapCard .bankOffice a{min-height:21px}
+#orbit .mapCard .siteActions{margin-top:9px;padding-top:8px}
+@media(max-width:800px){
+ .hud .bankOffice{flex-basis:100%;padding:8px 0;font-size:13px}
+ #orbit .mapCard .bankOffice{margin:6px 0}
 }
+
+.prBody .bankOffice{border-left:2px solid #49cf89;margin:14px 0;padding:3px 14px}

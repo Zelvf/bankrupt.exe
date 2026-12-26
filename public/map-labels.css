@@ -1,7 +1,7 @@
 /* Keep controls and their labels together. The map can be much narrower than
    the viewport when both data panels are open. */
 #middle .mapWord,.bankTools button span{
- display:block;font:600 11px/1.1 Space,sans-serif;letter-spacing:-.015em;white-space:nowrap
+ display:block;margin-left:0;font:600 11px/1.1 Space,sans-serif;letter-spacing:-.015em;white-space:nowrap
 }
 #middle :is(#tools,#modes,.transport) button,.bankTools button{
  display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:0
@@ -108,14 +108,26 @@
  #hero:is(:fullscreen,.expanded) #orbit .mapCard{left:12px;width:min(300px,44%)}
 }
 
-/* Keep the last layer accessible when Chat moves into the fullscreen map. */
-@media(max-width:940px){
- #hero:is(:fullscreen,.expanded) #chatBubble{top:110px;right:12px;bottom:auto}
- #hero:is(:fullscreen,.expanded):has(#orbit) #chatBubble{top:156px}
+/* Reserve the lower-left corner beside the map layers in fullscreen. */
+body:has(#hero:is(:fullscreen,.expanded)) #chatBubble{
+ inset:auto auto max(10px,env(safe-area-inset-bottom)) var(--chat-left);
+ width:94px;height:48px;background:#071c15f5;border:1px solid #65dda84d;border-radius:12px
 }
-@media(orientation:landscape) and (max-height:540px){
- #hero:is(:fullscreen,.expanded):has(#orbit) #chatBubble{top:auto;bottom:70px;right:10px}
- #hero:is(:fullscreen,.expanded) #orbit .earthCredit{right:110px;max-width:calc(53% - 114px)}
+@media(max-width:940px){
+ body:has(#hero:is(:fullscreen,.expanded)) #chatBubble{
+  flex-direction:column;width:45px;height:50px;font-size:10px;gap:1px
+ }
+ body:has(#hero:is(:fullscreen,.expanded)) #chatBubble svg{width:22px}
+ #hero:is(:fullscreen,.expanded):not(:has(#orbit)) #middle{
+  position:absolute;grid-area:auto;inset:0;margin:0;max-height:none;width:100%;height:calc(100dvh - 65px)
+ }
+ #hero:is(:fullscreen,.expanded) #exploreMap{top:70px}
+ #hero:is(:fullscreen,.expanded) #middle #modes{
+  left:calc(50% + 25px);width:min(620px,calc(100vw - 68px))
+ }
+}
+@media(orientation:landscape) and (max-height:540px) and (max-width:940px){
+ #hero:is(:fullscreen,.expanded) #exploreMap{left:8px;right:auto}
 }
 @media(min-width:941px) and (max-width:1150px){
  #hero:not(:fullscreen,.expanded) #orbit .mapCard{

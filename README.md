@@ -207,3 +207,9 @@ The automatic X publisher and Telegram /tweet previews share a 14-day check for 
 Open `/#satellite` for satellite imagery on the globe. Esri supplies the imagery and road tiles, and search queries go to Photon. Bank details use credited building photos where available and a labeled 3D illustration otherwise. Map positions can be approximate.
 
 Open `/#finance` to group gross amounts by country or date. Amounts stay in their original currencies. Estimates are striped and itemized separately. The chart counts a case once and replaces its estimate when a documented amount becomes available. The country is the institution’s location. Report dates are labeled where the event date is unknown.
+
+## Nari development site
+
+Run `npm run deploy` to build once and publish the same assets to production and the Nari development URL. Use `npm run deploy:nari` to preview a change on Nari alone. Both commands run from this checkout.
+
+The Nari Worker uses a private service binding to read the production site's public feed on demand. It forwards the public chat and report requests to the same handlers and rate limits. It has no credentials, publishing routes, database or scheduled jobs. The bank directory lists sourced offices separately from the photographs and their map locations.
