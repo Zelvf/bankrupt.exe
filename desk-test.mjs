@@ -29,18 +29,23 @@ assert.equal(changes(list,seenSnapshot(list)).updated.length,0)
 let charges=0
 globalThis.fetch=async(url,opt)=>{
  assert.equal(url,'https://api.openai.com/v1/responses')
+ assert.equal(opt.headers.Authorization,'Bearer mock')
  const body=JSON.parse(opt.body)
+ assert.equal(body.model,'gpt-6.2-sol')
+ assert.equal(body.reasoning.effort,'max')
+ assert.equal(body.service_tier,'default')
+ assert.ok(body.max_output_tokens>=1536&&body.max_output_tokens<=4096)
  assert.equal(body.store,false)
  assert.ok(!body.input.includes('Food Bank'))
  charges++
- return Response.json({output:[{content:[{type:'output_text',text:'Evidence [1].'}]}]})
+ return Response.json({status:'completed',output:[{content:[{type:'output_text',text:'Evidence [1].'}]}]})
 }
 const intel={created:new Date(now).toISOString(),events:[...list,{...a,id:'A1',org:'Food Bank'}],articles:list.flatMap(r=>r.reports)}
 for(const enabled of [false,true]){
  const db=new DatabaseSync(':memory:')
  db.exec('CREATE TABLE morning(day TEXT PRIMARY KEY,body TEXT)')
  const sql={exec(query,...params){const results=db.prepare(query).all(...params);return {toArray:()=>results}}}
- const make=()=>({env:{OPENAI_API_KEY:'mock',BRIEFING_AI:enabled?'on':'off'},sql,snapshotData:()=>intel})
+ const make=()=>({env:{VIDEO_ASTRA:'mock',BRIEFING_AI:enabled?'on':'off'},sql,snapshotData:()=>intel})
  const desk=make()
  await Promise.all([publishEdition(desk,now),publishEdition(desk,now)])
  const other=make()

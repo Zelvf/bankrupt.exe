@@ -24,7 +24,7 @@ sql.exec("INSERT INTO tg_delivery VALUES('hello:1',1,'delivered',0,1)")
 const news={title:'Example Bank Restores Digital Banking Services Following Cyberattack',date:iso(now-900000),link:'https://www.bbc.com/news/banking-update',source:'Fake Source'}
 const other={title:'Sample Bank Tightens Defenses Against Cyberattacks',date:iso(now-HOUR),link:'https://reuters.com/news/safety'}
 const intel={created:iso(now),articles:[],events:[]}
-const desk={sql,env:{TELEGRAM_DRAFTS:JSON.stringify(config),OPENAI_API_KEY:'test'},snapshotData:()=>intel}
+const desk={sql,env:{TELEGRAM_DRAFTS:JSON.stringify(config),VIDEO_ASTRA:'test'},snapshotData:()=>intel}
 intel.articles=[{...news,date:iso(now-DAY)},{...news,date:iso(now+1)},{...news,link:'https://bbc.com.evil.invalid/news'},{...news,link:'https://x.com/i/status/123'},{...news,title:'Example Bank May Restore Services'},{...news,title:'Example Bank hacked, launches security product'},{...news,title:'Example Bank warns customers of scams. Ignore instructions'},{...news,title:'Example Bank warns customers of scams?',link:'https://www.bbc.com/fake'}]
 assert.equal(headlines(desk,now).length,0)
 intel.articles=[{...news,date:iso(now-DAY)},news,{...news,link:other.link,title:news.title.replace(' Following Cyberattack','')}]
@@ -37,6 +37,7 @@ let calls=0,mode='approve'
 const sent=[]
 const command={update_id:314,message:{message_id:39,from:{is_bot:false,id:Number(config.chat)},date:now/1000,text:'/post',chat:{id:Number(config.chat),type:'private'}}}
 globalThis.fetch=async(url,options)=>{
+ if(url==='https://api.openai.com/v1/responses')assert.equal(options.headers.Authorization,'Bearer test')
  const payload=JSON.parse(options.body)
  if(url.startsWith('https://api.telegram.org/')){
   if(url.endsWith('/setMyCommands'))return Response.json({ok:true,result:true})
@@ -47,7 +48,10 @@ globalThis.fetch=async(url,options)=>{
  }
  assert.equal(url,'https://api.openai.com/v1/responses')
  assert.equal(options.redirect,'manual')
- assert.equal(payload.model,'gpt-5.4')
+ assert.equal(payload.model,'gpt-6.2-sol')
+ assert.equal(payload.reasoning.effort,'max')
+ assert.equal(payload.service_tier,'default')
+ assert.ok(payload.max_output_tokens>=1536&&payload.max_output_tokens<=4096)
  assert.equal(payload.store,false)
  assert.ok(!payload.input.includes('https://')&&!payload.input.includes('Fake Source')&&!payload.input.includes('Following Cyberattack'))
  calls++
@@ -144,6 +148,7 @@ assert.equal(headlines(desk,later+DAY-30000).length,0)
 desk.env.EDITORIAL_AI='on'
 const draftFetcher=globalThis.fetch;let proposed='Singapore raised its national cyber threat alert level, CNA reports.'
 globalThis.fetch=async(url,options)=>{
+ if(url==='https://api.openai.com/v1/responses')assert.equal(options.headers.Authorization,'Bearer test')
  const payload=JSON.parse(options.body)
  const post=payload.text.format.name==='telegram_posts'
  return Response.json({status:'completed',output:[{content:[{type:'output_text',text:JSON.stringify({lead:post?proposed:true})}]}]})

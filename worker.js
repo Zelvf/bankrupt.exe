@@ -31,10 +31,11 @@ const withdrawn=new Set([])
 import {collect} from './collect.mjs'
 import {collectDirect} from './direct.mjs'
 import {coverageReview,coverageStatus,indexCases} from './coverage.mjs'
+import {gptEnvironment,reviewClient,gptModel} from './gpt-client.mjs'
 import {snapshot,reviewVersion} from './pipeline.js'
 export class Desk extends DurableObject{
  sql=this.ctx.storage.sql
- constructor(ctx,env){super(ctx,env)
+ constructor(ctx,env){super(ctx,gptEnvironment(env))
  initX(this.sql)
  initLeads(this.sql)
  initTelegram(this.sql)
@@ -188,16 +189,16 @@ export class Desk extends DurableObject{
  return this.outlook
  }
  async report(ip,ids){
- if(!this.env.OPENAI_API_KEY||this.env.REPORT_AI!=='on')return {status:503}
+ if(!this.env.VIDEO_ASTRA||this.env.REPORT_AI!=='on')return {status:503}
  if(!this.limit('chat'+ip,4)||!this.limit('pdf'+ip,2))return {status:429}
  const rows=new Map([...archiveFacts,...feedRows(this.snapshotData())].map(r=>[r.id,r]))
  const selected=ids.map(id=>rows.get(id))
  if(selected.some(r=>!r))return {status:400}
- const answer=await summarize(this.env.OPENAI_API_KEY,selected)
+ const answer=await summarize(this.env.VIDEO_ASTRA,selected)
  return answer?{answer}:{status:502}
  }
  async chat(ip,q,previous,ids){
- if(!this.env.OPENAI_API_KEY)return {status:503}
+ if(!this.env.VIDEO_ASTRA)return {status:503}
  if(!this.limit('chat'+ip,4))return {status:429}
  let body,forecast
  if(forecastQuestion(q)){
@@ -211,9 +212,10 @@ export class Desk extends DurableObject{
  body=requestFor(q,previous,selected).body
  }
  try{
- const res=await fetch('https://api.openai.com/v1/responses',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+this.env.OPENAI_API_KEY},body:JSON.stringify(body),signal:AbortSignal.timeout(30000)})
+ const res=await fetch('https://api.openai.com/v1/responses',{method:'POST',redirect:'manual',headers:{'Content-Type':'application/json',Authorization:'Bearer '+this.env.VIDEO_ASTRA},body:JSON.stringify(body),signal:AbortSignal.timeout(30000)})
  if(!res.ok)return {status:502}
  const d=await res.json()
+ if(d.status!=='completed')return {status:502}
  const answer=d.output?.flatMap(o=>o.content||[]).filter(c=>c.type==='output_text').map(c=>c.text).join('\n')
  return answer?{answer,forecast}:{status:502}
  }catch{return {status:502}}
@@ -238,6 +240,12 @@ export class Desk extends DurableObject{
 const desk=e=>e.DB.getByName('news')
 // Only available to explicitly bound Cloudflare services. No public HTTP route.
 export class ResearchRelay extends WorkerEntrypoint {
+ // Private Kratos service binding. The monitor never receives the video key.
+ async reviewPost(request){
+  const client=reviewClient(this.env.VIDEO_ASTRA)
+  if(!client)throw Error('Review unavailable')
+  return client.run(gptModel,request)
+ }
  async excludedAuthor(){return desk(this.env).excludedAuthor()}
  async accept(items,evidence=[],mentions=[]){return desk(this.env).researchBatch(items,evidence,mentions)}
 }
@@ -261,7 +269,7 @@ export default {async scheduled(c,e){
  return Response.json(out,{status:out.status||(out.error?400:200),headers})
  }
  if(url.pathname==='/api/chat'||url.pathname==='/api/report'){
- if(!e.OPENAI_API_KEY)return Response.json({disabled:true},{status:503})
+ if(!e.VIDEO_ASTRA)return Response.json({disabled:true},{status:503})
  if(r.method!=='POST'||r.headers.get('Origin')!==url.origin||r.headers.get('Content-Type')!=='application/json'||Number(r.headers.get('Content-Length')||Infinity)>8192)return new Response(null,{status:403})
  const input=await r.json().catch(()=>null)
  if(url.pathname==='/api/report'){
@@ -276,6 +284,6 @@ export default {async scheduled(c,e){
  }
  if(url.pathname==='/api'){
  const data=await desk(e).read(r.headers.has('X-Intel'),r.headers.get('X-Intel'))
- return Response.json({...data,chatEnabled:!!e.OPENAI_API_KEY,reportAI:!!e.OPENAI_API_KEY&&e.REPORT_AI==='on'},{headers:{'Cache-Control':'no-store'}})
+ return Response.json({...data,chatEnabled:!!e.VIDEO_ASTRA,reportAI:!!e.VIDEO_ASTRA&&e.REPORT_AI==='on'},{headers:{'Cache-Control':'no-store'}})
  }
  return e.ASSETS.fetch(r)}}

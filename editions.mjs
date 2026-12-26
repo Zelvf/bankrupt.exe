@@ -4,10 +4,11 @@ import {feedRows} from './services.mjs'
 export async function summarize(key,records,edition=false){
  if(!key||!records.length)return ''
  try{
-  const response=await fetch('https://api.openai.com/v1/responses',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},
-    body:JSON.stringify(reportPrompt(records,edition)),signal:AbortSignal.timeout(28000)})
+  const response=await fetch('https://api.openai.com/v1/responses',{method:'POST',redirect:'manual',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},
+    body:JSON.stringify(reportPrompt(records,edition)),signal:AbortSignal.timeout(edition?45000:30000)})
   if(!response.ok)return ''
   const d=await response.json()
+  if(d.status!=='completed')return ''
   const answer=d.output?.flatMap(o=>o.content||[]).filter(c=>c.type==='output_text').map(c=>c.text).join('\n').trim()||''
   const citations=[...answer.matchAll(/\[(\d+)\]/g)]
   if(!citations.length||citations.some(m=>+m[1]<1||+m[1]>Math.min(8,records.length)))return ''
@@ -27,7 +28,7 @@ export async function publishEdition(desk,t=Date.now()){
  desk.sql.exec('INSERT INTO morning(day,body) VALUES (?,?)',date,JSON.stringify(edition))
  desk.edition=edition
  if(desk.env.BRIEFING_AI==='on'){
-  const summary=await summarize(desk.env.OPENAI_API_KEY,edition.list,true)
+  const summary=await summarize(desk.env.VIDEO_ASTRA,edition.list,true)
   if(summary){
    edition.summary=summary;edition.method="OpenAI"
    desk.sql.exec('UPDATE morning SET body=? WHERE day=?',JSON.stringify(edition),date)

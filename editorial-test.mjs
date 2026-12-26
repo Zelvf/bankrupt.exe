@@ -23,7 +23,7 @@ function create(rows=reviewed,t=now){
  sql.exec("INSERT INTO tg_delivery VALUES('hello:1',1,'delivered',0,1)")
  const intel={created:new Date(t).toISOString(),events:rows.map(({reports,...r})=>r),
   articles:rows.flatMap(r=>r.reports.map(p=>({...p,id:r.id}))).sort((a,b)=>b.date.localeCompare(a.date))}
- return {sql,env:{TELEGRAM_DRAFTS:JSON.stringify(c),OPENAI_API_KEY:'fake'},snapshotData:()=>intel}
+ return {sql,env:{TELEGRAM_DRAFTS:JSON.stringify(c),VIDEO_ASTRA:'fake',OPENAI_API_KEY:'idle'},snapshotData:()=>intel}
 }
 const sent=[],requests=[]
 let mode='ok'
@@ -35,8 +35,12 @@ const valid={headline:'Indian Bank restores online access',paragraphs:[
 globalThis.fetch=async(url,opts)=>{
  const body=JSON.parse(opts.body)
  if(url==='https://api.openai.com/v1/responses'){
+  assert.equal(opts.headers.Authorization,'Bearer fake')
+  assert.equal(body.model,'gpt-6.2-sol')
+  assert.equal(body.reasoning.effort,'max')
+  assert.equal(body.service_tier,'default')
+  assert.ok(body.max_output_tokens>=1536&&body.max_output_tokens<=4096)
   assert.equal(opts.redirect,'manual')
-  assert.equal(body.model,'gpt-5.4')
   assert.equal(body.store,false)
   assert.ok(!body.input.includes('https://'))
   assert.ok(!body.input.includes('SENSITIVE_SOCIAL_TEXT'))
@@ -90,13 +94,14 @@ assert.equal(sent.length,3)
 assert.equal(sent[2].chat_id,'-23456789')
 assert.equal(requests.length,2)
 const status=editorialStatus(desk.sql)
+assert.equal(status.model,'gpt-6.2-sol')
 assert.equal(status.jobs[0].personal,'delivered')
 assert.equal(status.jobs[0].paired,'delivered')
 assert.equal(desk.sql.exec('SELECT * FROM x_drafts').toArray().length,0)
 assert.ok(!JSON.stringify(status).includes('Indian Bank'))
 const monday=Date.parse('2026-12-21T08:01:00Z')
 const week=create(reviewed,monday)
-delete week.env.OPENAI_API_KEY
+delete week.env.VIDEO_ASTRA
 await runEditorial(week,monday)
 await runEditorial(week,monday+1000)
 await deliverTelegram(week,monday+2000)
@@ -108,7 +113,7 @@ assert.equal(requests.length,2)
 const cluster=reviewed.slice(0,3).map((r,i)=>({...r,c:['IN'],cat:'Disruption',backfill:false,verified:true,
  reports:r.reports.map(p=>({...p,date:new Date(now-(i+1)*3600000).toISOString()}))}))
 const alerts=create(cluster)
-delete alerts.env.OPENAI_API_KEY
+delete alerts.env.VIDEO_ASTRA
 await runEditorial(alerts,now)
 await runEditorial(alerts,now+60000)
 await deliverTelegram(alerts,now+60000)
@@ -116,7 +121,7 @@ assert.equal(sent.length,7)
 assert.match(sent.at(-1).text,/3 banking incidents first reported/)
 assert.equal(editorialStatus(alerts.sql).jobs.length,1)
 const historical=create(cluster.map(r=>({...r,backfill:true})))
-delete historical.env.OPENAI_API_KEY
+delete historical.env.VIDEO_ASTRA
 await runEditorial(historical,now)
 assert.deepEqual(editorialStatus(historical.sql).jobs,[])
 const sparse=create([reviewed[0]])

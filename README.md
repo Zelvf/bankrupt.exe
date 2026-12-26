@@ -26,7 +26,7 @@ A rotating English query includes insurers, payments, brokerages, investment fir
 
 GNews uses 960 scheduled slots and a hard application ceiling of 1,000 requests per UTC day. Bootstrap checks and urgent backup searches use spare capacity. A rotating search looks back 24 hours every 15 minutes. Each six-hour cycle also runs the multilingual seven-day searches. Four overlapping blocks sweep the older part of the last 30 days over each UTC day. Remaining investigation slots look for additional reporting on individual banks or fetch more pages. Large result sets, indexing delays and API throttling can leave gaps. Google News RSS is a fallback for deployments without a GNews key.
 
-The live queue processes up to four articles per tick, freshest first. GPT-OSS-120B extracts and translates source evidence, then a separate pass checks the assessment, draft, attribution and whether the report contains a new disclosure. These calls can incur Workers AI charges. Recovery results retain their original publication dates. Validated, recent single-source reports may generate a private **EARLY SIGNAL** in both paired Telegram destinations. These notes have no publishing button, stay off the globe and are suppressed after confirmation. A fresh verified alert includes a copyable draft, sources, a case link and an image when available. A first disclosure can be fresh even when the attack predates it. Old discoveries stay off the alert queue.
+The live queue processes up to four articles per tick, freshest first. GPT-6.2 Sol extracts and translates source evidence, then a separate pass checks the assessment, draft, attribution and whether the report contains a new disclosure. These reviews use the same OpenAI account as video planning. Cloudflare still converts PDFs to text. Recovery results retain their original publication dates. Validated, recent single-source reports may generate a private **EARLY SIGNAL** in both paired Telegram destinations. These notes have no publishing button, stay off the globe and are suppressed after confirmation. A fresh verified alert includes a copyable draft, sources, a case link and an image when available. A first disclosure can be fresh even when the attack predates it. Old discoveries stay off the alert queue.
 
 The normal public threshold is two distinct publishers with different headlines, the same category, institution and country, compatible dates and reports within 72 hours. Known wire credits count together. A directly monitored bank website can qualify alone when its domain and bank match the allowlist and the report explicitly describes an incident at that bank. A sector-wide event needs two reports identifying the regulator and the affected country. The system keeps these reports together without inventing bank names. The site can still misclassify complex events or syndicated reporting.
 
@@ -40,7 +40,7 @@ The SQLite transaction reconciles evidence and writes the public snapshot and on
 
 [Owner inbox](https://bankruptdotexe.xyz/api/x/preview) · [Operation and cost controls](X-MONITOR.md)
 
-Kratos runs as a separate read-only monitor. It screens new X leads using Workers AI and sends selected alerts to the paired Telegram chats. Its cumulative read allowance, API credentials and spending controls are separate from the publisher.
+Kratos runs as a separate read-only monitor. It screens new X leads over the private service binding to the main Worker and sends selected alerts to the paired Telegram chats. Its X read allowance and X credentials are independent of the publisher. Model usage shares the video account.
 
 ## X drafts, reporting and insights
 
@@ -77,7 +77,7 @@ Select a bank marker on the globe for its exposure history, source-linked incide
 
 ### Optional language model summaries
 
-By default, the daily edition and PDF summarizer use TextRank without external inference. The existing chat configuration is independent. With a Worker secret named `OPENAI_API_KEY`, separate opt-in variables `BRIEFING_AI=on` and `REPORT_AI=on` enable billable OpenAI requests. Set only the features you intend to fund. The daily job claims its edition before a model call and keeps the local summary on failure. On-demand generation accepts up to eight distinct bank incident IDs, retrieves records server-side and shares the chat rate limit, with an additional two reports per minute per IP. Rate limits do not cap overall spend.
+By default, the daily edition and PDF summarizer use TextRank without external inference. The existing chat configuration is independent. With a Worker secret named `VIDEO_ASTRA`, separate opt-in variables `BRIEFING_AI=on` and `REPORT_AI=on` enable billable OpenAI requests. Set only the features you intend to fund. The daily job claims its edition before a model call and keeps the local summary on failure. On-demand generation accepts up to eight distinct bank incident IDs, retrieves records server-side and shares the chat rate limit, with an additional two reports per minute per IP. Rate limits do not cap overall spend.
 
 Run `npm run check`, `npm run test:workspace` and `npm run test:terminal` for release checks. Use `TEXT_ONLY=1 npm run test:workspace` to exercise TextRank exports. Browser tests use intercepted model requests. Build both browser bundles with `npm run build`.
 
@@ -109,7 +109,7 @@ See the [public API and activity index](API.md) for fields, scoring and limitati
 
 ### Incident analyst
 
-The Worker uses GPT-5.4 mini when the Cloudflare secret `OPENAI_API_KEY` is present. Set it interactively with `npx wrangler secret put OPENAI_API_KEY`. Never include it in public assets or Git. Removing the secret disables model requests and leaves source lookup available. The scheduled importer works independently of chat.
+Video planning uses GPT-6.3 Astra. All other GPT tasks use GPT-6.2 Sol. Both use maximum reasoning effort through the Responses API with storage disabled. Only the video credential is used. The Worker enables inference when the Cloudflare secret `VIDEO_ASTRA` is present. Set it interactively with `npx wrangler secret put VIDEO_ASTRA`. Never include it in public assets or Git. Removing the secret disables model requests and leaves source lookup available. The scheduled importer works independently of chat.
 
 Each model request sends the question, optional previous question and up to six server-selected records for the requested IDs to OpenAI with `store: false`. Avoid sensitive information and check answers against the linked sources. The Worker allows four requests per IP per minute. These in-memory counters reset on restart. **There is no monthly application spending cap.** Public use can incur API charges across many addresses. Provider billing and limits are managed separately.
 

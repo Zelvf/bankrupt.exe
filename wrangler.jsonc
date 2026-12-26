@@ -1,7 +1,7 @@
 {"name":"bankocalypse","main":"worker.js","compatibility_date":"2026-06-01",
 "vars":{"X_EDITORIAL":"selective","X_DISCUSSIONS":"three-hour"},
 "services":[{"binding":"STUDIO","service":"bankrupt-studio"}],
-"ai":{"binding":"AI"},
+"ai":{"binding":"DOCUMENTS"},
 "assets":{"directory":"public","binding":"ASSETS"},
 "durable_objects":{"bindings":[{"name":"DB","class_name":"Desk"}]},
 "migrations":[{"tag":"v1","new_sqlite_classes":["Desk"]}],

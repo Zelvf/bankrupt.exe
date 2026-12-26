@@ -15,7 +15,7 @@ const sql={exec(q,...args){
  return {toArray:()=>rows}
 }}
 initX(sql);initTelegram(sql)
-const env={X_CLIENT_ID:'test',X_CLIENT_SECRET:'test',X_OWNER_KEY:'a'.repeat(64),X_PUBLICATION_ONGOING:'Bankruptexe:ongoing',X_DISCUSSIONS:'three-hour',OPENAI_API_KEY:'mock'}
+const env={X_CLIENT_ID:'test',X_CLIENT_SECRET:'test',X_OWNER_KEY:'a'.repeat(64),X_PUBLICATION_ONGOING:'Bankruptexe:ongoing',X_DISCUSSIONS:'three-hour',VIDEO_ASTRA:'mock'}
 const storage={get:async k=>data.get(k),delete:async k=>data.delete(k),put:async(k,v)=>data.set(k,v)}
 const desk={sql,env,ctx:{storage},snapshotData:()=>({events:[]})}
 const slot=Date.parse('2026-12-25T21:00:00Z'),step=3*HOUR,start=slot-HOUR
@@ -27,6 +27,11 @@ globalThis.fetch=async(url,opts)=>{
  if(url.endsWith('/users/me'))return Response.json({data:{id:'1234',username:'Bankruptexe'}})
  const body=JSON.parse(opts.body)
  if(url==='https://api.openai.com/v1/responses'){
+  assert.equal(opts.headers.Authorization,'Bearer mock')
+  assert.equal(body.model,'gpt-6.2-sol')
+  assert.equal(body.reasoning.effort,'max')
+  assert.equal(body.service_tier,'default')
+  assert.ok(body.max_output_tokens>=1536&&body.max_output_tokens<=4096)
   const write=body.text.format.name==='discussion_writer'
   const input=JSON.parse(body.input)
   assert(!body.input.includes('Secret Bank')&&!body.input.includes('private draft'))

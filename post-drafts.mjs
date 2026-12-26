@@ -164,15 +164,15 @@ function shortEnough(s,e){
 }
 async function draft(card,env,automatic,shortOnly){
  const {e,style}=card
- if(!env.OPENAI_API_KEY||env.EDITORIAL_AI==='off')return {}
+ if(!env.VIDEO_ASTRA||env.EDITORIAL_AI==='off')return {}
  const alert=e.type==='national alert'
  const flash=alert||(automatic&&e.type==='reviewed bank case')
  const keys=flash?['lead']:automatic?['lead','angle']:shortOnly?['short']:['lead','angle','short']
  const instruction=flash?(shortOnly?wire.replace('60–195','60–125'):wire):shortOnly?tweet:(card.fact?frame:write)+(automatic?'':' The preceding format applies to lead and angle only. '+tweet)
  try{
-  const raw=await generate(env.OPENAI_API_KEY,'telegram_posts',instruction,flash?{story:e}:{story:e,angle:style},schemaFor(keys,string),{limit:flash||shortOnly?110:450,timeout:16500})
+  const raw=await generate(env.VIDEO_ASTRA,'telegram_posts',instruction,flash?{story:e}:{story:e,angle:style},schemaFor(keys,string),{limit:flash||shortOnly?1536:2048,timeout:30000})
   const posts=card.fact&&!shortOnly?{...raw,lead:card.fact+'\n\n'+raw.lead,angle:raw.angle+'\n\n'+card.fact}:raw
-  const accepted=await generate(env.OPENAI_API_KEY,'telegram_post_check',check,{story:e,posts},schemaFor(keys,bool),{limit:150,timeout:11000})
+  const accepted=await generate(env.VIDEO_ASTRA,'telegram_post_check',check,{story:e,posts},schemaFor(keys,bool),{limit:1536,timeout:25000})
   const result={}
   for(const k of keys){
    const test=flash?wireEnough:k==='short'?shortEnough:valid

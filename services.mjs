@@ -1,3 +1,4 @@
+import {gptModel} from './gpt-client.mjs'
 import {isTracked} from './bank-targets.mjs'
 import {actor,byDate,first,indexFor} from './research.mjs'
 export function feedRows(intel){
@@ -24,7 +25,7 @@ export function requestFor(question,previous,rows){
  summary:r.impact?.slice(0,360),report:r.reports?.[0]?.title||r.title,loss:r.loss,reportedAmount:r.money,
  returned:r.id==='B_maha'?'INR 39,200,000 returned to BCCI':undefined,records:r.records||r.recordCount,ai:r.ai,countries:r.c}))
  const input=JSON.stringify({evidence,previous,question})
- return {body:{model:'gpt-5.4-mini',instructions:policy,input,reasoning:{effort:'none'},store:false,max_output_tokens:400}}
+ return {body:{model:gptModel,service_tier:'default',instructions:policy,input,reasoning:{effort:'max'},store:false,max_output_tokens:2048}}
 }
 export function limiter(){
  const windows=new Map()
