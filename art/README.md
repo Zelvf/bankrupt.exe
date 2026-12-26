@@ -1,4 +1,24 @@
-# Telegram artwork
+# Post artwork
+
+## X map cards
+
+Normal single and grouped X posts use a 1600 × 800 Natural Earth map. Each recognized country or territory gets a teardrop pin with a circular flag and a caption. A leader connects a displaced pin to its location. Dense groups use shorter labels and smaller pins. The map skips unknown codes and merges duplicates.
+
+The renderer uses local vector paths from [HatScripts circle-flags](https://github.com/HatScripts/circle-flags) under the MIT license in `Flag-MIT.txt`. The checked-in `flags.json` covers all codes in `public/countries.json`. Rendering works offline. To regenerate the atlas after changing country coverage, run these commands from the repository root. The builder verifies the pinned archive before extracting the flag artwork.
+
+```sh
+npm pack --ignore-scripts --pack-destination /tmp circle-flags@2.8.3
+node art/build-flags.mjs /tmp/circle-flags-2.8.3.tgz
+```
+
+Run the offline checks to verify flag colors, pin placement, collision handling and rendering with the Worker’s WebAssembly engine.
+
+```sh
+node art/flags-test.mjs
+node art/pins-test.mjs
+```
+
+## Telegram artwork
 
 The three 1600 × 640 layouts use the original 3D scene from bank.js (the generic BANK sign is illustrative), Natural Earth geography through world-atlas and case-level source metadata. The bank render is embedded as a transparent PNG data URI. type.json contains metrics and renamed Latin font subsets from the Space Grotesk and IBM Plex Mono fontsource packages. Their licenses are included here.
 

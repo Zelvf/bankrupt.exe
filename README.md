@@ -203,6 +203,12 @@ The scheduled publisher uses the existing owner switch. The Bankruptexe producti
 
 Run `npm run check`, `npm run test:monitor` and `EMBED=1 node latest-test.cjs` before deployment. The browser check reads the public site and X frames. The publishing tests use mocked services.
 
+### Reported incident counts
+
+Kratos can send a screened financial attack to the website even when the report names no institution or country. The website counts the incident once, labels it Reported and links to the original source. A country mentioned as an affected market can receive an amber report marker. Unknown locations stay off the globe. An unnamed institution does not increase the target count.
+
+The website stores these reports separately from verified cases. It groups matching evidence, applies source edits and defers to a matching case in the reviewed dataset. The website-only record cannot trigger an X post, verify a community submission or add a loss amount. Use `node reported-cases-test.mjs` and `node monitor/site-observation-test.mjs` to exercise the flow with local data.
+
 ### Repeated reporting
 The automatic X publisher and Telegram /tweet previews share a 14-day check for recognizable institution and event combinations. A change in author, a new link, or an update label does not by itself turn a suspension into new information. Recovery, correction and revised scope can have separate keys. Exact source and content checks still apply. The monitor continues to collect independent evidence. Live reports group matching sources under the same story without promoting social claims to verified incidents. Posts made outside the app are not automatically imported into this history.
 

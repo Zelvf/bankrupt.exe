@@ -20,7 +20,7 @@ export class Reader extends DurableObject{
    this.sql.exec('UPDATE screening SET input=input+?,output=output+? WHERE post=?',result.input,result.output,packet.data.id)
   }
   ingest(this.sql,packet,now,decision,result?.draft)
-  if(worthy(decision))await this.relay()
+  if(worthy(decision)||decision==='SITE'||packet.data.edit_history_tweet_ids?.length>1)await this.relay()
  }
  async relay(){await flush(this)}
  async poll(){

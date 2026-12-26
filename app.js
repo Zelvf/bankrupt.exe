@@ -8,7 +8,7 @@ import {background} from './report-history.mjs'
 import {bindLossChart} from './money-view.mjs'
 import {observatoryUI} from './observatory-ui.mjs'
 import {countryOutlook} from './observatory.mjs'
-import {reportMarkets,liveReports,postId,mergeCoverage,socialReports,foldHeadlines} from './reports.mjs'
+import {reportMarkets,liveReports,linkArticles,postId,mergeCoverage,socialReports,foldHeadlines} from './reports.mjs'
 import {profiles} from './profiles.mjs'
 import {historical} from './history.mjs'
 import {deskUI} from './desk-ui.mjs'
@@ -63,7 +63,7 @@ const community=communityClient({esc,icon,geo,flag,country:()=>f.country,redraw:
  send('focus',r.country)
  $('#middle').scrollIntoView({block:'center',behavior:reduced?'instant':'smooth'})
 }})
-const explorer=atlas({community:community.tools,countries:()=>C,rows:()=>banksNow(),esc,icon,detail,send:(...args)=>send(...args),mark:r=>mark(r),enter:satellite,leave:exitSatellite})
+const explorer=atlas({community:community.tools,countries:()=>C,rows:()=>profileRows(),esc,icon,detail,send:(...args)=>send(...args),mark:r=>mark(r),enter:satellite,leave:exitSatellite})
 function exitSatellite(){
  if(!explorer.active)return
  explorer.close();mode=previousMode;send('mode',mode);controls()
@@ -79,10 +79,11 @@ function satellite(options={}){
  explorer.open(options)
 }
 const locations=r=>r.c.map(geo).join(', ')||'Unlocated'
+const hasTarget=r=>r.org&&r.org!=='Not available'&&!r.unnamed
 const weight=r=>metric==='Reports'?r.reports.length:1,total=a=>a.reduce((s,r)=>s+weight(r),0)
 function tally(k,a=filtered){
  const t={}
- for(const r of a)for(const v of k==='country'?r.c:[r[k]])if(weight(r))t[v]=(t[v]||0)+weight(r)
+ for(const r of a)for(const v of k==='country'?r.c:[r[k]])if(weight(r)&&(k!=='org'||hasTarget(r)))t[v]=(t[v]||0)+weight(r)
  return t
 }
 const rank=t=>Object.entries(t).sort((a,b)=>b[1]-a[1])
@@ -130,12 +131,7 @@ function intelligence(){
 }
 function restore(intel){
  const all=[...archive.map(r=>({...r,coverage:'Archive',reports:[]})),...intel.history.map(r=>({...r,reports:[]})),...intel.events.map(r=>({...r,reports:[]}))]
- const byId=new Map(all.map(r=>[r.id,r]))
- const news=intel.articles.map(p=>{
- const item=byId.get(p.id)
- if(item)item.reports.push(p)
- return {...p,item}
- })
+ const news=linkArticles(all,intel.articles)
  return {all,news}
 }
 
@@ -162,10 +158,10 @@ function chime(){
 function notify(list){
  const fresh=list.filter(p=>p.date&&!knownAlerts?.has(p.id)&&Date.now()-Date.parse(p.date)<864e5)
  if(knownAlerts&&fresh.length){
- send('burst',new Set(fresh.flatMap(p=>p.item.c)))
+ send('burst',new Set(fresh.filter(p=>!p.item.reportedOnly).flatMap(p=>p.item.c)))
  clearTimeout(burstTimer);burstTimer=setTimeout(()=>send('burst',new Set()),45000)
  const p=fresh.find(x=>matched(x.item))||fresh[0]
- notice.innerHTML=btn('arrival:'+p.id,icon('Bell')+'<span>'+(matched(p.item)?'Watchlist alert':'New bank incident')+'<br><b>'+esc(p.item.org)+' · '+esc(locations(p.item))+'</b></span>'+icon('ArrowRight'))+tool('dismiss','X','Dismiss')
+ notice.innerHTML=btn('arrival:'+p.id,icon('Bell')+'<span>'+(matched(p.item)?'Watchlist alert':p.item.reportedOnly?'New incident report':'New bank incident')+'<br><b>'+esc(p.item.unnamed?p.title:p.item.org)+' · '+esc(locations(p.item))+'</b></span>'+icon('ArrowRight'))+tool('dismiss','X','Dismiss')
  clearTimeout(toastTimer);toastTimer=setTimeout(()=>notice.replaceChildren(),9000)
  chime()
  }
@@ -208,7 +204,7 @@ function stopReplay(){
 let replayDays=0
 function timeline(){
  const allowed=new Set(filtered.map(r=>r.id))
- steps=all.filter(r=>allowed.has(r.id)&&r.date&&C[r.c[0]]&&(!replayDays||within(r,replayDays))).sort((a,b)=>byDate(b,a))
+ steps=all.filter(r=>!r.reportedOnly&&allowed.has(r.id)&&r.date&&C[r.c[0]]&&(!replayDays||within(r,replayDays))).sort((a,b)=>byDate(b,a))
  const periods='<select id="replayDays" aria-label="Replay period">'+[0,1,7,30].map(d=>'<option value="'+d+'" '+(d===replayDays?'selected':'')+'>'+(!d?'All':d===1?'24h':d+'d')+'</option>').join('')+'</select>'
  step=0
  if(!steps.length)return '<div class="replay obNoReplay">'+periods+'<small>No cases in this period</small></div>'
@@ -265,6 +261,7 @@ function animateCount(){
 }
 
 const banksNow=()=>all.filter(isTracked).sort(byDate)
+const profileRows=()=>banksNow().filter(r=>!r.reportedOnly)
 const panels=[
  ['watchdesk','Radio','Service watch'],
  ['analyst','MessagesSquare','Incident analyst'],['watch','Bookmark','Watchlist'],['groups','Fingerprint','Threat groups'],['finance','Coins','Financial impact'],['compare','CalendarRange','Compare periods'],['console','Terminal','Processing terminal'],['api','Code','Developer API'],['room','MonitorPlay','War room'],['palette','Command','Commands · ⌘ K']]
@@ -288,12 +285,12 @@ const mark=r=>{
  const entry=marks[r.id]||marks[banksNow().find(x=>x.org===r.org&&marks[x.id])?.id]
  return entry?'<img width="30" height="30" class="insignia" src="/marks/'+esc(entry[0])+'" alt="'+esc(r.org)+' site icon">':icon('Landmark',21)
 }
-const caseRow=r=>btn('detail:'+r.id,mark(r)+'<span><b>'+esc(r.org==='Not available'?'Unnamed banking institution':r.org)+'</b><small>'+esc(evDate(r)+' · '+r.cat+' · '+locations(r))+'</small></span>'+icon('ChevronRight'),'case')
+const caseRow=r=>btn('detail:'+r.id,mark(r)+'<span><b>'+esc(r.unnamed?r.title:r.org==='Not available'?'Unnamed banking institution':r.org)+'</b><small>'+esc(evDate(r)+' · '+r.cat+' · '+locations(r))+'</small></span>'+icon('ChevronRight'),'case')
 const listRows=a=>a.map(caseRow).join('')||'<p class="muted">No incidents in this selection.</p>'
 const refreshLossChart=bindLossChart(banksNow,{geo,esc,icon,btn})
 const board=observatoryUI({esc,icon,geo,flag,btn,modal,banks:banksNow,data:()=>data})
 let riskByCountry=new Map()
-const bankView=profiles({banksNow,esc,icon,geo,locations,launchRow,mark,address:explorer.address})
+const bankView=profiles({banksNow:profileRows,esc,icon,geo,locations,launchRow,mark,address:explorer.address})
 const lab=deskUI({banksNow,esc,btn,icon,geo,external:(...args)=>external(...args),chat:()=>data.chatEnabled,signals:()=>data.serviceSignals||[]})
 hub.addEventListener('close',()=>{if(!hub.open&&lab.has(location.hash.slice(1)))history.replaceState(null,'',location.pathname+location.search)})
 const hubTitles=Object.fromEntries([...panels,...lab.tabs].map(([a,,t])=>[a,t]))
@@ -323,7 +320,7 @@ function groups(group){
 }
 function watchList(){
  const rows=banksNow()
- const options=[...unique(rows.filter(r=>r.org!=='Not available').map(r=>'bank|'+r.org)),...unique(rows.flatMap(r=>r.c.map(k=>'country|'+geo(k)))),...unique(rows.filter(actor).map(r=>'group|'+actor(r)))]
+ const options=[...unique(rows.filter(hasTarget).map(r=>'bank|'+r.org)),...unique(rows.flatMap(r=>r.c.map(k=>'country|'+geo(k)))),...unique(rows.filter(actor).map(r=>'group|'+actor(r)))]
  return '<p>Follow banks, countries or groups on this device. Matching alerts appear first while the site is open.</p><div class="line"><select id="watchPick" aria-label="Follow a bank, country or group">'+options.filter(x=>!watch.has(x)).map(k=>'<option value="'+esc(k)+'">'+esc(k.replace('|',' · '))+'</option>').join('')+'</select>'+tool('addWatch','Plus','Follow selection')+'</div><div class="tags">'+[...watch].map(k=>btn('follow:'+encodeURIComponent(k),esc(k.split('|')[1])+' ×','chip')).join('')+'</div>'+listRows(rows.filter(matched))
 }
 function consoleBody(){
@@ -449,7 +446,7 @@ function startRoom(){
  hub.close();stopReplay();clearTimeout(flight)
  if(mode===6){mode=HEATMAP;send('mode',mode);controls()}
  if(page!=='Overview')go('Overview')
- roomItems=filtered.filter(r=>r.date&&C[r.c[0]]).sort(byDate).slice(0,12)
+ roomItems=filtered.filter(r=>!r.reportedOnly&&r.date&&C[r.c[0]]).sort(byDate).slice(0,12)
  if(!roomItems.length)return modal('War room','<p>No mapped incidents in this selection. Clear the filters to monitor all banks.</p>')
  roomIndex=0;roomPaused=false;spin=false;if(inReplay)leaveReplay();else mapData()
  $('#hero').classList.add('war');document.body.classList.add('presenting')
@@ -522,7 +519,7 @@ function setupCenter(){
  tick();setInterval(tick,1000)
  html('#right','<button class="tool namedAction" id="bell" popovertarget="notifications" data-hint="Open recent alerts and notification history" aria-label="Notifications">'+icon('Bell',21)+'<span class="actionText">Alerts</span><span id="alertCount" hidden></span></button>'+tool('export','Download','Export CSV','export')+tool('hub:analyst','MessagesSquare','Chat','headerChat'))
  html('footer',btn('method','Data & methodology · EuRepoC / CC BY-NC 4.0','link')+tool('share','Share2','Copy view link'))
- center.innerHTML='<div class="line"><div><h2>Notifications</h2><small>Latest 3 bank incidents worldwide</small></div><div id="noticeTools"></div><button class="tool namedAction" data-hint="Close notifications" popovertarget="notifications" popovertargetaction="hide" aria-label="Close notifications">'+icon('X',18)+'<span class="actionText">Close</span></button></div><div id="alerts"></div>'
+ center.innerHTML='<div class="line"><div><h2>Notifications</h2><small>Latest 3 incidents worldwide</small></div><div id="noticeTools"></div><button class="tool namedAction" data-hint="Close notifications" popovertarget="notifications" popovertargetaction="hide" aria-label="Close notifications">'+icon('X',18)+'<span class="actionText">Close</span></button></div><div id="alerts"></div>'
  center.addEventListener('beforetoggle',e=>{if(e.newState==='open'){hideHint();historyOpen=false;updateCenter();markSeen()}})
 }
 function updateCenter(){
@@ -536,10 +533,10 @@ function updateCenter(){
  newest=list.slice(0,3)
  notify(list)
  html('#noticeTools',tool('sound',sound?'Volume2':'VolumeX',sound?'Mute alerts':'Enable alert sound',sound?'on':'')+tool('history',historyOpen?'Bell':'History',historyOpen?'Latest three':'Incident history'))
- center.querySelector('small').textContent=historyOpen?'Bank incident history':'Latest 3 bank incidents worldwide'
+ center.querySelector('small').textContent=historyOpen?'Incident history':'Latest 3 incidents worldwide'
  const prev=document.activeElement?.dataset.a
  const focused=center.contains(document.activeElement)
- html('#alerts',(historyOpen?list:newest).map(p=>report(p,p.date?undefined:'Archive · '+p.item.date,true)).join('')||'<p>No bank reports available.</p>')
+ html('#alerts',(historyOpen?list:newest).map(p=>report(p,p.date?undefined:'Archive · '+p.item.date,true)).join('')||'<p>No reports available.</p>')
  if(focused&&prev)[...center.querySelectorAll('[data-a]')].find(n=>n.dataset.a===prev)?.focus({preventScroll:true})
  if(center.matches(':popover-open'))markSeen();else updateBadge()
 }
@@ -607,7 +604,7 @@ async function fetchUpdates(){
   }
   requestAnimationFrame(advance)
  })
- if(roomItems.length)roomItems=filtered.filter(r=>r.date&&C[r.c[0]]).sort(byDate).slice(0,12)}else{desk.capture();if(page==='Overview'&&!inReplay)mapData()}
+ if(roomItems.length)roomItems=filtered.filter(r=>!r.reportedOnly&&r.date&&C[r.c[0]]).sort(byDate).slice(0,12)}else{desk.capture();if(page==='Overview'&&!inReplay)mapData()}
  }catch{/* Retain the last successful snapshot. */}
 }
 function update(patch,reset=false){f=reset?{...patch}:{...f,...patch};pg=0;render()}
@@ -663,7 +660,7 @@ let streamMode='all'
 const cards=reportCards({btn,esc,geo,flag,icon,reportBadge:r=>reportBadge(r),time,external:(...args)=>external(...args)})
 const currentReports=(archive=false)=>liveReports(data.updates||[],news,f,C,fields,archive,Date.now(),background)
 const authorBadge=r=>r?.verifiedSource?'<span class="wireBadge byline" title="Author matched by Bankrupt.exe. The report is assessed separately.">Verified source · @'+esc(r.verifiedSource)+'</span>':''
-const reportBadge=r=>r.unconfirmed?'<span class="wireBadge" title="Awaiting independent confirmation">Early report</span>':'<span class="wireBadge known">'+esc(r.label||r.item?.confidence||'Report')+'</span>'
+const reportBadge=r=>r.item?.reportedOnly?'<span class="wireBadge" title="Included in reported incidents. Awaiting independent confirmation.">Reported</span>':r.unconfirmed?'<span class="wireBadge" title="Awaiting independent confirmation">Early report</span>':'<span class="wireBadge known">'+esc(r.label||r.item?.confidence||'Report')+'</span>'
 const sourceLinks=r=>(r.references||[]).map(x=>external(x.link,x.source)).join(' ')
 const embedButton=r=>postId(r.link)?btn('readx:'+postId(r.link),'Read post','link'):''
 function moreSources(r){
@@ -671,7 +668,7 @@ function moreSources(r){
  return (rest?'<details class="moreSources"><summary>'+r.also.length+' more on this topic</summary>'+rest+'</details>':'')
 }
 function storyLinks(r){
- return '<div class="storyLinks">'+external(r.link,r.social?'Open on X':r.source||'Read source')+embedButton(r)+sourceLinks(r)+'</div>'+moreSources(r)
+ return '<div class="storyLinks">'+external(r.link,r.social?'Open on X':r.source||'Read source')+(r.item?.reportedOnly?btn('detail:'+r.id,'Incident details','link'):embedButton(r))+sourceLinks(r)+'</div>'+moreSources(r)
 }
 function collectionLinks(r,open=false){
  const group=[r,...r.collection]
@@ -685,6 +682,8 @@ function liveStory(r){
 }
 function readPost(id){
  if(!/^\d{1,22}$/.test(id))return
+ const incident=news.find(p=>p.item?.reportedOnly&&postId(p.link)===id)
+ if(incident)return detail(incident.item)
  const r=currentReports(true).find(p=>[p,...p.also,...p.references||[]].some(x=>postId(x.link)===id))
  if(!r)return
  const src=[r,...r.also,...r.references||[]].find(x=>postId(x.link)===id)
@@ -695,10 +694,11 @@ function readPost(id){
 let wireGroups=new Map()
 function caseReports(){
  return filtered.filter(r=>r.coverage==='Feed'&&r.reports.length)
- .map(r=>({...r.reports[0],label:r.confidence==='Verified'||(r.aggregate&&r.confidence==='Reported')?r.confidence:r.reports[0].date!==all.find(x=>x.id===r.id)?.reports.at(-1)?.date?'Update':r.confidence,item:r,id:r.id}))
+ .flatMap(r=>r.reportedOnly?r.reports.map(p=>({...p,item:r,id:r.id})):
+  {...r.reports[0],label:r.confidence==='Verified'||(r.aggregate&&r.confidence==='Reported')?r.confidence:r.reports[0].date!==all.find(x=>x.id===r.id)?.reports.at(-1)?.date?'Update':r.confidence,item:r,id:r.id})
 }
-function standaloneReports(){
- return mergeCoverage(caseReports(),currentReports(true)).filter(r=>!r.item)
+function markerReports(){
+ return mergeCoverage(caseReports(),currentReports(true)).filter(r=>!r.item||r.item.reportedOnly)
 }
 // Keep the cue outside the globe's wheel and touch surface.
 const wire=$('#ticker')
@@ -714,7 +714,7 @@ function ticker(records,early){
  tickerKey=key
  const strip=items.map(r=>{
   const action=r.item?'detail:'+r.id:postId(r.link)?'readx:'+postId(r.link):'wire:'+encodeURIComponent(r.link)
-  return btn(action,'<small>'+r.date.slice(11,16)+' UTC</small>'+flag(r.cc||r.item?.c[0])+' '+(r.unconfirmed?'<em>Early report</em> ':'')+esc(r.title),'tickerItem')
+  return btn(action,'<small>'+r.date.slice(11,16)+' UTC</small>'+flag(r.cc||r.item?.c[0])+' '+(r.item?.reportedOnly?'<em>Reported</em> ':r.unconfirmed?'<em>Early report</em> ':'')+esc(r.title),'tickerItem')
  }).join('')||'<span>No bank reports in the last 24 hours for this view.</span>'
  html('#ticker',btn('go:News',icon('Radio',16)+'<span>Bank wire</span>','tickerName')+
   '<div class="tickerWindow"><div class="tickerTrack" style="--travel:'+Math.max(22,items.length*8)+'s"><div>'+strip+'</div><div aria-hidden="true">'+strip.replaceAll('<button ','<button tabindex="-1" ')+'</div></div></div>'+
@@ -739,7 +739,7 @@ function latestPanel(preserve=false){
  const records=caseReports()
  const early=currentReports().filter(r=>!r.pendingDetails)
  ticker(records,early)
- const entries=foldHeadlines((streamMode==='x'?socialReports(early):streamMode==='cases'?records:mergeCoverage(records,early))
+ const entries=foldHeadlines((streamMode==='x'?socialReports(mergeCoverage(records.filter(r=>r.item.reportedOnly&&Date.now()-Date.parse(r.date)<864e5),early)):mergeCoverage(records,streamMode==='cases'?[]:early))
  .sort((a,b)=>Date.parse(b.date)-Date.parse(a.date)))
  wireGroups=new Map(entries.filter(r=>r.collection).map(r=>[r.link,r]))
  if(streamMode!=='x'&&entries.length<4){
@@ -750,14 +750,14 @@ function latestPanel(preserve=false){
  const rows=cards.rows(entries.map(r=>{
   const id=postId(r.link)
   const cardAction=r.collection?'collection:'+encodeURIComponent(r.link):r.id?'detail:'+r.id:id?'readx:'+id:'wire:'+encodeURIComponent(r.link)
-  return {...r,cardAction,...(r.item?{also:relatedSources(r.item,early)}:{})}
+  return {...r,cardAction,...(r.item&&!r.item.reportedOnly?{also:relatedSources(r.item,early)}:{})}
  }),preserve)
  const tabs=[['all','All'],['x','X posts'],['cases','Incidents']].map(([k,v])=>'<button data-a="stream:'+k+'" aria-pressed="'+(streamMode===k)+'">'+v+'</button>').join('')
  const markup='<div class="line"><h2>Latest reports</h2><div class="row">'+tool('banklist','Search','Find a bank')+tool('desk:brief','Newspaper','Daily briefing')+'</div></div>'+
   '<div class="streamTabs" role="group" aria-label="Report sources">'+tabs+'</div>'+
-  (streamMode!=='cases'&&early.some(r=>r.cc)?'<div class="pinLegend">'+icon('Radio',14)+' Amber markers open reports</div>':'')+
+  (records.some(r=>r.item.reportedOnly&&r.item.c.length)||streamMode!=='cases'&&early.some(r=>r.cc)?'<div class="pinLegend">'+icon('Radio',14)+' Amber markers open reports</div>':'')+
   '<div class="streamList" tabindex="0" role="region" aria-label="Latest reports, newest first">'+(rows||(streamMode==='x'?'<p>No matching X reports in the last 24 hours.</p>':empty()))+'</div>'+
-  btn(streamMode==='cases'?'allbanks':'fullfeed', (streamMode==='cases'?'All bank incidents':streamMode==='x'?'More social posts':'All news and sources')+' '+icon('ArrowRight',16),'more')
+  btn(streamMode==='cases'?'go:Incidents':'fullfeed', (streamMode==='cases'?'All incidents':streamMode==='x'?'More social posts':'All news and sources')+' '+icon('ArrowRight',16),'more')
  html('#latest',markup)
  const list=$('#latest .streamList')
  list.scrollTop=top
@@ -774,7 +774,7 @@ function report(p,d,global=false){
  const k=!global&&f.country&&p.item?.c.includes(f.country)?f.country:p.item?.c[0]
  return btn(p.id?'detail:'+p.id:'news:'+news.indexOf(p),'<strong>'+(p.item&&isTracked(p.item)?icon('Landmark',15)+' ':'')+esc(p.title)+'</strong><div class="meta">'+(k?flag(k)+' '+esc(geo(k)):p.item?'Unlocated':esc(p.source?.includes('Bluesky')?'Bluesky post':p.source||'Unlocated'))+' '+(p.update?'<span class="tag">Update</span>':tag(p.item))+' '+(p.date?time(p.date):'<small>'+esc(d||'Undated')+'</small>')+'</div>','report')
 }
-const tag=r=>'<span class="tag '+(r?.confidence||'')+'">'+(r?.confidence||'News')+'</span>'
+const tag=r=>r?.reportedOnly?reportBadge({item:r}):'<span class="tag '+(r?.confidence||'')+'">'+(r?.confidence||'News')+'</span>'
 const empty=()=>'<div class="empty"><h3>No matching records</h3><p>Try a wider date range or clear the filters.</p>'+btn('clear','Show all time','pill')+'</div>'
 function controls(){
  html('#tools',mapTool('world','Earth','Reset','Reset the globe and clear the selected location')+
@@ -806,7 +806,7 @@ function charts(){
  const card=(title,body)=>'<div class="card"><h2>'+title+'</h2><small>'+fmt(s)+' '+metric.toLowerCase()+' · '+esc(f.start||'All time')+' – '+esc(f.end||now())+'</small>'+body+'</div>'
  function bars(k){
  const a=rank(tally(k)).slice(0,6)
- return a.map(([v,n])=>{const label=k==='country'?geo(v):v;return btn(k==='org'?'target:'+encodeURIComponent(v):'set:'+k+'='+v,'<span>'+esc(label)+'</span><div><i style="width:'+n/a[0][1]*100+'%"></i></div><small>'+fmt(n)+'</small>','bar',label+' · '+n+' / '+s)}).join('')||'<p>No country identified.</p>'
+ return a.map(([v,n])=>{const label=k==='country'?geo(v):v;return btn(k==='org'?'target:'+encodeURIComponent(v):'set:'+k+'='+v,'<span>'+esc(label)+'</span><div><i style="width:'+n/a[0][1]*100+'%"></i></div><small>'+fmt(n)+'</small>','bar',label+' · '+n+' / '+s)}).join('')||(k==='org'?'<p>No institution named.</p>':'<p>No country identified.</p>')
  }
  const dates=filtered.flatMap(r=>metric==='Reports'?r.reports.map(p=>p.date.slice(0,10)):[r.date]).filter(Boolean).sort()
  const begin=f.start||dates[0]||now(),end=f.end||now(),months=(Date.parse(end)-Date.parse(begin))/26298e5
@@ -900,10 +900,10 @@ function showPage(){
  if(isNews){
  actions=tool('articles','Newspaper','Latest news',!posts?'on':'')+tool('posts','Radio','Social posts',posts?'on':'')
  const live=currentReports(true)
- const social=socialReports(live)
+ const social=socialReports(mergeCoverage(visible.filter(r=>r.item?.reportedOnly),live))
  const bluesky=(data.posts||[]).map(p=>({...p,article:visible.find(n=>n.link===p.link)})).filter(p=>p.article)
  items=foldHeadlines((posts?[...social,...bluesky]:mergeCoverage(visible,live)).sort((a,b)=>b.date.localeCompare(a.date)))
- body=btn('hub:watchdesk',icon('Radio')+' Service watch · Bank notices and service updates','chip')+'<p>'+(posts?'Selected X reports and publisher posts on Bluesky.':'Latest reporting and selected X updates.')+' Amber markers show early reports and context. Unconfirmed reports do not change incident totals.</p>'
+ body=btn('hub:watchdesk',icon('Radio')+' Service watch · Bank notices and service updates','chip')+'<p>'+(posts?'Selected X reports and publisher posts on Bluesky.':'Latest reporting and selected X updates.')+' Cases labeled Reported count once. Early reports and context alone do not change incident totals.</p>'
  }else{
  actions='<select id="sort" aria-label="Sort incidents">'+['Newest','Oldest','Organization'].map(v=>'<option '+(sort===v?'selected':'')+'>'+v+'</option>').join('')+'</select>'
  items=[...filtered].sort((a,b)=>sort==='Organization'?a.org.localeCompare(b.org):sort==='Newest'?b.date.localeCompare(a.date):a.date.localeCompare(b.date))
@@ -935,16 +935,17 @@ function mapData(){
  if(page!=='Overview')return
  send('risk',Object.fromEntries([...riskByCountry].map(([code,r])=>[code,r.level])))
  send('data',counts);send('links',filtered.flatMap(routeFor))
- send('recent',new Set(filtered.filter(r=>r.coverage==='Feed'&&r.reports.length&&Date.now()-Date.parse(all.find(x=>x.id===r.id)?.reports.at(-1)?.date)<864e5).flatMap(r=>r.c)))
+ send('recent',new Set(filtered.filter(r=>!r.reportedOnly&&r.coverage==='Feed'&&r.reports.length&&Date.now()-Date.parse(all.find(x=>x.id===r.id)?.reports.at(-1)?.date)<864e5).flatMap(r=>r.c)))
  const pins=new Map()
  for(const r of filtered.filter(isTracked).sort((a,b)=>b.date.localeCompare(a.date))){
+ if(r.reportedOnly)continue
  for(const k of r.c){
  if(!counts[k])continue
  if(!pins.has(k))pins.set(k,[])
  pins.get(k).push(r)
  }}
  const reports=new Map()
- for(const r of standaloneReports())for(const cc of reportMarkets(r))if(C[cc])reports.set(cc,'Latest reports · '+geo(cc))
+ for(const r of markerReports())for(const cc of reportMarkets(r))if(C[cc])reports.set(cc,'Latest reports · '+geo(cc))
  send('banks',{only:true,reports,community:community.markers(f),pins:new Map([...pins].map(([k,rows])=>[k,bankName(rows[0])+' · '+geo(k)]))})
 }
 function bankList(k){
@@ -969,7 +970,7 @@ function bankList(k){
  }
  find.focus({preventScroll:true})
 }
-function bankName(r){return r.org&&r.org!=='Not available'?r.org.replace(/ and other institutions$/i,''):r.title.match(/(?:[A-Z][a-z]+ ){0,3}Bank(?: of [A-Z][a-z]+)?/)?.[0]||'Bank'}
+function bankName(r){return r.unnamed?r.title:r.org&&r.org!=='Not available'?r.org.replace(/ and other institutions$/i,''):r.title.match(/(?:[A-Z][a-z]+ ){0,3}Bank(?: of [A-Z][a-z]+)?/)?.[0]||'Bank'}
 let disposeBank
 function cleanBank(){disposeBank?.();disposeBank=null;$('#detail').classList.remove('bankDialog')}
 $('#detail').addEventListener('close',()=>{if($('#detail').open)return;if(inReplay)pinStory();cleanBank()})
@@ -986,11 +987,11 @@ function detail(r,related=[]){
  if(picker)$('#chooseBank').onchange=e=>detail(related.find(row=>row.id===e.target.value),related)
  if(building){$('#detail').classList.add('bankDialog');disposeBank=explorer.mount($('#detail'),r)}
 }
-const method=`<div class="bodycopy"><h3>Incident count</h3><p>The total includes bank incidents and reviewed reports involving payment providers, exchanges and other financial institutions. A campaign affecting multiple unnamed firms counts once. Each case counts once across its sources. Select a case to see the sector and evidence.</p><h3>Globe layers</h3><p>Night lights use NASA Black Marble 2016, by Joshua Stevens using Suomi NPP VIIRS data. Populated places are from Natural Earth. Sunlight is an approximate UTC simulation. Capital markers are geographic references. Dashed amber arcs indicate a documented relationship between two affected countries or an institution and its affected operation. They do not show traffic or an attacker’s location.</p><p>Building photos show the credited location. A headquarters or city marker does not establish where an incident happened. Icons come from institution websites where available, with generic symbols elsewhere. Press W for War Room, T for the import log, A for the analyst, / for search or ⌘/Ctrl K for commands.</p><p>30 November 2022 marks the public launch of ${external('https://openai.com/index/chatgpt/','ChatGPT')}. The AI era is a date preset. Only explicit claims appear in the AI subset.</p>
-<h3>Reporting trends</h3><p>Worldwide counts use distinct first reports and historical start dates across all filters. A worldwide or regional signal appears at four or more cases in 48 hours, at least twice the prior 28-day rate, with a baseline of at least one event per 48 hours. Sparse archives, new sources and delayed reports can distort comparisons. Signals describe reporting activity and do not predict attacks.</p><p>Amounts include selected reported thefts and initial estimates grouped by currency. Recoveries, demands and approximate economic impact bands are excluded. Records exclude estimates and counts of people. Group names reflect mentions in headlines or linked reporting. Multiple publishers can repeat a single source.</p><p>Selected international headlines are matched against bank names and local incident terms. The English summary is a classification. SEC Item 1.05 filings for selected US issuers appear in News. Filing alone does not establish a direct bank attack.</p><h3>What is counted?</h3><p>The globe and notifications include attacks targeting banks, including central banks. The bell uses the first linked report per incident and fills remaining slots with dated archive records. Archive dates may reflect the incident, discovery or disclosure as indicated in the case. Other views retain wider coverage.</p><p>One incident per archive ID or grouped event. Some archive dates are approximate. All time includes undated entries. Feed incidents use publication dates. Boundaries include both UTC calendar dates. News also includes unclassified coverage and follow-ups.</p>
+const method=`<div class="bodycopy"><h3>Incident count</h3><p>The total includes bank incidents and reviewed reports involving payment providers, exchanges and other financial institutions. A campaign affecting multiple unnamed firms counts once. Each case counts once across its sources. A reviewed report can count without a named institution or location. It stays labeled Reported until independently verified. Amber markers identify known countries, and unlocated cases have no marker. Select a case to see the sector and evidence.</p><h3>Globe layers</h3><p>Night lights use NASA Black Marble 2016, by Joshua Stevens using Suomi NPP VIIRS data. Populated places are from Natural Earth. Sunlight is an approximate UTC simulation. Capital markers are geographic references. Dashed amber arcs indicate a documented relationship between two affected countries or an institution and its affected operation. They do not show traffic or an attacker’s location.</p><p>Building photos show the credited location. A headquarters or city marker does not establish where an incident happened. Icons come from institution websites where available, with generic symbols elsewhere. Press W for War Room, T for the import log, A for the analyst, / for search or ⌘/Ctrl K for commands.</p><p>30 November 2022 marks the public launch of ${external('https://openai.com/index/chatgpt/','ChatGPT')}. The AI era is a date preset. Only explicit claims appear in the AI subset.</p>
+<h3>Reporting trends</h3><p>Worldwide counts use distinct first reports and historical start dates across all filters. A worldwide or regional signal appears at four or more cases in 48 hours, at least twice the prior 28-day rate, with a baseline of at least one event per 48 hours. Sparse archives, new sources and delayed reports can distort comparisons. Signals describe reporting activity and do not predict attacks.</p><p>Amounts include selected reported thefts and initial estimates grouped by currency. Recoveries, demands and approximate economic impact bands are excluded. Records exclude estimates and counts of people. Group names reflect mentions in headlines or linked reporting. Multiple publishers can repeat a single source.</p><p>Selected international headlines are matched against bank names and local incident terms. The English summary is a classification. SEC Item 1.05 filings for selected US issuers appear in News. Filing alone does not establish a direct bank attack.</p><h3>What is counted?</h3><p>The globe and notifications cover tracked financial incidents. The bell uses the first linked report per incident and fills remaining slots with dated archive records. Archive dates may reflect the incident, discovery or disclosure as indicated in the case. Other views retain wider coverage.</p><p>One incident per archive ID or grouped event. Some archive dates are approximate. All time includes undated entries. Feed incidents use publication dates. Boundaries include both UTC calendar dates. News also includes unclassified coverage and follow-ups.</p>
 <p>The ${external('https://zenodo.org/records/14965395','EuRepoC Global Dataset v1.3.2')} by Zettl-Schabath et al. covers politically relevant incidents in 2000–2024. Adapted, shortened and regrouped under ${external('https://creativecommons.org/licenses/by-nc/4.0/','CC BY-NC 4.0')}. Selected FBI histories extend the timeline to 1988. A Marks & Spencer update uses the company’s publication date. Selected 2025 and 2026 reports supplement the archive. Additional sources include Banking Dive, Finextra, FinTech Futures, Cyber Security News, Infosecurity Magazine and The Hacker News. Google News search is supplementary and subject to availability. The report panel uses the latest publication per incident. Playback visits dated targets in sequence, skipping gaps. No continuous historical monitoring is implied.</p>
 <p>Country centers indicate named targets or organizational bases, never attack origins or street addresses. One event may affect several countries. Heat covers country polygons using the selected metric. Dark land has no matching reports. Bank symbols are country-level controls. Sector, actor and type summarize primary classifications. Missing data is not a measured zero.</p>
-<p>Reviewed means archive research. Disclosed indicates reported acknowledgment, Reported indicates press coverage, Claim indicates an allegation. Verified indicates corroborated reporting. Bank disclosure indicates a direct statement from the bank. Reports can still share sources. The assessment and source links appear in each incident. Older automated entries used headline matching. Repeat links and matching titles are combined. Matching organizations are compared by event date, named group and type. Similar reports can merge within 14 to 90 days. Matches can be wrong. Unresolved locations remain unplaced. Mint rings highlight feed incidents first reported within 24 hours.</p>
+<p>Reviewed means archive research. Disclosed indicates reported acknowledgment, Reported indicates public reporting, Claim indicates an allegation. Verified indicates corroborated reporting. Bank disclosure indicates a direct statement from the bank. Reports can still share sources. The assessment and source links appear in each incident. Older automated entries used headline matching. Repeat links and matching titles are combined. Matching organizations are compared by event date, named group and type. Similar reports can merge within 14 to 90 days. Matches can be wrong. Unresolved locations remain unplaced. Mint rings highlight new reports on institution markers within 24 hours.</p>
 <p>Bank symbols group reports by country. Photos show documented buildings, with a labeled 3D illustration when no photo is available. Office addresses link to institutional or public records. A published office can differ from the pictured branch. These addresses don’t establish where an incident occurred. Map pins identify buildings or approximate photo locations and do not establish where an incident happened. Scroll or pinch to zoom into satellite imagery. Select Globe to return.</p>
 <p>Geography · Natural Earth via world-atlas, ${external('https://github.com/mledoze/countries','world-countries (ODbL)')}. Earth imagery via Three.js examples and WebGL Earth.</p></div>`
 function options(k){
@@ -1027,12 +1028,13 @@ function globePick(k,pin=false){
  }
  if(pin==='community')return community.showCountry(k)
  if(pin==='reports'){
-  const rows=foldHeadlines(standaloneReports().filter(r=>reportMarkets(r).includes(k)))
-  if(rows.length)modal(geo(k)+' · Latest reports','<p>Early reports and context. These markers do not change bank incident counts.</p>'+rows.map(liveStory).join(''))
+  const rows=foldHeadlines(markerReports().filter(r=>reportMarkets(r).includes(k)))
+  if(rows.length===1&&rows[0].item)return visit(all.find(r=>r.id===rows[0].id))
+  if(rows.length)modal(geo(k)+' · Latest reports','<p>Reported cases count once. Early reports and context are listed separately.</p>'+rows.map(liveStory).join(''))
   return
  }
  if(pin||(k!=='list'&&counts[k])){
- const rows=filtered.filter(r=>isTracked(r)&&r.c.includes(k)).sort((a,b)=>b.date.localeCompare(a.date))
+ const rows=filtered.filter(r=>isTracked(r)&&(!pin||!r.reportedOnly)&&r.c.includes(k)).sort((a,b)=>b.date.localeCompare(a.date))
  if(rows.length){
   const bank=mode===2&&pin&&explorer.active&&explorer.lookup(rows[0])
   if(bank)return explorer.open({bank})
@@ -1137,7 +1139,6 @@ document.onclick=e=>{
  return
  }
  if(a==='banks')return update({banks:f.banks?'':'1'})
- if(a==='allbanks'){f.banks='1';return go('Incidents')}
  if(a==='banklist')return bankList()
  if(a==='close')return b.closest('dialog').close()
  if(a==='go'){if(v==='News')posts=false;return go(v)}
@@ -1268,6 +1269,8 @@ async function start(){
  }}
  const showShared=()=>{
   if(location.hash.startsWith('#satellite'))return satellite({bank:explorer.byId(location.hash.split('=')[1])})
+  const report=location.hash.match(/^#(?:bank|graph|card)=(R_\d+)$/)
+  if(report)return revealIncident(report[1])
   if(bankView.route())return
   if(location.hash.startsWith('#incident='))return revealIncident(location.hash.slice(10))
   const key=location.hash.slice(1)

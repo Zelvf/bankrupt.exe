@@ -35,9 +35,11 @@ const access=['access',`(bank OR banks OR banking OR Chase OR "Wells Fargo" OR B
 // Keep this source-specific query under 512 characters including exclusions.
 // The shared bankwire filter also matches AimInvestments and cannot prove authorship.
 const bscNews=['by.BSCNews','from:BSCNews (cyberattack OR cyberattacks OR "cyber attack" OR "cyber incident" OR "security incident" OR breach OR "data leak" OR ransomware OR hacked OR hackers OR hack OR exploit OR exploited OR drained OR stolen OR "unauthorized access" OR heist OR outage OR "bank run" OR "bank fraud" OR ((transfer OR transfers OR payments OR withdrawals OR deposits) (limit OR limits OR restrictions OR restricted OR suspended OR paused OR halted OR blocked OR frozen)))']
+// Catch campaigns that identify a sector instead of naming any firm or bank.
+const paymentScope=['paymentscope','("payment firms" OR "payment companies" OR "payment providers" OR "payment processors" OR "payment platforms" OR "settlement accounts" OR "settlement account") (hackers OR hacking OR hacked OR cyberattack OR cyberattacks OR "cyber attack" OR "data breach" OR ransomware OR "unauthorized transfers" OR "unauthorised transfers" OR ((AI OR "artificial intelligence") (attack OR attacks OR targeted)))']
 export function rules(profile){
  if(!['pilot','extended'].includes(profile))throw Error('Unknown rule profile')
- return [...primary,...local,...financeRules,...bankRules,spectatorRule,networks,...bylines,darkWeb,access,bscNews,...(profile==='extended'?extra:[])].map(([tag,value])=>({tag:'k2t.'+tag,value:value+exclude+' -is:retweet -is:reply'}))
+ return [...primary,...local,...financeRules,...bankRules,spectatorRule,networks,...bylines,darkWeb,access,bscNews,paymentScope,...(profile==='extended'?extra:[])].map(([tag,value])=>({tag:'k2t.'+tag,value:value+exclude+' -is:retweet -is:reply'}))
 }
 export function credentialReady(env){
  return typeof env.X_STREAM_BEARER==='string'&&/^[A-Za-z0-9%_.~+\/=-]{45,768}$/.test(env.X_STREAM_BEARER)

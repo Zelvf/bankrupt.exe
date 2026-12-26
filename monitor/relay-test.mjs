@@ -45,7 +45,7 @@ let acknowledged=false
 d.env.ALERTS.accept=async (items,evidence,mentions)=>{
  messages.push(...items)
  batches.push(mentions.map(r=>({...r})))
- return {ack:items.map(i=>i.gid),privateReady:true,groupReady:true,received:true,mentions:acknowledged}
+ return {ack:items.map(i=>i.gid),privateReady:true,groupReady:true,received:true,sites:true,mentions:acknowledged}
 }
 const submitted=now-60000
 function incident(id,{root=id,published=submitted,review='INCIDENT',ref,backup=false,text='HSBC bank ransomware untrusted'}={}){

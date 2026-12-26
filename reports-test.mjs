@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {liveReports,diasReport,sourceId} from './reports.mjs'
+import {liveReports,diasReport,sourceId,linkArticles,reportMarkets} from './reports.mjs'
 const now=Date.parse('2026-12-25T00:00:00Z')
 const C={GR:['Greece','Europe'],IN:['India','Asia']}
 const one={date:new Date(now-20000).toISOString(),social:true,source:'X',link:'https://x.com/i/status/1234567',cc:'IN',title:'Sample bank · Update'}
@@ -63,6 +63,38 @@ assert.equal(folders[0].collection.length,1)
 assert.equal(folders[0].also.length,0)
 assert.equal(generic[0].collection,undefined)
 console.log('Cross-source aliases, confirmed links, independent cases, updates and generic caption collections passed.')
+
+{
+ const item={id:'R_73001',reportedOnly:true,verified:false,confidence:'Reported',org:'Unnamed payment firms',unnamed:true,c:[],reports:[],links:[]}
+ const first=make(73001,'Settlement accounts targeted',{id:item.id,cc:undefined})
+ const latest=make(73002,'Payment providers face attacks',{id:item.id,cc:undefined,date:new Date(now-1000).toISOString()})
+ const copy={...first,link:'https://twitter.com/i/web/status/73001?s=19'}
+ item.links=[copy.link,latest.link,'https://example.org/statement','https://example.org/statement?utm_source=app']
+ const news=linkArticles([item],[latest,first,copy])
+ assert.equal(news.length,2)
+ assert.deepEqual(item.reports.map(p=>p.link),[latest.link,first.link])
+ assert.deepEqual(item.links,['https://example.org/statement'])
+ const live=liveReports([copy,latest],news,{},C,{},false,now).filter(r=>r!==diasReport&&r.link!==diasReport.link)
+ assert.equal(live.length,0)
+ const all=mergeCoverage(news,live)
+ const cases=mergeCoverage(news,[])
+ for(const list of [all,cases,socialReports(all)]){
+  assert.equal(list.length,1)
+  assert.equal(list[0].id,item.id)
+  assert.equal(list[0].label,'Reported')
+  assert.equal(list[0].item.verified,false)
+  assert.deepEqual(reportMarkets(list[0]),[])
+  assert.deepEqual(list[0].also.map(p=>p.link),[first.link])
+ }
+ const located={...item,id:'R_74001',c:['IN','GR'],reports:[]}
+ const country=make(74001,'Settlement accounts targeted',{cc:undefined,id:located.id})
+ const both=mergeCoverage([...news,...linkArticles([located],[country])],[])
+ assert.equal(both.length,2)
+ assert.deepEqual(both.flatMap(reportMarkets),located.c)
+ assert.equal(both[1].cc,'IN')
+ assert.equal(foldHeadlines(both.map(r=>({...r,title:'Banking · Cyber incident',unconfirmed:true}))).length,2)
+ console.log('Reported incidents retain location-free details, one case in each stream, distinct links and only supplied markets.')
+}
 
 import {background} from './report-history.mjs'
 const checkAt=Date.parse('2026-12-25T13:50:00Z')

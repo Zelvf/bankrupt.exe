@@ -10,7 +10,7 @@ const after=rules('pilot')
 let active=oldRules('pilot')
 assert.equal(active.length,23)
 assert.deepEqual(after.slice(0,23),active)
-assert.equal(after.length,34)
+assert.equal(after.length,35)
 assert.ok(after.every(r=>r.value.length<=1024&&r.value.endsWith(' -is:retweet -is:reply')))
 assert.equal(new Set(after.map(r=>r.tag)).size,after.length)
 const networks=after.find(r=>r.tag==='k2t.networks')
@@ -43,7 +43,7 @@ const desk={sql,env:{X_STREAM_BEARER:'fake',AI:{run:async(_,req)=>{
 }}}}
 await provision(desk,'pilot');await provision(desk,'pilot')
 assert.equal(adds,1)
-assert.equal(desk.verifiedFilters,34)
+assert.equal(desk.verifiedFilters,35)
 async function test(id,text,ref){
  const packet={data:{id:String(id),text,referenced_tweets:ref?[{type:ref}]:[]},matching_rules:after.slice(23,26)}
  const code=await screen(desk,packet,Date.now())
@@ -71,7 +71,7 @@ assert.equal(sent.length,4)
 verdict='UNCLEAR'
 await test(8,'Bank temporarily suspended transfers for maintenance.')
 assert.equal(sent.length,4)
-console.log('23 -> 34 append-only upgrade, mocked AI review, multi-rule, cross-source, quote and transfer grouping tests passed.')
+console.log('23 -> 35 append-only upgrade, mocked AI review, multi-rule, cross-source, quote and transfer grouping tests passed.')
 {
  const rule=after.find(r=>r.tag==='k2t.darkweb')
  assert.equal(rule.tag,'k2t.darkweb')
@@ -93,7 +93,7 @@ console.log('23 -> 34 append-only upgrade, mocked AI review, multi-rule, cross-s
  console.log('Bank-specific DarkWebInformer report screened with attribution and no official disclosure.')
 }
 {
- const exact=after.at(-1),mixed=after.find(r=>r.tag==='k2t.bankwire')
+ const exact=after[33],mixed=after.find(r=>r.tag==='k2t.bankwire')
  assert.equal(exact.tag,'k2t.by.BSCNews')
  assert.match(exact.value,/^from:BSCNews \(.+\) -from:Bankruptexe -is:retweet -is:reply$/)
  assert.match(exact.value,/cyberattacks/)

@@ -1,3 +1,4 @@
+import {siteObservation} from './site-observation.mjs'
 import {reportPlaces} from '../report-places.mjs'
 import {accessBanks} from '../account-access.mjs'
 import {observation} from '../report-evidence.mjs'
@@ -219,6 +220,12 @@ export function ingest(sql,item,now,decision,copy){
   return
  }
  if(worthy(decision)&&!lead.sector&&!lead.market)lead.event=cluster(lead,d.note_tweet?.text||d.text||'')
+ // The private alert classifier has a smaller vocabulary (e.g. “stole”).
+ // Recover a known target for the site without changing alert grouping.
+ const siteBank=decision==='INCIDENT'&&!lead.bank&&!lead.sector&&identify(norm((d.note_tweet?.text||d.text||'').slice(0,12000).replace(/https?:\/\/\S+/g,' ')))
+ const site=siteObservation(item,siteBank?{...lead,bank:siteBank}:lead,now)
+ if(site)lead.site=site
+ else if(previous?.site!==undefined)lead.site=null
  const evidence=observation(d,lead)
  if(evidence)lead.observation=evidence
  else if(old)lead.observation=null
@@ -243,7 +250,7 @@ export function privateGroups(sql,now=Date.now()){
   if(lead.review==='UNCLEAR'&&(lead.firm||lead.bank)&&reviewKinds.has(lead.kind))continue
   let group=groups.get(row.group_id)
   if(!group){
-   const {observation,...details}=lead
+   const {observation,site,...details}=lead
    group={...details,seen:row.seen,links:[],claims:[]}
    groups.set(row.group_id,group)
   }

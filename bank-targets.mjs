@@ -16,6 +16,8 @@ const financialCases=new Map([
 ])
 const nonBankSectors=new Set([...financialCases.values()].map(([,sector])=>sector).concat('Payment processor','Brokerage','Fintech'))
 export function isTracked(r){
+ if(r?.reportedOnly)return r.reportedOnly===true&&/^R_[1-9]\d{0,21}$/.test(r.id)&&r.confidence==='Reported'&&
+  r.coverage==='Feed'&&r.verified===false&&r.websiteOnly===true&&Array.isArray(r.c)
  // This country-level report has one original publication. Keep it separate
  // from corroborated financial cases and out of the bank-only dataset.
  if(r?.id===chinaPayments.id)return r.org===chinaPayments.org&&r.sector===chinaPayments.sector&&
@@ -26,7 +28,7 @@ export function isTracked(r){
  return isBank(r)||!!(entry&&r.org===entry[0]&&r.sector===entry[1]&&r.verified&&r.websiteOnly)
 }
 export function isBank(r){
- if(!r||r.id===chinaPayments.id||financialCases.has(r.id)||nonBankSectors.has(r.sector))return false
+ if(!r||r.reportedOnly||r.id===chinaPayments.id||financialCases.has(r.id)||nonBankSectors.has(r.sector))return false
  if(r.verified===true&&r.coverage==='Feed')return true
  if(r.coverage==='Archive')return reviewed.has(r.id)||r.id.startsWith('H_')
  if(r.id.startsWith('B_')||r.id==='L27')return true // DataBreaches explicitly identifies targeted banks.

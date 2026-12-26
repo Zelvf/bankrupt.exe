@@ -17,9 +17,10 @@ NOTICE — when source is Bank account, first-person "we" identifies the bank. I
 UPDATE — concrete new findings, disclosures or an official correction about an earlier bank cyber incident.
 INCIDENT — a report naming a bank or credit union as the target of a specific recent cyberattack or breach, including facts such as impact on services, scope of loss or timing. Attribution to a source in the post counts. No link, translation, outside confirmation or familiar bank name is required. This is a lead, not proof.
 An attempted cyberattack causing a named bank to suspend transfers qualifies even when theft is unconfirmed. A concrete recent attack on banks in an explicit country qualifies as INCIDENT even without a bank name. For payment firms or other financial services in a specified country use FINANCE even if individual firms are unnamed. Require a specific incident and an affected market. General risk, threat actor nationality or an outlet location alone never qualifies. Keep each bank’s impact separate. A specific security-related cut to a named bank’s online transfer limit qualifies for review as a service restriction even without proof of an attack on that bank. A routine transfer pause or an individual transaction dispute alone does not qualify.
+SITE — a specific recent cyberattack, breach or theft against banks or other financial services with neither an identified institution nor an affected market. Require concrete facts such as the number of firms targeted, accounts affected, or a specific service disrupted by the attack. Never infer a location. Exclude threats, predictions, precautionary measures, unsubstantiated or disputed claims, ordinary outages, history and follow-ups.
 UNCLEAR — rumors, ordinary disruptions, unsourced general claims or insufficient detail.
 Interpret each language directly. Select the most specific matching code.`
-export const decisions=new Set(['ACCESS','MARKET','NATIONAL','INCIDENT','NOTICE','UPDATE','FINANCE','FINANCE_UPDATE','OTHER','OPINION','UNCLEAR'])
+export const decisions=new Set(['ACCESS','MARKET','NATIONAL','INCIDENT','NOTICE','UPDATE','FINANCE','FINANCE_UPDATE','SITE','OTHER','OPINION','UNCLEAR'])
 export const worthy=code=>financialDecision(code)||code==='ACCESS'||code==='MARKET'||code==='NATIONAL'||['INCIDENT','NOTICE','UPDATE'].includes(code)
 export function request(post,source,national=false,market=false,access=false){
  const guidance=access?'\nACCESS — Select for a concrete current report that multiple customers of a named bank cannot access accounts, log in or use digital banking. This overrides UNCLEAR for a specific widespread access report, even without official confirmation or a known cause. Exclude individual complaints, rumors framed as questions without an assertion, old incidents, routine maintenance, impersonation, solicitations or financial advice.':market?'\nMARKET — A named survey reports cyber risk rankings or a respondent share. A survey about future risks reports a present finding. Return UNCLEAR for misattribution, contradiction, a different risk ranked first, an old survey recycled as new, or self-promotion.':national?'\nNATIONAL — a concrete new increase in a country’s cybersecurity threat or alert level, even without a named bank. A nationwide cyber warning is not a bank incident. Exclude speculation, politics, old news and routine advice.':''
@@ -34,7 +35,7 @@ export function initScreen(sql){
  sql.exec('CREATE TABLE IF NOT EXISTS screening(post TEXT PRIMARY KEY,seen INTEGER,decision TEXT,input INTEGER,output INTEGER)')
 }
 export function stats(sql){
- return sql.exec("SELECT count(*) reviewed, coalesce(sum(decision IN ('ACCESS','INCIDENT','UPDATE','NOTICE','FINANCE','FINANCE_UPDATE','NATIONAL','MARKET')),0) selected, coalesce(sum(decision IN ('OTHER','OPINION','UNCLEAR')),0) held, coalesce(sum(decision='UNAVAILABLE'),0) failures, coalesce(sum(decision='PENDING'),0) pending,coalesce(sum(input),0) inputs,coalesce(sum(output),0) outputs FROM screening").toArray()[0]
+ return sql.exec("SELECT count(*) reviewed, coalesce(sum(decision IN ('ACCESS','INCIDENT','UPDATE','NOTICE','FINANCE','FINANCE_UPDATE','NATIONAL','MARKET','SITE')),0) selected, coalesce(sum(decision IN ('OTHER','OPINION','UNCLEAR')),0) held, coalesce(sum(decision='UNAVAILABLE'),0) failures, coalesce(sum(decision='PENDING'),0) pending,coalesce(sum(input),0) inputs,coalesce(sum(output),0) outputs FROM screening").toArray()[0]
 }
 export async function screen(desk,packet,now){
  const {sql}=desk,d=packet.data
@@ -72,6 +73,10 @@ export async function screen(desk,packet,now){
      /\b(?:cyber[ -]?attacks?|hacked|ransomware|data (?:breach|leak)|security incident)\b/i.test(post)&&
      !/\b(?:den(?:y|ies|ied)|debunked|refuted|false|hoax|no evidence|correction)\b/i.test(post)&&
      !['OPINION','OTHER'].includes(result))result='UNCLEAR'
+  // A match solely on the new sector filter must not expand X publishing.
+  if(tags.length===1&&tags[0]==='k2t.paymentscope'&&worthy(result)){
+   result=['INCIDENT','FINANCE','NOTICE'].includes(result)?'SITE':'UNCLEAR'
+  }
   input=Number(response.usage?.prompt_tokens)||0
   output=Number(response.usage?.completion_tokens)||0
  }catch{}finally{clearTimeout(timer)}

@@ -11,7 +11,7 @@ export const diasReport={verifiedSource:'MarioNawfal',social:true,cc:'GR',source
 
 // One public story can cover several markets. Keep a single source URL
 // and allow any of its affected countries to open that same story.
-export const reportMarkets=row=>row.reportCountries?.length?row.reportCountries:row.cc?[row.cc]:[]
+export const reportMarkets=row=>row.item?.reportedOnly?row.item.c:row.reportCountries?.length?row.reportCountries:row.cc?[row.cc]:[]
 const dayMs=86400000
 export const postId=url=>/^https:\/\/(?:www\.)?(?:x|twitter)\.com\/(?:\w+|i\/web)\/status\/(\d{1,22})(?:[/?#]|$)/i.exec(url)?.[1]
 export function sourceId(url){
@@ -24,6 +24,30 @@ export function sourceId(url){
   u.searchParams.sort()
   return u.href.replace(/\/$/,'')
  }catch{}
+}
+// Rebuild the incident -> publication links from a public snapshot.
+// An X status can have several author URLs and also appear in the links array.
+export function linkArticles(all,articles){
+ const byId=new Map(all.map(r=>[r.id,r]))
+ const used=new Set()
+ const fresh=link=>{
+  const key=sourceId(link)
+  if(!key||used.has(key))return false
+  used.add(key)
+  return true
+ }
+ const news=[]
+ for(const p of articles){
+  const item=byId.get(p.id)
+  if(item?.reportedOnly&&!fresh(p.link))continue
+  if(item)item.reports.push(p)
+  news.push({...p,item})
+ }
+ for(const r of all)if(r.reportedOnly){
+  r.reports.sort((a,b)=>b.date.localeCompare(a.date))
+  r.links=(r.links||[]).filter(fresh)
+ }
+ return news
 }
 // Groups are topics, not incident assertions. Preserve the URLs of every
 // distinct source. Exact URL matches in the incident library take priority.
@@ -69,21 +93,29 @@ export function liveReports(updates,news,f,C,fields,archive=false,now=Date.now()
  return [...byTopic.values()]
 }
 
-// Collapse secondary coverage into the corresponding confirmed record.
+// Collapse secondary coverage into the corresponding incident record.
 // The original publication time and confidence remain those of the record.
 export function mergeCoverage(records,live){
- const groups=new Map(),out=[],seen=new Set()
+ const groups=new Map(),reported=new Map(),out=[],seen=new Set()
  for(const row of records){
   const url=sourceId(row.link)
   if(url&&seen.has(url))continue
   if(url)seen.add(url)
+  // The desk already grouped these sources by incident. No bank name,
+  // country or inferred topic is required to keep them together.
+  const item=row.item
+  if(item?.reportedOnly&&reported.has(item.id)){
+   reported.get(item.id).also.push(row)
+   continue
+  }
   const key=coverageKey(row)
-  if(!key){out.push(row);continue}
+  const entry=item?.reportedOnly?{...row,id:item.id,cc:item.c[0],reportCountries:item.c,label:'Reported',also:[]}:{...row,also:[]}
+  if(item?.reportedOnly)reported.set(item.id,entry)
+  if(!key){out.push(entry);continue}
   const candidates=groups.get(key)||[]
   const id=row.id||row.item?.id
   const prev=id&&candidates.find(p=>(p.id||p.item?.id)===id&&near(p,row))
   if(prev){prev.also.push(row);continue}
-  const entry={...row,also:[]}
   candidates.push(entry)
   groups.set(key,candidates)
   out.push(entry)
@@ -103,7 +135,7 @@ const near=(a,b)=>Math.abs(Date.parse(a.date)-Date.parse(b.date))<=3*dayMs
 export function foldHeadlines(rows){
  const labels=new Map(),out=[]
  for(const r of rows){
-  if(!r.social||!r.unconfirmed||!r.title.includes(' · ')||r.detail){out.push(r);continue}
+  if(r.item||!r.social||!r.unconfirmed||!r.title.includes(' · ')||r.detail){out.push(r);continue}
   const key=[...reportMarkets(r),r.title].join('|')
   const group=labels.get(key)
   if(group){
@@ -122,7 +154,7 @@ export function foldHeadlines(rows){
 export function socialReports(rows){
  return rows.flatMap(r=>{
   if(r.social)return [r]
-  const sources=r.also.filter(a=>a.social)
+  const sources=(r.also||[]).filter(a=>a.social)
   return sources.length?[{...sources[0],also:sources.slice(1)}]:[]
  })
 }

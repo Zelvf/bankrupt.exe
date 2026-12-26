@@ -1,3 +1,4 @@
+import {initReported,recordReported,reportedSnapshot} from './reported-cases.mjs'
 import {receiveMentions} from './kratos-rank.mjs'
 import {monitoringStats} from './monitoring-stats.mjs'
 import {queueDaily,previewDaily} from './film/daily.mjs'
@@ -40,6 +41,7 @@ export class Desk extends DurableObject{
  constructor(ctx,env){super(ctx,gptEnvironment(env))
  initX(this.sql)
  initLeads(this.sql)
+ initReported(this.sql)
  initTelegram(this.sql)
  enablePublishedLinks(this.sql)
  this.sql.exec('CREATE TABLE IF NOT EXISTS morning(day TEXT PRIMARY KEY,body TEXT);CREATE TABLE IF NOT EXISTS daily_outlook(day TEXT PRIMARY KEY,body TEXT);CREATE TABLE IF NOT EXISTS intelligence(id INTEGER PRIMARY KEY,body TEXT);CREATE TABLE IF NOT EXISTS reports(url TEXT PRIMARY KEY,data TEXT,seen TEXT);CREATE TABLE IF NOT EXISTS revisions(url TEXT,data TEXT,seen TEXT);CREATE TABLE IF NOT EXISTS runs(at TEXT PRIMARY KEY,info TEXT)')}
@@ -161,13 +163,14 @@ export class Desk extends DurableObject{
  async dispatchResearch(){
   await this.armSooner(await deliverResearch(this))
  }
- async researchBatch(items,evidence=[],mentions=[],originals=[]){
+ async researchBatch(items,evidence=[],mentions=[],originals=[],sites=[]){
   let received=false
   const ack=this.ctx.storage.transactionSync(()=>{
    activate(this.sql)
    received=receiveReports(this.sql,evidence)
    const ids=queueAlerts(this.sql,items)
    receiveMentions(this.sql,mentions)
+   if(sites.length&&recordReported(this.sql,sites))this.publicCache=null
    if(originals.length)queueAlerts(this.sql,originals,Date.now(),true)
    for(const item of items)if(item&&!item.access&&ids.includes(item.gid))xSignal(this.sql,item)
    return ids
@@ -180,7 +183,7 @@ export class Desk extends DurableObject{
      WHERE NOT EXISTS(SELECT 1 FROM news_x WHERE incident='social:'||u.gid OR source='post:'||u.post) LIMIT 1`).toArray().length)
    await this.armSooner(Date.now()+1)
   const status=telegramStatus(this)
-  return {ack,received,mentions:true,privateReady:!!status.configured,groupReady:!!status.group}
+  return {ack,received,mentions:true,sites:true,privateReady:!!status.configured,groupReady:!!status.group}
  }
  async pairTelegramGroup(){return pairBankrupt(this)}
  async xMonitor(){return tick(this)}
@@ -188,14 +191,21 @@ export class Desk extends DurableObject{
  snapshotData(){
  return this.cache??=JSON.parse(this.sql.exec('select body from intelligence order by id').toArray().map(x=>x.body).join('')||'null')
  }
+ // Keep the publication/verification snapshot unchanged. Invalidate on
+ // either an incoming website report or an updated intelligence snapshot.
+ publicSnapshot(){
+  const base=this.snapshotData()
+  if(!this.publicCache||this.publicCache.base!==base)this.publicCache={base,value:reportedSnapshot(this.sql,base)}
+  return this.publicCache.value
+ }
  limit=limiter()
  async library(ip,query){
   if(!this.limit('read'+ip,60))return Response.json({error:'Rate limit reached'},{status:429,headers:{'Access-Control-Allow-Origin':'*'}})
-  return researchResponse(this.snapshotData(),new URL(query))
+  return researchResponse(this.publicSnapshot(),new URL(query))
  }
  async publicData(ip,query){
  if(!this.limit('read'+ip,60))return {error:'Rate limit reached',status:429}
- const d=this.snapshotData()
+ const d=this.publicSnapshot()
  if(!d)return {error:'Snapshot unavailable',status:503}
  return apiResponse(feedRows(d),new URL(query),d.created)
  }
@@ -210,7 +220,7 @@ export class Desk extends DurableObject{
  async report(ip,ids){
  if(!this.env.VIDEO_ASTRA||this.env.REPORT_AI!=='on')return {status:503}
  if(!this.limit('chat'+ip,4)||!this.limit('pdf'+ip,2))return {status:429}
- const rows=new Map([...archiveFacts,...feedRows(this.snapshotData())].map(r=>[r.id,r]))
+ const rows=new Map([...archiveFacts,...feedRows(this.publicSnapshot())].map(r=>[r.id,r]))
  const selected=ids.map(id=>rows.get(id))
  if(selected.some(r=>!r))return {status:400}
  const answer=await summarize(this.env.VIDEO_ASTRA,selected)
@@ -225,7 +235,7 @@ export class Desk extends DurableObject{
  if(forecast.reason)return {forecast}
  body=explanationRequest(forecast)
  }else{
- const rows=new Map([...archiveFacts,...feedRows(this.snapshotData())].map(r=>[r.id,r]))
+ const rows=new Map([...archiveFacts,...feedRows(this.publicSnapshot())].map(r=>[r.id,r]))
  const selected=ids.map(id=>rows.get(id)).filter(Boolean)
  if(!selected.length)return {status:400}
  body=requestFor(q,previous,selected).body
@@ -250,7 +260,7 @@ export class Desk extends DurableObject{
  }
  async read(compact=false,previous=''){
  const serviceSignals=this.env.GNEWS_API_KEY?serviceWatch(this.sql):[]
- const intel=this.snapshotData()
+ const intel=this.publicSnapshot()
  const runs=this.sql.exec('select info from runs order by at desc limit 24').toArray().map(r=>JSON.parse(r.info))
  const edition=this.edition??=JSON.parse(this.sql.exec('SELECT body FROM morning ORDER BY day DESC LIMIT 1').toArray()[0]?.body||'null')
  const now=Date.now()
@@ -282,7 +292,7 @@ export class ResearchRelay extends WorkerEntrypoint {
   return client.run(gptModel,request)
  }
  async excludedAuthor(){return desk(this.env).excludedAuthor()}
- async accept(items,evidence=[],mentions=[],originals=[]){return desk(this.env).researchBatch(items,evidence,mentions,originals)}
+ async accept(items,evidence=[],mentions=[],originals=[],sites=[]){return desk(this.env).researchBatch(items,evidence,mentions,originals,sites)}
 }
 export default {async scheduled(c,e){
  const jobs=[desk(e).refresh(new Date(c.scheduledTime).toISOString())]

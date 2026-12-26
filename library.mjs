@@ -15,7 +15,7 @@ function record(r,origin){
   date_basis:r.basis||(r.coverage==='Feed'?'First linked report':'Archive start'),confidence:r.confidence||null,
   reported_group:actor(r)||null,amounts:caseAmounts(r),record_count:r.recordCount||null,customer_count:r.customers||null,
   source_urls,related_x:social(r).map(p=>({url:p.url,label:p.label,context_only:p.context})),
-  incident_url:site+'incident='+id,profile_url:site+'bank='+id,graphic_url:site+'card='+id}
+  incident_url:site+'incident='+id,profile_url:r.reportedOnly?null:site+'bank='+id,graphic_url:site+'card='+id}
 }
 function csv(rows){
  const fields=['id','institution','date','date_basis','coverage','countries','category','confidence','reported_group','record_count','customer_count','amounts','source_urls','related_x','incident_url','profile_url','graphic_url']

@@ -1,3 +1,4 @@
+import {flagPins,mapCountries} from './pins.mjs'
 import {layoutFor} from './layout.mjs'
 // All illustrations are local. Headline text can never create SVG links, fonts or markup.
 import {initWasm,Resvg} from '@resvg/resvg-wasm'
@@ -83,31 +84,16 @@ function worldCard(d){
   const base=outlines.map(([,shape])=>'<path d="'+shape+'" fill="#136044" stroke="#58bc8d" stroke-width="1"/>').join('')
   atlasLayer={grid,base,outlines}
  }
- const ids=new Set(d.codes.map(cc=>countries[cc][2]))
- const names=d.codes.map(cc=>countries[cc][0])
+ const codes=mapCountries(d.codes)
+ const ids=new Set(codes.map(cc=>countries[cc][2]).filter(Boolean))
+ const names=codes.map(cc=>countries[cc][0])
  let map=atlasLayer.grid+atlasLayer.base
- for(const [id,shape] of atlasLayer.outlines)if(ids.has(id))
-  map+='<path d="'+shape+'" fill="#61ff89" stroke="#dcffde" stroke-width="2"/>'
- const dots=d.codes.map(cc=>projection([countries[cc][4],countries[cc][3]])),badges=[]
- for(const cc of d.codes){
-  const [name,,,lat,lon]=countries[cc],[x,y]=projection([lon,lat])
-  map+=circle(x,y,46,'#5dff9533')+circle(x,y,27,'none','#78ffac',2)+circle(x,y,13,'#011c14',paper,3)+circle(x,y,5,'#71ff8e')
-  // Pick an unoccupied label position without hiding a nearby country's marker.
-  if(d.codes.length<=7){
-   const side=x>1270?-1:1,up=y<285?1:-1
-   for(const [h,v] of [[1,1],[-1,-1],[1,-1],[-1,1],[0,1.55],[0,-1.55],[1.5,0],[-1.5,0]]){
-    const bx=x+side*h*96,by=y+up*v*64
-    if(bx<637||bx>1506||by<162||by>646||
-      dots.some(([a,b])=>Math.abs(a-bx)<70&&Math.abs(b-by)<47)||
-      badges.some(([a,b])=>Math.abs(a-bx)<95&&Math.abs(b-by)<55))continue
-    badges.push([bx,by])
-    const k=28/Math.hypot(bx-x,by-y)
-    map+=line(x+k*(bx-x),y+k*(by-y),bx,by,paper,2)+rect(bx-40,by-21,80,42,'#78ffa7')+mono(cc,bx,by+9,26,'#001810',72,'middle')
-    break
-   }
-  }
+ for(const [id,shape] of atlasLayer.outlines)if(ids.has(id)){
+  map+='<path d="'+shape+'" fill="none" stroke="#3eec9a" stroke-width="7" opacity=".24"/>'
+  map+='<path d="'+shape+'" fill="#57ff9e" stroke="#d0ffdf" stroke-width="1.7"/>'
  }
- const legend=names.length>5?d.codes.join('  /  '):names.join('  /  ')
+ map+=flagPins(codes,projection)
+ const legend=names.length>12?names.length+' countries and territories':names.length>5?codes.join('  /  '):names.join('  /  ')
  return rect(0,0,1600,800,'#020e0c')+'<g opacity=".42">'+circle(1080,397,652,'url(#halo)')+rect(0,0,1600,800,'url(#dots)')+'</g>'+
   brand(54,43,mint)+mono(d.dateOnly?d.stamp.slice(0,10):d.stamp+' UTC',1544,78,23,paper,440,'end')+line(55,126,1545,126)+
   rect(55,191,11,20,'#6fff92')+mono(d.label.toUpperCase(),82,210,21,mint,500)+
