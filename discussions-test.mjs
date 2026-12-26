@@ -28,8 +28,8 @@ globalThis.fetch=async(url,opts)=>{
  const body=JSON.parse(opts.body)
  if(url==='https://api.openai.com/v1/responses'){
   assert.equal(opts.headers.Authorization,'Bearer mock')
-  assert.equal(body.model,'gpt-6.2-sol')
-  assert.equal(body.reasoning.effort,'max')
+  assert.equal(body.model,'gpt-5.4-mini')
+  assert.equal(body.reasoning.effort,'none')
   assert.equal(body.service_tier,'default')
   assert.ok(body.max_output_tokens>=1536&&body.max_output_tokens<=4096)
   const write=body.text.format.name==='discussion_writer'

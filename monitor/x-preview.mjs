@@ -27,7 +27,7 @@ function inbox(m){
   (m.unlimited?'':'<div class="meter"><div style="width:'+usage+'%"></div></div>')+
   '<div class="meta">'+m.rules+' filters · Originals and quotes · '+(m.heartbeat?'Last signal '+when(m.heartbeat):'Checking connection')+' · Telegram '+esc(m.relay||'waiting')+'</div>'+
   (m.recovery?'<div class="meta">Catch-up '+esc(m.recovery.state)+' · '+m.recovery.used+(m.unlimited?'':' / '+m.recovery.limit)+' reads · '+m.recovery.matched+' new candidates · '+m.recovery.windows+' intervals queued · '+m.recovery.blocked+' excluded · Account ID check '+(m.ownerGuard?'ready':'waiting')+'</div>':'')+
-  (ai?'<div class="meta">GPT-6.2 Sol · Max · Queue totals · '+ai.reviewed+' checked · '+ai.selected+' selected · '+ai.held+' held · '+ai.failures+' unavailable · '+ai.pending+' pending</div>':'')+
+  (ai?'<div class="meta">GPT-5.4 mini · Queue totals · '+ai.reviewed+' checked · '+ai.selected+' selected · '+ai.held+' held · '+ai.failures+' unavailable · '+ai.pending+' pending</div>':'')+
   (m.locked?'Live reads locked. '+(m.credentialReady?'App credential stored. ':'')+'Monitoring stopped.':m.unlimited?'Continuous monitoring · No app read limit.':m.continuous?'No time limit · Stops at '+m.cap+' total deliveries.':m.cap?'Stop after '+m.cap+' deliveries or '+when(m.until):'No active monitoring window.')+
   ' Similar reports are grouped. X bills delivered posts before local filtering.</aside>'+
   watch+(entries.length?'<section>'+entries.join('')+'</section>':'<p class="intro">No qualifying leads yet. New findings will appear here automatically while monitoring is active.</p>')

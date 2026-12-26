@@ -29,9 +29,9 @@ try{
  assert.equal(received.init.redirect,'manual')
  assert.equal(received.init.headers.Authorization,'Bearer '+key)
  assert.ok(received.init.signal instanceof AbortSignal)
- assert.equal(gptModel,'gpt-6.2-sol')
+ assert.equal(gptModel,'gpt-5.4-mini')
  assert.deepEqual(received.body,{model:gptModel,store:false,service_tier:'default',instructions:input.messages[0].content,
-  input:input.messages[1].content,reasoning:{effort:'max'},max_output_tokens:512+2048})
+  input:input.messages[1].content,reasoning:{effort:'none'},max_output_tokens:512})
  const draft={label:'alert',reason:'attribution',text:'A bank reportedly paused transfers following an attempted cyberattack.'}
  result=envelope(JSON.stringify(draft))
  const composed=await compose(ai,{data:{text:source}},'INCIDENT')
@@ -43,7 +43,7 @@ try{
  const before=calls
  for(const bad of [undefined,{...input,messages:[]},{...input,stream:true},
   {...input,messages:input.messages.slice().reverse()},{...input,max_tokens:Infinity},{...input,timeoutMs:60001}]){
-  await assert.rejects(ai.run(gptModel,bad),/Invalid Sol request/)
+  await assert.rejects(ai.run(gptModel,bad),/Invalid GPT request/)
  }
  assert.equal(calls,before)
  const ok=envelope('INCIDENT')
@@ -57,14 +57,14 @@ try{
  ]){
   const start=calls
   result=broken
-  await assert.rejects(ai.run(gptModel,input),error=>error.message.includes('Sol')&&!error.message.includes(source)&&!error.message.includes(key))
+  await assert.rejects(ai.run(gptModel,input),error=>error.message.includes('GPT')&&!error.message.includes(source)&&!error.message.includes(key))
   assert.equal(calls,start+1)
  }
  result=init=>new Promise((_,fail)=>{
   const timer=setTimeout(()=>fail(Error('late')),1600)
   init.signal.addEventListener('abort',()=>{clearTimeout(timer);fail(Error('timeout'))},{once:true})
  })
- await assert.rejects(ai.run(gptModel,{...input,timeoutMs:1000}),/Sol request failed/)
+ await assert.rejects(ai.run(gptModel,{...input,timeoutMs:1000}),/GPT request failed/)
  assert.equal(received.init.signal.aborted,true)
- console.log('Sol routing, model isolation, review, drafting, usage, redaction, timeouts and failure handling passed with mocked requests.')
+ console.log('GPT routing, model isolation, review, drafting, usage, redaction, timeouts and failure handling passed with mocked requests.')
 }finally{globalThis.fetch=original}

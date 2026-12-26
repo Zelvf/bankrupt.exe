@@ -50,7 +50,7 @@ assert.equal(review({response:'HOLD'},item),null)
 let calls=0
 const ai={run:async(model,req)=>{
  calls++
- assert.equal(model,'gpt-6.2-sol')
+ assert.equal(model,'gpt-5.4-mini')
  return JSON.parse(req.messages[1].content).lang==='es'?answer():answer({name:'Nube Bank',bank:'Nube Bank',text:'Nube Bank has confirmed a cyberattack on its mobile app.'})
 }}
 await Promise.all([editNews(sql,ai,now),editNews(sql,ai,now)])

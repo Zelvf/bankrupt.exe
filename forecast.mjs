@@ -106,7 +106,7 @@ export function dailyForecast(sql,intel,now=Date.now()){
 }
 
 export function explanationRequest({incidentIds,history,...projection}){
- return {model:gptModel,service_tier:'default',store:false,reasoning:{effort:'max'},max_output_tokens:2048,
+ return {model:gptModel,service_tier:'default',store:false,reasoning:{effort:'none'},max_output_tokens:2048,
   instructions:'Explain this provisional worldwide forecast of distinct bank incidents first reported in the feed. Use only the supplied aggregate figures. In 75 words or fewer, explain today’s daily rate and the independently estimated seven-day total from today through the end date. Use only the supplied daily and estimate numbers. The default is a seven-day average. Recent uses exponential weighting, weekday blends matching weekdays with the last week, and fortnight uses two weeks. Describe daily concentration and how gaps or delays can change it. The dates are UTC. Active means a feed article appeared that day. Omission scenarios rescale six days to seven and are sensitivity checks only. Do not present them as bounds. Avoid probabilities, named targets, attack predictions, threat advice, or accuracy claims. Do not infer causes.',
   input:JSON.stringify(projection)}
 }

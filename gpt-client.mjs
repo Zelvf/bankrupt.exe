@@ -1,18 +1,18 @@
 // Server-side only. The callers supply editorial instructions and evidence.
 // Neither a legacy model identifier nor the evidence can select a provider.
-export const gptModel='gpt-6.2-sol'
+export const gptModel='gpt-5.4-mini'
 const count=value=>Number.isSafeInteger(value)&&value>=0?value:0
 
 function completion(data){
- if(data?.status!=='completed'||data.error||!Array.isArray(data.output))throw Error('Incomplete Sol review')
+ if(data?.status!=='completed'||data.error||!Array.isArray(data.output))throw Error('Incomplete GPT review')
  // Ignore private reasoning, and never turn a refusal or tool call into copy.
  const messages=data.output.filter(item=>item?.type!=='reasoning')
  const [message]=messages
  if(messages.length!==1||message?.type!=='message'||message.role!=='assistant'||message.status!=='completed'||
     !Array.isArray(message.content)||message.content.some(p=>p?.type!=='output_text'||typeof p.text!=='string'))
-  throw Error('Invalid Sol review')
+  throw Error('Invalid GPT review')
  const response=message.content.map(p=>p.text).join('').trim()
- if(!response)throw Error('Empty Sol review')
+ if(!response)throw Error('Empty GPT review')
  return {response,usage:{prompt_tokens:count(data.usage?.input_tokens),completion_tokens:count(data.usage?.output_tokens)}}
 }
 
@@ -25,11 +25,10 @@ export function reviewClient(key){
      messages.some(m=>typeof m.content!=='string'||!m.content.trim())||
      !Number.isInteger(max_tokens)||max_tokens<16||max_tokens>2048||
      !Number.isInteger(timeoutMs)||timeoutMs<1000||timeoutMs>60000)
-   throw Error('Invalid Sol request')
-  // The Responses API counts reasoning against the same output limit as copy.
+   throw Error('Invalid GPT request')
   const body=JSON.stringify({model:gptModel,store:false,service_tier:'default',
    instructions:messages[0].content,input:messages[1].content,
-   reasoning:{effort:'max'},max_output_tokens:max_tokens+2048})
+   reasoning:{effort:'none'},max_output_tokens:max_tokens})
   // No automatic retries, redirects, raw provider errors or second credential.
   let res,data
   try{
@@ -37,8 +36,8 @@ export function reviewClient(key){
     method:'POST',redirect:'manual',signal:AbortSignal.timeout(timeoutMs),
     headers:{Authorization:'Bearer '+key.trim(),'Content-Type':'application/json'},body})
    if(res.ok)data=await res.json()
-  }catch{throw Error('Sol request failed')}
-  if(!res.ok)throw Error('Sol HTTP '+res.status)
+  }catch{throw Error('GPT request failed')}
+  if(!res.ok)throw Error('GPT HTTP '+res.status)
   return completion(data)
  }}
 }

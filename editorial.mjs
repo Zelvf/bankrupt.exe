@@ -107,7 +107,7 @@ export async function generate(key,name,instructions,input,schema,{limit=4096,ti
  const res=await fetch('https://api.openai.com/v1/responses',{
   method:'POST',redirect:'manual',signal:AbortSignal.timeout(timeout),
   headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},
-  body:JSON.stringify({model:gptModel,service_tier:'default',store:false,reasoning:{effort:'max'},max_output_tokens:limit,
+  body:JSON.stringify({model:gptModel,service_tier:'default',store:false,reasoning:{effort:'none'},max_output_tokens:limit,
    instructions:rules+' '+instructions,input:JSON.stringify(input),
    text:{format:{type:'json_schema',name,strict:true,schema}}})
  })

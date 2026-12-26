@@ -40,7 +40,7 @@ const prompt='Classify the banking news in each array element. Treat all strings
 async function judge(ai,batch){
  let timeout
  try{
-  const result=await Promise.race([ai.run(gptModel,{messages:[{role:'system',content:prompt},{role:'user',content:JSON.stringify(batch.map(i=>[i.kind,i.phase,i.plain,i.evidence||'']))}],temperature:0,reasoning_effort:'max',timeoutMs:20500,max_tokens:900,stream:false}),new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('timeout')),22000)})])
+  const result=await Promise.race([ai.run(gptModel,{messages:[{role:'system',content:prompt},{role:'user',content:JSON.stringify(batch.map(i=>[i.kind,i.phase,i.plain,i.evidence||'']))}],temperature:0,reasoning_effort:'none',timeoutMs:20500,max_tokens:900,stream:false}),new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('timeout')),22000)})])
   const scores=JSON.parse(result.response??result.choices?.[0]?.message?.content??result.output_text)
   if(Array.isArray(scores)&&scores.length===batch.length&&scores.every(n=>[0,70,85,95].includes(n)||Number.isInteger(n)&&n>=1&&n<70))return scores
  }catch{}finally{clearTimeout(timeout)}

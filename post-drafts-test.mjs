@@ -48,8 +48,8 @@ globalThis.fetch=async(url,options)=>{
  }
  assert.equal(url,'https://api.openai.com/v1/responses')
  assert.equal(options.redirect,'manual')
- assert.equal(payload.model,'gpt-6.2-sol')
- assert.equal(payload.reasoning.effort,'max')
+ assert.equal(payload.model,'gpt-5.4-mini')
+ assert.equal(payload.reasoning.effort,'none')
  assert.equal(payload.service_tier,'default')
  assert.ok(payload.max_output_tokens>=1536&&payload.max_output_tokens<=4096)
  assert.equal(payload.store,false)

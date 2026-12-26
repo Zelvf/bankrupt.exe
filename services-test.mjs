@@ -37,9 +37,9 @@ assert.equal(ledger([{id:'E842'},{id:'E1144'}]).stolen.USD,94500000)
 assert.equal(requestFor('What happened?','',[r]).body.store,false)
 const body=JSON.stringify({q:'What happened?',ids:[r.id]})
 const opts={method:'POST',body,headers:{Origin:'https://example.org','Content-Type':'application/json','Content-Length':String(body.length)}}
-function assertSol(payload){
- assert.equal(payload.model,'gpt-6.2-sol')
- assert.equal(payload.reasoning.effort,'max')
+function assertMini(payload){
+ assert.equal(payload.model,'gpt-5.4-mini')
+ assert.equal(payload.reasoning.effort,'none')
  assert.equal(payload.service_tier,'default')
  assert.ok(payload.max_output_tokens>=1536&&payload.max_output_tokens<=4096)
  assert.equal(payload.store,false)
@@ -49,7 +49,7 @@ globalThis.fetch=async(url,request)=>{
  assert.equal(request.headers.Authorization,'Bearer simulated')
  assert.equal(url,'https://api.openai.com/v1/responses')
  const payload=JSON.parse(request.body)
- assertSol(payload)
+ assertMini(payload)
  assert.equal(JSON.parse(payload.input).evidence[0].bank,'Belize Bank')
  prompts++
  return Response.json({status:'completed',output:[{content:[{type:'output_text',text:'Example [1]'}]}]})
@@ -76,7 +76,7 @@ for(let n=1;n<=7;n++){
 globalThis.fetch=async(url,request)=>{
  assert.equal(request.headers.Authorization,'Bearer simulated')
  const payload=JSON.parse(request.body)
- assertSol(payload)
+ assertMini(payload)
  assert.equal(JSON.parse(payload.input).estimate,7)
  assert.doesNotMatch(payload.input,/Belize|9999|Forecast next week/)
  prompts++
@@ -105,7 +105,7 @@ assert.equal((await askPDF([])).status,400)
 globalThis.fetch=async(url,request)=>{
  assert.equal(request.headers.Authorization,'Bearer simulated')
  const payload=JSON.parse(request.body)
- assertSol(payload)
+ assertMini(payload)
  assert.doesNotMatch(payload.input,/unauthorized/)
  assert.equal(JSON.parse(payload.input).evidence[0].bank,'Belize Bank')
  return Response.json({status:'completed',output:[{content:[{type:'output_text',text:'Test analysis [1]'}]}]})
@@ -134,7 +134,7 @@ console.log('PDF generation gates, input limits and simulated analysis checks pa
   assert.equal(url,'https://api.openai.com/v1/responses')
   const body=JSON.parse(req.body)
   calls.push(body.model)
-  assert.equal(body.reasoning.effort,'max')
+  assert.equal(body.reasoning.effort,body.model==='gpt-6.3-astra'?'max':'none')
   assert.equal(body.store,false)
   const text=body.model==='gpt-6.3-astra'?example:'NOTICE'
   return Response.json({status:'completed',output:[{type:'message',status:'completed',role:'assistant',content:[{type:'output_text',text}]}]})
@@ -148,6 +148,6 @@ console.log('PDF generation gates, input limits and simulated analysis checks pa
  const missing={AI:old,OPENAI_API_KEY:'idle'}
  assert.equal(gptEnvironment(missing).AI,undefined)
  await assert.rejects(new ResearchRelay({},missing).reviewPost(request),/Review unavailable/)
- assert.deepEqual(calls,['gpt-6.2-sol','gpt-6.2-sol','gpt-6.3-astra'])
- console.log('Kratos and news use Sol Max. Film planning retains Astra Max. The legacy key stays idle.')
+ assert.deepEqual(calls,['gpt-5.4-mini','gpt-5.4-mini','gpt-6.3-astra'])
+ console.log('Kratos and news use GPT-5.4 mini. Film planning retains Astra Max. The legacy key stays idle.')
 }

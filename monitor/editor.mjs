@@ -66,7 +66,7 @@ export async function compose(ai,packet,decision,now=Date.now()){
  for(let attempt=0;attempt<2;attempt++){
   let timer
   try{
-   const res=await Promise.race([ai.run(model,{messages:[{role:'system',content:(financialDecision(decision)?instructions.replace('label, reason and text','label, reason, text and company'):instructions)+' '+style+(leakReport?' Describe only the reported allegation. Include "reportedly". Omit quantities, seller identifiers, prices, contact details, offers and links. Never infer a confirmed breach.':'')+(attempt?' Rewrite in fewer than 165 characters. Use fresh phrasing, no numbers, and include explicit attribution.':'')},{role:'user',content:JSON.stringify({decision,officialBank:official||null,post})}],reasoning_effort:'max',timeoutMs:28500,temperature:0.1,max_tokens:850,stream:false}),
+   const res=await Promise.race([ai.run(model,{messages:[{role:'system',content:(financialDecision(decision)?instructions.replace('label, reason and text','label, reason, text and company'):instructions)+' '+style+(leakReport?' Describe only the reported allegation. Include "reportedly". Omit quantities, seller identifiers, prices, contact details, offers and links. Never infer a confirmed breach.':'')+(attempt?' Rewrite in fewer than 165 characters. Use fresh phrasing, no numbers, and include explicit attribution.':'')},{role:'user',content:JSON.stringify({decision,officialBank:official||null,post})}],reasoning_effort:'none',timeoutMs:28500,temperature:0.1,max_tokens:850,stream:false}),
     new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('timeout')),30000)})])
    input+=Number(res.usage?.prompt_tokens)||0
    output+=Number(res.usage?.completion_tokens)||0

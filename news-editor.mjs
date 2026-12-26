@@ -13,7 +13,7 @@ One exception to HOLD, for publication only. If a fresh news article explicitly 
 
 export function request({title,summary,source,date,lang}){
  return {messages:[{role:'system',content:policy},{role:'user',content:JSON.stringify({title,summary,source,date,lang})}],
-  temperature:0,reasoning_effort:'max',max_tokens:850,stream:false}
+  temperature:0,reasoning_effort:'none',max_tokens:850,stream:false}
 }
 const norm=s=>s.normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')
 const aliases=new Map(banks.flatMap(([org,,...other])=>[org,...other].map(s=>[norm(s),norm(org)])))
