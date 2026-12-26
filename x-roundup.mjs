@@ -6,7 +6,7 @@ import {formatDraft} from './draft-format.mjs'
 
 export const boundary=now=>Math.floor(now/gap)*gap
 export const inWindow=(stamp,end)=>stamp>=end-gap&&stamp<end
-export const separate=i=>i.urgent||i.phase==='discussion'
+export const separate=i=>i.urgent||i.quiet||i.phase==='history'||i.phase==='discussion'
 
 // Only edited, attributed article copy may replace the short category template.
 // Never print raw article titles, social posts or model-supplied links.
@@ -70,7 +70,7 @@ function lead(group,lines,codes){
  const parts=Object.keys(labels).filter(k=>types.has(k)).map(k=>labels[k][Number(types.get(k)>1)])
  const last=parts.pop()
  const topics=parts.length?parts.join(', ')+' and '+last:last
- const prefix='🚨 BREAKING: '
+ const prefix=group.every(({item})=>['scope','restored','correction'].includes(item.phase))?'🚨 UPDATE: ':'🚨 BREAKING: '
  if(definite&&banks&&codes.size>1)return prefix+'Banks'+where+' hit by '+topics+'.'
  if(types.size===1&&types.has('updates'))return prefix+'Financial news'+where+'.'
  if(types.size>1)return prefix+'Reports of '+topics+where+'.'
@@ -79,6 +79,7 @@ function lead(group,lines,codes){
 }
 export function single({item,text},turn=0,closing){
  if(item.phase==='discussion')return discussion(item)
+ if(item.phase==='history')return ['🏦 FROM THE ARCHIVE: '+item.year+' · '+item.archiveTitle.toUpperCase(),item.plain,item.closing,item.source].join('\n\n')
  const line=entry(text,item)
  const [body,source]=line.split(/\n(?=https:\/\/)/)
  const {title,question}=impact(body,turn)

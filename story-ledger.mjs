@@ -14,7 +14,7 @@ export function initStories(sql,now=Date.now()){
   FROM news_x n JOIN wire_log w USING(incident)
   LEFT JOIN daily_copy d USING(incident)
   LEFT JOIN alert_copy c ON n.incident='social:'||c.gid
-  WHERE n.state IN ('sent','uncertain','rendering') AND n.attempted>? AND w.phase!='recap'
+  WHERE n.state IN ('sent','uncertain','rendering') AND n.attempted>? AND w.phase NOT IN ('recap','history')
    AND NOT EXISTS(SELECT 1 FROM posted_topics WHERE id='event:'||n.incident)`,now-14*DAY).toArray()
  for(const r of rows){
   const topic=publicationTopic(r.copy||JSON.parse(r.terms).join(' '),{phase:r.phase,bank:r.bank||r.subject})

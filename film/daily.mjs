@@ -126,6 +126,15 @@ export function previewDaily(desk,current=false,now=Date.now()){
  const brief=dailyBrief(desk.sql,end,desk.snapshotData?.())
  return {date:iso(end-DAY).slice(0,10),caption:brief?.caption||'',stories:brief?.art.stories||0}
 }
+// The video worker starts two minutes after midnight. Do not let an
+// evergreen post take its slot while a major recap is waiting to be claimed.
+export function recapPending(desk,now,since){
+ const {sql,env}=desk,end=midnight(now)
+ if(!allowed(env)||since>=end||now>=end+2*HOUR)return false
+ const start=one(sql,'SELECT stamp FROM daily_start WHERE id=1')
+ if(!start||start.stamp>=end||one(sql,'SELECT 1 FROM news_x WHERE incident=?','recap:'+iso(end-DAY).slice(0,10)))return false
+ return !!dailyBrief(sql,end,desk.snapshotData?.())
+}
 export async function queueDaily(desk,now,correction){
  const {sql,env}=desk
  if(!allowed(env))return

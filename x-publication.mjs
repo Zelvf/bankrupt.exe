@@ -1,9 +1,10 @@
+import {archiveCandidates} from './x-history.mjs'
 import {closingPair} from './x-impact.mjs'
 import {boundary,inWindow,roundup,single,separate} from './x-roundup.mjs'
 import {selective,available,rankNews,headline,gap} from './x-priority.mjs'
 import {storyArt} from './art/story.mjs'
-import {initDiscussions,discussionStatus,discussionCandidates,scheduledDiscussions} from './discussions.mjs'
-import {remember,dailyStatus} from './film/daily.mjs'
+import {initDiscussions,discussionStatus,discussionCandidates,scheduledDiscussions,quietDiscussions} from './discussions.mjs'
+import {remember,dailyStatus,recapPending} from './film/daily.mjs'
 // Only the scheduled Desk calls this publisher. The owner control never takes
 // draft text, an account ID, a source URL, or a backdated activation time.
 import {prioritizeFilms} from './film/plan.mjs'
@@ -33,6 +34,7 @@ export function initPublication(sql){
   CREATE TABLE IF NOT EXISTS wire_log (
     incident TEXT PRIMARY KEY,subject TEXT,phase TEXT,kind TEXT,stamp INTEGER,terms TEXT);
   CREATE INDEX IF NOT EXISTS wire_event ON wire_log(subject,phase);
+  CREATE TABLE IF NOT EXISTS quiet_start(id INTEGER PRIMARY KEY,started INTEGER);
   CREATE TABLE IF NOT EXISTS wire_health(id INTEGER PRIMARY KEY,started INTEGER,checked INTEGER,result TEXT,eligible INTEGER);
   INSERT OR IGNORE INTO wire_health VALUES(1,0,0,'Waiting for cron',0)`)
 }
@@ -55,11 +57,11 @@ export function publicationStatus(sql,env){
  const check=one(sql,'SELECT started,checked,result,eligible FROM wire_health WHERE id=1')
  const slot=one(sql,"SELECT created,state,json_extract(body,'$.style') style,json_extract(body,'$.expires') expires, json_extract(body,'$.topic')=subject sameTopic FROM editorial_jobs WHERE kind='two-hour' ORDER BY created DESC LIMIT 1")
  const byKind=sql.exec("SELECT kind,count(*) n FROM wire_log JOIN news_x USING(incident) WHERE state='sent' AND incident NOT IN (SELECT incident FROM x_members) GROUP BY kind").toArray()
- const ranking=selective(env)&&one(sql,"SELECT 1 FROM sqlite_master WHERE name='x_scores'")?one(sql,"SELECT count(*) cached,sum(reviewed) reviewed,sum(score>=70) selected FROM x_scores"):null
+ const ranking=selective(env)&&one(sql,"SELECT 1 FROM sqlite_master WHERE name='x_scores'")?one(sql,"SELECT count(*) cached,sum(reviewed) reviewed,sum(score>=70) selected,sum(score BETWEEN 55 AND 69) secondary FROM x_scores"):null
  const exhausted=maxAttempts!==null&&stats.attempts>=maxAttempts
  const earlyArticles=one(sql,`SELECT count(*) attempted,coalesce(sum(state='sent'),0) sent
   FROM news_x WHERE incident LIKE 'article:%'`)
- return {policy:selective(env)?{ranking,roundupFormat:"global-breaking",impactQuestions:true,roundupMinutes:30,recapMinimum:85,images:"world-map",spacingMinutes:30,incidentVideos:2,recaps:1,ai:!!env.AI}:null,discussions:discussionStatus(sql,env,!!s?.enabled&&!exhausted),check,slot,byKind,earlyArticles,daily:dailyStatus(sql,env||{}),movies:movieStatus(sql,env),unlimited:maxAttempts===null,enabled:!!s?.enabled&&!exhausted,since:s?.since||null,reason:exhausted?'Existing credit allowance reached':s?.reason||null,...stats,limit:maxAttempts,last:last||null}
+ return {policy:selective(env)?{ranking,roundupFormat:"global-breaking",impactQuestions:true,roundupMinutes:30,quietMinimum:55,quietArchive:true,quietDiscussion:true,recapMinimum:85,images:"world-map",spacingMinutes:30,incidentVideos:2,recaps:1,ai:!!env.AI}:null,discussions:discussionStatus(sql,env,!!s?.enabled&&!exhausted),check,slot,byKind,earlyArticles,daily:dailyStatus(sql,env||{}),movies:movieStatus(sql,env),unlimited:maxAttempts===null,enabled:!!s?.enabled&&!exhausted,since:s?.since||null,reason:exhausted?'Existing credit allowance reached':s?.reason||null,...stats,limit:maxAttempts,last:last||null}
 }
 export async function controlPublication(desk,enable,now=Date.now()){
  const {sql}=desk
@@ -156,7 +158,7 @@ export async function dispatchNews(desk,now=Date.now(),render){
   const headlines=new Set()
   for(const r of past){
    r.words=JSON.parse(r.terms)
-   if(!['outlook','discussion','national','recap'].includes(r.phase))headlines.add(coreTerms(r.words))
+   if(!['outlook','discussion','national','recap','history'].includes(r.phase))headlines.add(coreTerms(r.words))
   }
   const menu=choices.length?videoMenu(desk,now):null
   if(menu?.length)prioritizeFilms(choices,menu)
@@ -178,37 +180,45 @@ export async function dispatchNews(desk,now=Date.now(),render){
   }
   const index=ordered.size?locationIndex(events.values()):undefined
   const ranked=curated?await rankNews(desk,[...ordered],now):ordered
-  const end=boundary(now),ready=[]
-  for(const item of ranked){
-   if(curated&&!separate(item)&&!inWindow(item.stamp,end))continue
-   if(curated&&!available(sql,now,item.urgent))break
-   const interval=curated&&!item.urgent?gap:60000
-   if(postReference.test(item.plain)||resurfaced(item.plain,now))continue
-   const text=bankPost(curated?headline(item,now):item.text,{cc:item.cc||item.art?.codes?.[0],bank:item.bank,index})
-   if(Array.from(text.replace(/https?:\/\/\S+/g,'x'.repeat(23))).reduce((n,c)=>n+(c.codePointAt(0)<=4351?1:2),0)>280)continue
-   const tokens=terms(item.plain.replace(/^🚨 EARLY REPORT\s+/u,''))
-   const window=item.kind==='insight'?20*3600000:14*DAY
-   if(past.some(r=>r.source===item.source||r.incident===item.incident||
-    (r.subject===item.subject&&r.attempted>now-window&&(r.phase===item.phase||
-     ((item.kind==='article'||r.incident.startsWith('article:'))&&['incident','service'].includes(item.phase)&&['incident','service','scope','restored'].includes(r.phase))||
-     (item.phase==='incident'&&['scope','restored'].includes(r.phase))||
-     (r.phase==='restored'&&item.phase==='service'&&item.stamp<=r.stamp)))||
-    (r.subject===item.subject||item.kind==='insight')&&overlaps(tokens,r.words)))continue
-   const topic=publicationTopic(item.plain,{bank:item.bank||item.subject,phase:item.phase})
-   if(!topic&&!['discussion','outlook','national'].includes(item.phase)){
-    const core=coreTerms(tokens)
-    if(core&&headlines.has(core))continue
+  const end=boundary(now)
+  if(curated)sql.exec('INSERT OR IGNORE INTO quiet_start VALUES(1,?)',now)
+  const prepare=async candidates=>{
+   const ready=[]
+   for(const item of candidates){
+    if(curated&&item.score<70&&item.phase!=='history'&&item.phase!=='discussion'){
+     if(!external(item.source)||!['incident','service','scope','restored'].includes(item.phase))continue
+     item.quiet=true
+    }
+    if(curated&&!item.urgent&&!['discussion','history'].includes(item.phase)&&!inWindow(item.stamp,end))continue
+    if(curated&&!available(sql,now,item.urgent))break
+    const interval=curated&&!item.urgent?gap:60000
+    if(postReference.test(item.plain)||resurfaced(item.plain,now))continue
+    const text=bankPost(curated?headline(item,now):item.text,{cc:item.cc||item.art?.codes?.[0],bank:item.bank,index})
+    if(Array.from(text.replace(/https?:\/\/\S+/g,'x'.repeat(23))).reduce((n,c)=>n+(c.codePointAt(0)<=4351?1:2),0)>280)continue
+    const tokens=terms(item.plain.replace(/^🚨 EARLY REPORT\s+/u,''))
+    const window=item.kind==='insight'?20*3600000:14*DAY
+    if(past.some(r=>r.source===item.source||r.incident===item.incident||
+     (r.subject===item.subject&&r.attempted>now-window&&(r.phase===item.phase||
+      ((item.kind==='article'||r.incident.startsWith('article:'))&&['incident','service'].includes(item.phase)&&['incident','service','scope','restored'].includes(r.phase))||
+      (item.phase==='incident'&&['scope','restored'].includes(r.phase))||
+      (r.phase==='restored'&&item.phase==='service'&&item.stamp<=r.stamp)))||
+     (r.subject===item.subject||item.kind==='insight')&&overlaps(tokens,r.words)))continue
+    const topic=item.phase==='history'?null:publicationTopic(item.plain,{bank:item.bank||item.subject,phase:item.phase})
+    if(!topic&&!['discussion','outlook','national'].includes(item.phase)){
+     const core=coreTerms(tokens)
+     if(core&&headlines.has(core))continue
+    }
+    if(covered(sql,topic,now))continue
+    ready.push({item,text,interval,tokens,window,topic})
    }
-   if(covered(sql,topic,now))continue
-   ready.push({item,text,interval,tokens,window,topic})
+   // Compute every digest before the transaction. Claims and topic records are synchronous.
+   await Promise.all(ready.map(async row=>{
+    const {item}=row
+    row.hashes=await Promise.all([item.text,item.plain,item.original].map(s=>fingerprint(postIdentity(s))))
+   }))
+   return ready
   }
-  if(curated&&!ready.length&&!available(sql,now))return mark('Spacing posts')
-  // Compute every digest before the transaction. Claims and topic records are synchronous.
-  await Promise.all(ready.map(async row=>{
-   const {item}=row
-   row.hashes=await Promise.all([item.text,item.plain,item.original].map(s=>fingerprint(postIdentity(s))))
-  }))
-  const reserve=()=>{
+  const reserve=ready=>{
    const group=[]
    let size=80
    for(const row of ready){
@@ -242,11 +252,27 @@ export async function dispatchNews(desk,now=Date.now(),render){
    }
    return group
   }
-  const group=desk.ctx.storage.transactionSync?desk.ctx.storage.transactionSync(reserve):reserve()
+  const claim=async candidates=>{
+   const ready=await prepare(candidates)
+   if(!ready.length)return []
+   return desk.ctx.storage.transactionSync?desk.ctx.storage.transactionSync(()=>reserve(ready)):reserve(ready)
+  }
+  // Try the next tier only after duplicate, owner and reservation checks.
+  // Never fill a partial window from before the owner enabled publication.
+  let group=await claim(curated?ranked.filter(i=>i.score>=70):ranked)
+  if(curated&&!group.length){
+   if(!available(sql,now))return mark('Spacing posts')
+   if(config.since<=end-gap&&end>=start&&one(sql,'SELECT started FROM quiet_start WHERE id=1').started<=end){
+    if(recapPending(desk,now,config.since))return mark('Waiting for daily recap')
+    group=await claim(ranked.filter(i=>i.score<70))
+    if(!group.length)group=await claim(archiveCandidates(sql,end))
+    if(!group.length)group=await claim(await quietDiscussions(desk,end))
+   }
+  }
   if(group.length){
    const {item,hashes}=group[0]
    let pair
-   if(curated&&item.phase!=='discussion'){
+   if(curated&&item.phase!=='discussion'&&item.phase!=='history'){
     const avoid=sql.exec("SELECT json_extract(body,'$.live') live FROM daily_copy WHERE json_extract(body,'$.live') IS NOT NULL ORDER BY stamp DESC LIMIT 12").toArray().map(r=>r.live)
     pair=await closingPair(desk.env.AI,group.slice(0,6).map(r=>r.item.plain),avoid)
     if(pair)sql.exec("UPDATE daily_copy SET body=json_set(body,'$.live',?,'$.daily',?) WHERE incident=?",pair.live,pair.daily,item.incident)
@@ -255,7 +281,7 @@ export async function dispatchNews(desk,now=Date.now(),render){
    }
    const digest=group.length>1?roundup(group,end,total.n,pair?.live):null
    const text=digest?.text||(curated?single(group[0],total.n,pair?.live):group[0].text)
-   const kind=digest?'roundup ('+group.length+')':item.kind
+   const kind=digest?'roundup ('+group.length+')':(item.quiet?'quiet ':'')+item.kind
    if(curated){
     item.art=digest?.art||storyArt(item,text)
     item.caption=text

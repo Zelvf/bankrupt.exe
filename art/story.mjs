@@ -27,7 +27,7 @@ export function storyArt(item,text){
  const copy=item.plain.split(/\n\nhttps?:/)[0].replace(/^🚨 (?:EARLY REPORT|BREAKING|UPDATE)[^\n]*\n+/u,'').replace(/\p{Regional_Indicator}|🚨/gu,'').trim()
  const headline=item.art?.headline||copy
  if(!headline||/[^\x20-\x7e\u00a0-\u024f’‘“”–—\n]/.test(headline))return
- return {world:true,symbol,layout:0,codes:places(item,text),label:(item.phase==='discussion'?'Discussion':text.startsWith('🚨 BREAKING')?'Breaking':'Update')+'   /   '+topic,
+ return {world:true,symbol,layout:0,codes:places(item,text),label:(item.phase==='history'?'Archive':item.phase==='discussion'?'Discussion':text.startsWith('🚨 BREAKING')?'Breaking':'Update')+'   /   '+topic,
   headline,meta:item.source?.startsWith('https://')?new URL(item.source).hostname.replace(/^www\./,''):'',
-  stamp:new Date(item.stamp).toISOString().slice(0,16).replace('T',' ')}
+  ...(item.phase==='history'?{dateOnly:true,stamp:item.year}:{stamp:new Date(item.stamp).toISOString().slice(0,16).replace('T',' ')})}
 }

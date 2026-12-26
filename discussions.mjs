@@ -165,3 +165,28 @@ export async function discussionCandidates(desk,since,now){
  sql.exec('UPDATE discussion_slots SET body=? WHERE slot=? AND body IS NULL',JSON.stringify(choices),slot)
  return JSON.parse(one(sql,'SELECT body FROM discussion_slots WHERE slot=?',slot).body).filter(matches)
 }
+
+// Independent half-hour prompts must not take a poll slot or reset its rotation.
+// Retain the normal topic and copy checks across both schedules.
+export async function quietDiscussions(desk,slot){
+ const {sql}=desk
+ // Cache one reviewed set per slot. A rejected generation must not trigger
+ // another paid request on every one-minute cron tick.
+ sql.exec('CREATE TABLE IF NOT EXISTS quiet_prompts(slot INTEGER PRIMARY KEY,body TEXT)')
+ const saved=one(sql,'SELECT body FROM quiet_prompts WHERE slot=?',slot)
+ if(saved)return JSON.parse(saved.body)
+ sql.exec("INSERT INTO quiet_prompts VALUES(?,'[]')",slot)
+ sql.exec('DELETE FROM quiet_prompts WHERE slot<?',slot-DAY)
+ const past=history(sql)
+ const choices=backup.filter(([,,options])=>!options).map(args=>candidate(slot,...args))
+  .filter(v=>v&&v.plain.endsWith('?')&&/\bbanks?\b/i.test(v.plain)&&distinct(past,v))
+ if(!choices.length){
+  try{
+   const item=await draft(desk,slot,past,'scenario')
+   if(item&&/\bbanks?\b/i.test(item.plain))choices.push(item)
+  }catch{console.warn('No reviewed quiet discussion available')}
+ }
+ const result=choices.slice(0,4).map(item=>({...item,source:'discussion:quiet:'+slot,score:0,quiet:true}))
+ sql.exec('UPDATE quiet_prompts SET body=? WHERE slot=?',JSON.stringify(result),slot)
+ return result
+}
