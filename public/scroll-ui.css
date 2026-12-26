@@ -194,3 +194,36 @@ body #latest>.line .tool.namedAction{border-radius:10px;color:#b7efd4}
  }
  #observatory :is(.obTile,.obMore,.mixKey):active,#hero #exploreMap:active,.bankPhoto .mapOpen:active{scale:.976}
 }
+
+/* The overview's fixed wire leaves the entire map available for gestures. */
+#scrollCue{
+ flex:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;
+ height:34px;padding:0 12px;margin-right:max(6px,env(safe-area-inset-right));
+ border-radius:18px;border:1px solid #6affb448;color:#a3ffcf;
+ background:linear-gradient(150deg,#265844b3,#0e342acc);
+ box-shadow:inset 0 1px #dcfff025,0 0 14px #42ff970d;
+ white-space:nowrap;font:600 12px Space,sans-serif
+}
+#scrollCue:is(:hover,:focus-visible){color:#ebfff5;border-color:#98ffca;background:#1c4939}
+#scrollCue:focus-visible{outline:2px solid #a3ffcf}
+#scrollCue i{display:grid;align-content:center;height:24px;pointer-events:none}
+#scrollCue svg{grid-area:1/1;stroke-width:2.4;color:#65ffad;transform:translateY(-3px)}
+#scrollCue svg+svg{transform:translateY(3px)}
+#ticker.pastTop #scrollCue,
+body:has(dialog[open],#notifications:popover-open,#hero:is(.war,.expanded),#orbit,:fullscreen) #scrollCue{display:none}
+@media(prefers-reduced-motion:no-preference){
+ #scrollCue svg{animation:showMore 1.8s ease-in-out .45s infinite}
+ #scrollCue svg+svg{animation-delay:.62s}
+ @keyframes showMore{
+  0%,64%,100%{translate:0 -1px;opacity:.66}
+  32%{translate:0 2px;opacity:1;filter:drop-shadow(0 0 3px #80ffbda1)}
+ }
+}
+@media(max-width:690px){
+ #scrollCue{padding:0 8px;font-size:11px;gap:2px}
+ #scrollCue span span,#ticker:not(.pastTop) [data-a=tickerPause] .actionText{display:none}
+}
+@media(max-width:360px){
+ #scrollCue>span{display:none}
+ #scrollCue{width:35px}
+}

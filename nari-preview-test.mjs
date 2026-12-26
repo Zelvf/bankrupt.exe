@@ -22,9 +22,14 @@ const packed=await build({entryPoints:['worker.js'],platform:'node',target:'node
  b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'worker',namespace:'mock'}))
  b.onLoad({filter:/.*/,namespace:'mock'},()=>({contents:'export class WorkerEntrypoint{} export class DurableObject{}'}))
 }}]})
-const {default:production}=await import('data:text/javascript;base64,'+Buffer.from(packed.outputFiles[0].contents).toString('base64'))
+const {default:production,Desk}=await import('data:text/javascript;base64,'+Buffer.from(packed.outputFiles[0].contents).toString('base64'))
 const site='https://bankrupt-nari-map-preview.example.org'
 const origin='https://bankruptdotexe.xyz'
+const live=JSON.parse(readFileSync(new URL('./wrangler.jsonc',import.meta.url)))
+assert.equal(live.name,'bankocalypse')
+assert.deepEqual(live.durable_objects.bindings,[{name:'DB',class_name:'Desk'},{name:'COMMUNITY',class_name:'Community'}])
+assert.deepEqual(live.migrations,[{tag:'v1',new_sqlite_classes:['Desk']},{tag:'v2-community',new_sqlite_classes:['Community']}])
+assert.deepEqual(live.triggers.crons,['* * * * *'])
 const ip='192.0.2.11'
 const secret={Cookie:'visitor=private',Authorization:'Bearer private','X-Owner-Key':'private','X-Forwarded-Host':'private','X-Forwarded-For':'private','CF-Connecting-IP':ip}
 const data={intel:{created:'2026-12-26T05:00:00Z',events:[{id:'one',amount:{estimated:true}}]},
@@ -64,6 +69,22 @@ const post=(path,body,extra={})=>{
 const original=globalThis.fetch
 globalThis.fetch=()=>{throw Error('Unexpected network call')}
 try{
+ // Live viewer traffic is isolated from publishing and the Nari database.
+ const state={snapshotData:()=>data.intel,cachedNews:()=>data.updates}
+ assert.deepEqual(await Desk.prototype.communityFeed.call(state,'initial'),{intel:data.intel,updates:data.updates})
+ assert.deepEqual(await Desk.prototype.communityFeed.call(state,data.intel.created),{updates:data.updates})
+ const binding={COMMUNITY:{getByName:name=>({fetch:(_,options)=>{
+  const {input,admin}=JSON.parse(options.body)
+  return Response.json({name,action:input.action,admin})
+ }})}}
+ const pulse=JSON.stringify({action:'pulse',tab:'review01'})
+ const options={method:'POST',body:pulse,headers:{Origin:origin,'Content-Length':String(pulse.length),'Content-Type':'application/json'}}
+ const visit=await production.fetch(new Request(origin+'/api/community',options),binding)
+ assert.equal(visit.status,200)
+ assert.match(visit.headers.get('Set-Cookie'),/^__Host-bankrupt-community=.*Secure; HttpOnly;/)
+ assert.deepEqual(await visit.json(),{name:'community-v1',action:'pulse',admin:false})
+ assert.equal((await production.fetch(new Request(origin+'/api/community/moderate',options),binding)).status,403)
+ assert.equal((await production.fetch(new Request(origin+'/api/community',{...options,headers:{...options.headers,Origin:site}}),binding)).status,403)
  const response=await get('/api',{'X-Intel':'initial'})
  assert.deepEqual(await response.json(),{...data,chatEnabled:true,reportAI:true})
  assert.equal(response.headers.get('Cache-Control'),'no-store')

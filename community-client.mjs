@@ -95,8 +95,7 @@ export function communityClient({esc,icon,geo,flag,locate,redraw,country}){
   return groups
  }
  function install(){
-  // Only the preview Worker has a community binding.
-  if(!tab||!['bankrupt-nari-map-preview.opensa.workers.dev','localhost','127.0.0.1','[::1]'].includes(location.hostname))return
+  if(!tab||!['bankruptdotexe.xyz','www.bankruptdotexe.xyz','bankocalypse.opensa.workers.dev','bankrupt-nari-map-preview.opensa.workers.dev','localhost','127.0.0.1','[::1]'].includes(location.hostname))return
   const bar=document.createElement('div')
   bar.id='communityBar';bar.hidden=true
   bar.innerHTML='<button id="watchingNow" data-comm="chat" data-hint="Active browsers on this site in the last 50 seconds. Open global chat."></button>'+

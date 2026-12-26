@@ -67,12 +67,16 @@ export class Community{
   this.sql.exec("UPDATE cm_support SET text='',link='' WHERE at<? AND text<>''",Date.now()-7*86400000)
   await this.schedule()
  }
- async loadFeed(){
+ async previewFeed(previous){
   const res=await this.env.PUBLIC_FEED.fetch(new Request(objectName+'/api',{
-   headers:{'X-Intel':this.intel?.created||'initial'},redirect:'error',signal:AbortSignal.timeout(8000)
+   headers:{'X-Intel':previous},redirect:'error',signal:AbortSignal.timeout(8000)
   }))
   if(!res.ok)throw Error('No feed')
-  const data=await res.json()
+  return res.json()
+ }
+ async loadFeed(){
+  const previous=this.intel?.created||'initial'
+  const data=this.env.readFeed?await this.env.readFeed(previous):await this.previewFeed(previous)
   if(data.intel?.events&&data.intel?.articles){
    this.intel=data.intel
    this.directory=communityDirectory([...archive,...(data.intel.history||[]),...data.intel.events])

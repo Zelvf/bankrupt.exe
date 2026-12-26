@@ -698,6 +698,11 @@ function caseReports(){
 function standaloneReports(){
  return mergeCoverage(caseReports(),currentReports(true)).filter(r=>!r.item)
 }
+// Keep the cue outside the globe's wheel and touch surface.
+const wire=$('#ticker')
+function syncScrollCue(){wire.classList.toggle('pastTop',window.scrollY>36)}
+window.addEventListener('scroll',syncScrollCue,{passive:true})
+syncScrollCue()
 let tickerStopped=reduced,tickerKey=''
 function ticker(records,early){
  const items=mergeCoverage(records,early).filter(r=>r.link&&r.bank!==false&&(r.item||r.bank)&&!r.pendingDetails&&!r.collection&&r.title&&!/^Banking ·/.test(r.title)&&Date.now()-Date.parse(r.date)<864e5)
@@ -711,7 +716,9 @@ function ticker(records,early){
  }).join('')||'<span>No bank reports in the last 24 hours for this view.</span>'
  html('#ticker',btn('go:News',icon('Radio',16)+'<span>Bank wire</span>','tickerName')+
   '<div class="tickerWindow"><div class="tickerTrack" style="--travel:'+Math.max(22,items.length*8)+'s"><div>'+strip+'</div><div aria-hidden="true">'+strip.replaceAll('<button ','<button tabindex="-1" ')+'</div></div></div>'+
-  tool('tickerPause',tickerStopped?'Play':'Pause',tickerStopped?'Play headlines':'Pause headlines'))
+  tool('tickerPause',tickerStopped?'Play':'Pause',tickerStopped?'Play headlines':'Pause headlines')+
+  '<button type="button" id="scrollCue" data-a="scrollMore" data-hint="Scroll down to more dashboard data" aria-label="Scroll for more dashboard data">'+
+  '<span>Scroll<span> for more</span></span><i>'+icon('ChevronDown',16)+icon('ChevronDown',16)+'</i></button>')
  $('#ticker').classList.toggle('stopped',tickerStopped)
  $('#ticker').classList.toggle('quiet',!items.length)
 }
@@ -1055,6 +1062,14 @@ document.onclick=e=>{
   if(inReplay)leaveReplay()
   mode=6;send('mode',mode);controls()
   if(a==='showRisk'){$('#middle').scrollIntoView({block:'center'});send('focus','')}
+  return
+ }
+ if(a==='scrollMore'){
+  // On narrow screens the summary and reports follow the map vertically.
+  const next=[$('#summary'),$('#latest'),$('#below')].find(el=>el.getBoundingClientRect().top>=innerHeight*.65)||$('#below')
+  next.tabIndex=-1
+  next.focus({preventScroll:true})
+  next.scrollIntoView({block:'start',behavior:reduced?'instant':'smooth'})
   return
  }
  if(a==='tickerPause'){

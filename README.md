@@ -214,9 +214,9 @@ Run `npm run deploy` to build once and publish the same assets to production and
 
 The preview reads the production public feed through a private service binding. The analyst and PDF requests use the existing public handlers. Preview community requests use a separate SQLite Durable Object, a separate moderation credential and an origin-bound browser cookie. The preview has no production database or publishing credentials. The public website, alerts, incident totals and X publisher do not consume preview submissions.
 
-### Community preview
+## Community
 
-Open Community beside the contract address for reports, chats, alerts and a browser profile. Report an incident opens the form directly. Individual bank popups have bank chat and report shortcuts. Incident pages use a separate discussion per incident. A viewer is a browser session with at least one visible tab seen within the last 50 seconds. One browser can be present in more than one room or bank. Presence is approximate and resets if the preview object restarts. Public names are pseudonyms. Clearing the cookie loses control of your previous profile and submissions.
+Open Community beside the contract address for reports, chats, alerts and a browser profile. Report an incident opens the form directly. Individual bank popups have bank chat and report shortcuts. Incident pages use a separate discussion per incident. A viewer is a browser session with at least one visible tab seen within the last 50 seconds. One browser can be present in more than one room or bank. Presence is approximate and resets if the community object restarts. Public names are pseudonyms. Clearing the cookie loses control of your previous profile and submissions.
 
 Blue country markers show structured community reports for 24 hours. Each browser can contribute once per bank, country and issue during the group window. Select Profile → My reports to edit or delete a contribution. Changing the institution, country or issue moves only that visitor’s contribution. A group with other contributors remains. Notes and submitted links are private and are cleared after seven days. A verified contribution awards the group's originating reporter ten reputation points. Follows create in-app alerts for new discussion messages, changes to reports and new coverage. Visitors can flag messages or remove their own messages.
 
@@ -224,6 +224,8 @@ A second browser can raise the report count. Only matching trusted sources can v
 
 Run `npm run test:community` for the local storage, access and moderation tests. Use `URL=https://bankrupt-nari-map-preview.opensa.workers.dev node community-browser.cjs` for a read-only preview check. Interactive fixtures write only on the local test instance at port 8942.
 
-### Preview moderation
+### Community moderation
 
-Set `COMMUNITY_KEY_FILE` to the private JSON file containing the preview-only `COMMUNITY_ADMIN` secret. Keep this file outside the checkout and outside the public assets directory. Review submissions privately with `node community-owner.mjs queue`. Its output can contain private notes. Use `node community-owner.mjs verify REPORT_ID SOURCE_URL`, `node community-owner.mjs reject REPORT_ID` or `node community-owner.mjs remove MESSAGE_ID` for individual decisions. Only the preview hostname is supported. The moderator secret is never included in the browser bundle.
+Production and preview use separate SQLite objects, cookies and moderation keys. Production reads the public incident snapshot and news updates from Desk. Community submissions stay outside the incident totals and publisher.
+
+Set `COMMUNITY_SITE=production` to manage the live site. The default is `preview`. Set `COMMUNITY_KEY_FILE` to the private JSON file containing that site's `COMMUNITY_ADMIN` secret. Keep this file outside the checkout and outside the public assets directory. Review submissions privately with `node community-owner.mjs queue`. Its output can contain private notes. Use `node community-owner.mjs verify REPORT_ID SOURCE_URL`, `node community-owner.mjs reject REPORT_ID` or `node community-owner.mjs remove MESSAGE_ID` for individual decisions. The moderator secret is never included in the browser bundle.

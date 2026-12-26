@@ -1,5 +1,5 @@
 // All writes go to the isolated local preview running under workerd. The
-// deployed preview smoke test visits pages only and leaves no demo content.
+// deployed site smoke test visits pages only and leaves no demo content.
 const {chromium}=require('playwright')
 const assert=require('node:assert/strict')
 const {mkdirSync}=require('node:fs')
@@ -26,8 +26,24 @@ async function run(browser){
  await snap(a,'community-home')
  const b=await page(390,'Phone')
  await snap(b,'community-mobile')
+ for(const p of [a,b]){
+  const cue=p.locator('#scrollCue')
+  await cue.waitFor({state:'visible'})
+  const animation=()=>cue.locator('svg').first().evaluate(el=>getComputedStyle(el).animationName)
+  assert.equal(await animation(),'none')
+  await p.emulateMedia({reducedMotion:'no-preference'})
+  assert.notEqual(await animation(),'none')
+  await p.emulateMedia({reducedMotion:'reduce'})
+  if(p===a)await cue.press('Enter')
+  else await cue.click()
+  await cue.waitFor({state:'hidden'})
+  assert.ok(await p.evaluate(()=>scrollY>36&&['summary','latest','below'].includes(document.activeElement.id)))
+  await p.evaluate(()=>scrollTo({top:0,behavior:'instant'}))
+  await cue.waitFor({state:'visible'})
+ }
  await a.click('#openCommunity')
  await a.waitForSelector('#cpResults')
+ assert.equal(await a.locator('#scrollCue').isVisible(),false)
  await snap(a,'community-reports')
  await b.click('#submitCommunity')
  await b.waitForSelector('#communityBank')
@@ -135,7 +151,7 @@ async function run(browser){
  await snap(a,'community-bank')
  await close(a)
  assert.deepEqual(errors,[])
- console.log('Passed',writable?'two-user edits, confirmations, alerts, globe, live chat and deletion':'read-only preview','+ 8 layouts, incident and satellite rooms.')
+ console.log('Passed',writable?'two-user edits, confirmations, alerts, globe, live chat and deletion':'read-only deployed site','+ scroll cue, 8 layouts, incident and satellite rooms.')
 }
 ;(async()=>{
  mkdirSync(out,{recursive:true})

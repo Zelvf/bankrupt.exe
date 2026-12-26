@@ -24,6 +24,8 @@ import {forecastQuestion,dailyForecast,explanationRequest} from './forecast.mjs'
 import archiveFacts from './archive-facts.json'
 import {limiter,apiResponse,feedRows,requestFor} from './services.mjs'
 import {DurableObject,WorkerEntrypoint} from 'cloudflare:workers'
+import {communityRoute} from './community-edge.mjs'
+import {Community as CommunityStore} from './community-server.mjs'
 import {updatesForNews} from './live-news.mjs'
 import {queueAlerts} from './research-alerts.mjs'
 // Never infer withdrawal from an item rolling out of RSS.
@@ -220,14 +222,22 @@ export class Desk extends DurableObject{
  return answer?{answer,forecast}:{status:502}
  }catch{return {status:502}}
  }
+ cachedNews(now){
+  if(!this.liveNews||now-this.liveNews.at>=15000)this.liveNews={at:now,items:updatesForNews(this.sql,now)}
+  return this.liveNews.items
+ }
+ // Only the public evidence needed to match reports. No visitor data enters Desk.
+ async communityFeed(previous){
+  const intel=this.snapshotData(),updates=this.cachedNews(Date.now())
+  return intel?.created===previous?{updates}:{intel,updates}
+ }
  async read(compact=false,previous=''){
  const serviceSignals=this.env.GNEWS_API_KEY?serviceWatch(this.sql):[]
  const intel=this.snapshotData()
  const runs=this.sql.exec('select info from runs order by at desc limit 24').toArray().map(r=>JSON.parse(r.info))
  const edition=this.edition??=JSON.parse(this.sql.exec('SELECT body FROM morning ORDER BY day DESC LIMIT 1').toArray()[0]?.body||'null')
  const now=Date.now()
- if(!this.liveNews||now-this.liveNews.at>=15000)this.liveNews={at:now,items:updatesForNews(this.sql,now)}
- const updates=this.liveNews.items
+ const updates=this.cachedNews(now)
  // A busy dashboard shares one sample per five minutes across all visitors.
  if(!this.ops||now-this.ops.at>=300000){
   try{this.ops=monitoringStats(this.sql,now)}catch{this.ops={at:now,missing:true}}
@@ -238,6 +248,14 @@ export class Desk extends DurableObject{
  return {monitoring,serviceSignals,edition,forecast:this.forecast(),posts,updates,withdrawn:[...withdrawn],runs,rows:compact&&intel?[]:this.reports(),intel}
  }}
 const desk=e=>e.DB.getByName('news')
+export class Community extends DurableObject {
+ constructor(ctx,env){
+  super(ctx,env)
+  this.store=new CommunityStore(ctx,{ASSETS:env.ASSETS,readFeed:previous=>desk(env).communityFeed(previous)})
+ }
+ alarm(){return this.store.alarm()}
+ fetch(request){return this.store.fetch(request)}
+}
 // Only available to explicitly bound Cloudflare services. No public HTTP route.
 export class ResearchRelay extends WorkerEntrypoint {
  // Private Kratos service binding. The monitor never receives the video key.
@@ -256,6 +274,7 @@ export default {async scheduled(c,e){
  await Promise.all(jobs)
 },async fetch(r,e){
  const url=new URL(r.url)
+ if(url.pathname==='/api/community'||url.pathname==='/api/community/moderate')return communityRoute(r,e)
  if(url.pathname.startsWith('/api/x/'))return xRoute(r,e,desk(e))
  const ip=r.headers.get('CF-Connecting-IP')||'local'
  if(['/api/v2/incidents','/api/v2/weekly'].includes(url.pathname)){

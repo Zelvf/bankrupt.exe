@@ -120,4 +120,15 @@ for(const r of sources){
  assert.deepEqual([...r.headers.keys()],['x-intel'])
 }
 assert.equal(sources.length,1)
+const stamps=[]
+const prod=new Community({storage},{readFeed:async previous=>{
+ stamps.push(previous)
+ const updates=[{headline:'Latest '+stamps.length}]
+ return previous==='initial'?{intel:object.intel,updates}:{updates}
+}})
+await prod.loadFeed()
+await prod.loadFeed()
+assert.deepEqual(stamps,['initial','test'])
+assert.equal(prod.intel.created,'test')
+assert.equal(prod.updates[0].headline,'Latest 2')
 console.log('Two sessions, reports, private evidence, confirmations, chat isolation, alerts, moderation and read-only feed passed.')
