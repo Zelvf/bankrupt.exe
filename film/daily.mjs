@@ -1,5 +1,4 @@
 import {editionClock} from './timing.mjs'
-import {dailyArchive} from '../x-history.mjs'
 import {impact} from '../x-impact.mjs'
 import {selective,available} from '../x-priority.mjs'
 // WAT has no daylight saving. Retain only edited summaries for the day,
@@ -15,14 +14,12 @@ const one=(sql,q,...args)=>sql.exec(q,...args).toArray()[0]
 const midnight=t=>Math.floor((t+HOUR)/DAY)*DAY-HOUR
 const iso=t=>new Date(t+HOUR).toISOString()
 const monday=t=>midnight(t)-((new Date(t+HOUR).getUTCDay()+6)%7)*DAY
-const archiveSlot=(end,weekly)=>end+(weekly?8*HOUR:0)
 const weeklySlot=t=>t>=monday(t)+8*HOUR&&t<monday(t)+10*HOUR
 const editionId=(end,weekly)=>'recap:'+(weekly?'week:':'')+iso(end-DAY).slice(0,10)
 import {recapList} from './recap-list.mjs'
 import {recapText,sourceNames} from './recap-sources.mjs'
 const allowed=env=>!!(env.STUDIO&&env.X_PUBLICATION_ONGOING==='Bankruptexe:ongoing')
 export function initDaily(sql){
- sql.exec('CREATE TABLE IF NOT EXISTS daily_archive(day INTEGER PRIMARY KEY,source TEXT)')
  sql.exec('CREATE TABLE IF NOT EXISTS daily_copy(incident TEXT PRIMARY KEY,stamp INTEGER,body TEXT)')
  sql.exec('CREATE TABLE IF NOT EXISTS daily_start(id INTEGER PRIMARY KEY, stamp INTEGER)')
 }
@@ -53,7 +50,7 @@ export function dailyStatus(sql,env,now=Date.now()){
  const recent=one(sql,`SELECT n.incident,n.state,n.remote,m.progress,m.reason FROM news_x n
   LEFT JOIN hourly_movies m USING(incident) WHERE n.incident LIKE 'recap:%' AND n.incident NOT LIKE 'recap:week:%' ORDER BY n.attempted DESC LIMIT 1`)
  return {enabled:!!(allowed(env)&&gate?.enabled&&start),started:start?.stamp,zone:'Africa/Lagos',
-  format:'institution-list',reviewMinimum:70,archiveFallback:true,nextWindow:midnight(now)+DAY+120000,dynamicSeconds:[19,120],
+  format:'institution-list',reviewMinimum:70,archiveFallback:false,nextWindow:midnight(now)+DAY+120000,dynamicSeconds:[19,120],
   weekly:{nextWindow:monday(now)+8*HOUR+(now>=monday(now)+8*HOUR?7*DAY:0),
    last:one(sql,"SELECT incident,state,remote FROM news_x WHERE incident LIKE 'recap:week:%' ORDER BY attempted DESC LIMIT 1")||null},
   reports:one(sql,"SELECT count(*) n FROM daily_copy c JOIN news_x n USING(incident) WHERE n.state='sent' AND json_extract(c.body,'$.score')>=85 AND n.attempted>=?",midnight(now)).n,
@@ -72,17 +69,6 @@ export function recapArt(ranked,dateLabel,places,review=false,weekly=false){
  const stories=cards.length
  return {daily:true,adaptive:true,weekly,heading,dateLabel,stories,places,cards,
   iso:ranked.find(r=>countries[r.cc])?.cc||'',seconds:editionClock(stories).duration}
-}
-function archiveReview(sql,end,dateLabel,weekly){
- const pick=dailyArchive(sql,archiveSlot(end,weekly))
- if(!pick)return
- const {record,body,closing,source}=pick
- const year=record.date.slice(0,4),cc=record.c[0]
- const art=recapArt([{cc,label:year+' · '+record.cat,text:body}],dateLabel,1,true,weekly)
- art.archive=true
- const caption=['🏦 '+art.heading+' · '+dateLabel,'FROM THE ARCHIVE · '+year,
-  flag(cc)+' '+body,closing,source].join('\n\n')
- return {caption,art,videoOnly:true,review:true,archiveSource:source}
 }
 export function dailyBrief(sql,end,snapshot,weekly=false){
  const days=weekly?7:1
@@ -119,7 +105,7 @@ export function dailyBrief(sql,end,snapshot,weekly=false){
  if(review)items=select(70)
  const date=t=>new Date(t+HOUR).toUTCString().slice(5,16).toUpperCase()
  const dateLabel=(weekly?date(end-7*DAY).slice(0,6)+' – ':'')+date(end-DAY)
- if(!items.length)return archiveReview(sql,end,dateLabel,weekly)
+ if(!items.length)return
  const places=new Set(items.map(r=>r.cc).filter(Boolean)).size
  const ranked=[...items].sort((a,b)=>b.score-a.score||Number(!!b.record)-Number(!!a.record)||Number(!!a.credit)-Number(!!b.credit)||Number(a.early)-Number(b.early)||b.attempted-a.attempted)
  const {question}=impact(ranked[0].line,Math.floor(end/DAY)+Number(weekly))
@@ -186,7 +172,6 @@ export async function queueDaily(desk,now,correction){
     SELECT ?,?,?,?,'rendering' WHERE EXISTS(SELECT 1 FROM news_x_setting WHERE enabled=1 AND since=? AND owner=?)
     AND NOT EXISTS(SELECT 1 FROM hourly_movies WHERE state IN ('queued','planning','rendering','uploading'))
     RETURNING incident`,id,id,digest,now,gate.since,gate.owner))return
-  if(brief.archiveSource)sql.exec('INSERT OR IGNORE INTO daily_archive VALUES(?,?)',archiveSlot(end,weekly),brief.archiveSource)
   sql.exec("INSERT INTO wire_log VALUES(?,?,'recap',?,?,'[]')",id,id,weekly?'weekly':brief.review?'review':'recap',now)
   sql.exec("INSERT INTO hourly_movies VALUES(?,?,?,'queued',0,?,NULL,NULL)",id,now,gate.since,JSON.stringify(brief))
   sql.exec('DELETE FROM daily_copy WHERE stamp<?',end-9*DAY)

@@ -6,7 +6,7 @@ import {formatDraft} from './draft-format.mjs'
 
 export const boundary=now=>Math.floor(now/gap)*gap
 export const inWindow=(stamp,end)=>stamp>=end-gap&&stamp<end
-export const separate=i=>i.urgent||i.quiet||i.phase==='history'||i.phase==='discussion'
+export const separate=i=>i.urgent||i.phase==='discussion'
 
 // Only edited, attributed article copy may replace the short category template.
 // Never print raw article titles, social posts or model-supplied links.
@@ -79,13 +79,15 @@ function lead(group,lines,codes){
 }
 export function single({item,text},turn=0,closing){
  if(item.phase==='discussion')return discussion(item)
- if(item.phase==='history')return ['🏦 FROM THE ARCHIVE: '+item.year+' · '+item.archiveTitle.toUpperCase(),item.plain,item.closing,item.source].join('\n\n')
  const line=entry(text,item)
  const [body,source]=line.split(/\n(?=https:\/\/)/)
  const {title,question}=impact(body,turn)
  const label=item.phase==='correction'?'CORRECTION':text.startsWith('🚨 BREAKING')?'BREAKING':'UPDATE'
+ const confirmedBreach=title==='DATA SECURITY'&&(item.kind==='verified'||item.official)&&
+  /\b(?:data (?:breach|leak|theft)|leaked data|exposed (?:personal|customer) data)\b/i.test(body)&&
+  !/\b(?:may|might|could|suspected|potential|alleged|possible|unconfirmed|reportedly|claims?|under investigation)\b/i.test(body)
  const org=item.org&&body.includes(item.org)&&item.org.length<=48?' AT '+item.org.toUpperCase():''
- return ['🚨 '+label+': '+title+org,body,closing||question,source].filter(Boolean).join('\n\n')
+ return ['🚨 '+label+': '+(confirmedBreach?'BANK DATA BREACH':title+org),body,closing||question,source].filter(Boolean).join('\n\n')
 }
 export function roundup(group,end,turn=Math.floor(end/gap),closing){
  const codes=new Set(),lines=[]

@@ -1,7 +1,6 @@
-import {archiveCandidates} from './x-history.mjs'
 import {closingPair} from './x-impact.mjs'
 import {boundary,inWindow,roundup,single,separate} from './x-roundup.mjs'
-import {selective,available,rankNews,headline,gap} from './x-priority.mjs'
+import {selective,available,rankNews,headline,gap,thresholds} from './x-priority.mjs'
 import {storyArt} from './art/story.mjs'
 import {initDiscussions,discussionStatus,discussionCandidates,scheduledDiscussions,quietDiscussions} from './discussions.mjs'
 import {remember,dailyStatus,recapPending} from './film/daily.mjs'
@@ -57,11 +56,11 @@ export function publicationStatus(sql,env){
  const check=one(sql,'SELECT started,checked,result,eligible FROM wire_health WHERE id=1')
  const slot=one(sql,"SELECT created,state,json_extract(body,'$.style') style,json_extract(body,'$.expires') expires, json_extract(body,'$.topic')=subject sameTopic FROM editorial_jobs WHERE kind='two-hour' ORDER BY created DESC LIMIT 1")
  const byKind=sql.exec("SELECT kind,count(*) n FROM wire_log JOIN news_x USING(incident) WHERE state='sent' AND incident NOT IN (SELECT incident FROM x_members) GROUP BY kind").toArray()
- const ranking=selective(env)&&one(sql,"SELECT 1 FROM sqlite_master WHERE name='x_scores'")?one(sql,"SELECT count(*) cached,sum(reviewed) reviewed,sum(score>=70) selected,sum(score BETWEEN 55 AND 69) secondary FROM x_scores"):null
+ const ranking=selective(env)&&one(sql,"SELECT 1 FROM sqlite_master WHERE name='x_scores_v2'")?one(sql,"SELECT count(*) cached,sum(reviewed) reviewed,sum(score>=70) selected,sum(score BETWEEN 1 AND 69) secondary FROM x_scores_v2"):null
  const exhausted=maxAttempts!==null&&stats.attempts>=maxAttempts
  const earlyArticles=one(sql,`SELECT count(*) attempted,coalesce(sum(state='sent'),0) sent
   FROM news_x WHERE incident LIKE 'article:%'`)
- return {policy:selective(env)?{ranking,roundupFormat:"global-breaking",impactQuestions:true,roundupMinutes:30,quietMinimum:55,quietArchive:true,quietDiscussion:true,recapMinimum:85,images:"world-map",spacingMinutes:30,incidentVideos:2,recaps:1,ai:!!env.AI}:null,discussions:discussionStatus(sql,env,!!s?.enabled&&!exhausted),check,slot,byKind,earlyArticles,daily:dailyStatus(sql,env||{}),movies:movieStatus(sql,env),unlimited:maxAttempts===null,enabled:!!s?.enabled&&!exhausted,since:s?.since||null,reason:exhausted?'Existing credit allowance reached':s?.reason||null,...stats,limit:maxAttempts,last:last||null}
+ return {policy:selective(env)?{ranking,roundupFormat:"global-breaking",impactQuestions:true,roundupMinutes:30,quietMinimum:thresholds.at(-1),quietThresholds:thresholds,quietArchive:false,quietDiscussion:true,recapMinimum:85,images:"world-map",spacingMinutes:30,incidentVideos:2,recaps:1,ai:!!env.AI}:null,discussions:discussionStatus(sql,env,!!s?.enabled&&!exhausted),check,slot,byKind,earlyArticles,daily:dailyStatus(sql,env||{}),movies:movieStatus(sql,env),unlimited:maxAttempts===null,enabled:!!s?.enabled&&!exhausted,since:s?.since||null,reason:exhausted?'Existing credit allowance reached':s?.reason||null,...stats,limit:maxAttempts,last:last||null}
 }
 export async function controlPublication(desk,enable,now=Date.now()){
  const {sql}=desk
@@ -148,7 +147,7 @@ export async function dispatchNews(desk,now=Date.now(),render){
    if(linked){
     const event=events.get(row.id)
     const signal=JSON.parse(row.body).find(s=>s.screened&&s.org===event.org&&external(s.article?.link)===linked.source)
-    choices.push({...verifiedCandidate(linked,event.org,row.created),
+    choices.push({...verifiedCandidate(linked,event.org,Math.min(row.created,Date.parse(signal?.article?.date)||row.created)),
      org:event.org,customers:event.customers,loss:event.loss,reviewed:signal?.tweet?.replace(/^🚨 (?:BREAKING|ALERT|UPDATE)\s+/u,''),evidence:signal?.article?.title?.slice(0,200)})
    }
   }
@@ -179,17 +178,18 @@ export async function dispatchNews(desk,now=Date.now(),render){
    ordered.add(item)
   }
   const index=ordered.size?locationIndex(events.values()):undefined
-  const ranked=curated?await rankNews(desk,[...ordered],now):ordered
+  const ranked=curated?await rankNews(desk,[...ordered].filter(i=>i.phase==='discussion'||i.stamp>=now-2*gap),now):ordered
   const end=boundary(now)
   if(curated)sql.exec('INSERT OR IGNORE INTO quiet_start VALUES(1,?)',now)
   const prepare=async candidates=>{
    const ready=[]
    for(const item of candidates){
-    if(curated&&item.score<70&&item.phase!=='history'&&item.phase!=='discussion'){
-     if(!external(item.source)||!['incident','service','scope','restored'].includes(item.phase))continue
+    if(item.phase==='history')continue
+    if(curated&&item.score<thresholds[0]&&item.phase!=='discussion'){
+     if((!external(item.source)&&!item.official)||!['incident','service','scope','restored'].includes(item.phase))continue
      item.quiet=true
     }
-    if(curated&&!item.urgent&&!['discussion','history'].includes(item.phase)&&!inWindow(item.stamp,end))continue
+    if(curated&&!item.urgent&&item.phase!=='discussion'&&!inWindow(item.stamp,end))continue
     if(curated&&!available(sql,now,item.urgent))break
     const interval=curated&&!item.urgent?gap:60000
     if(postReference.test(item.plain)||resurfaced(item.plain,now))continue
@@ -203,7 +203,7 @@ export async function dispatchNews(desk,now=Date.now(),render){
       (item.phase==='incident'&&['scope','restored'].includes(r.phase))||
       (r.phase==='restored'&&item.phase==='service'&&item.stamp<=r.stamp)))||
      (r.subject===item.subject||item.kind==='insight')&&overlaps(tokens,r.words)))continue
-    const topic=item.phase==='history'?null:publicationTopic(item.plain,{bank:item.bank||item.subject,phase:item.phase})
+    const topic=publicationTopic(item.plain,{bank:item.bank||item.subject,phase:item.phase})
     if(!topic&&!['discussion','outlook','national'].includes(item.phase)){
      const core=coreTerms(tokens)
      if(core&&headlines.has(core))continue
@@ -259,20 +259,23 @@ export async function dispatchNews(desk,now=Date.now(),render){
   }
   // Try the next tier only after duplicate, owner and reservation checks.
   // Never fill a partial window from before the owner enabled publication.
-  let group=await claim(curated?ranked.filter(i=>i.score>=70):ranked)
+  let group=await claim(curated?ranked.filter(i=>i.score>=thresholds[0]):ranked)
   if(curated&&!group.length){
    if(!available(sql,now))return mark('Spacing posts')
    if(config.since<=end-gap&&end>=start&&one(sql,'SELECT started FROM quiet_start WHERE id=1').started<=end){
     if(recapPending(desk,now,config.since))return mark('Waiting for daily recap')
-    group=await claim(ranked.filter(i=>i.score<70))
-    if(!group.length)group=await claim(archiveCandidates(sql,end))
+    for(const [index,min] of thresholds.entries()){
+     if(!index)continue
+     group=await claim(ranked.filter(i=>i.score>=min&&i.score<thresholds[index-1]))
+     if(group.length)break
+    }
     if(!group.length)group=await claim(await quietDiscussions(desk,end))
    }
   }
   if(group.length){
    const {item,hashes}=group[0]
    let pair
-   if(curated&&item.phase!=='discussion'&&item.phase!=='history'){
+   if(curated&&item.phase!=='discussion'){
     const avoid=sql.exec("SELECT json_extract(body,'$.live') live FROM daily_copy WHERE json_extract(body,'$.live') IS NOT NULL ORDER BY stamp DESC LIMIT 12").toArray().map(r=>r.live)
     pair=await closingPair(desk.env.AI,group.slice(0,6).map(r=>r.item.plain),avoid)
     if(pair)sql.exec("UPDATE daily_copy SET body=json_set(body,'$.live',?,'$.daily',?) WHERE incident=?",pair.live,pair.daily,item.incident)
