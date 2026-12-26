@@ -21,7 +21,8 @@ export function reportCards({btn,esc,geo,flag,icon,reportBadge,time,external}){
    const name=r.source||(r.social?'X':'Source')
    const detail=r.detail||r.item?.impact
    const more=detail&&detail!==head&&!/^not available\.?$/i.test(detail)?'<p>'+esc(detail)+'</p>':''
-   const country=k?flag(k)+' '+esc(geo(k)):'Unlocated'
+   const country=r.reportCountries?.length>1?r.reportCountries.map(cc=>flag(cc)+' '+esc(geo(cc))).join(' · '):
+    k?flag(k)+' '+esc(geo(k)):'Unlocated'
    const toggle='<button type="button" class="wireToggle" aria-expanded="'+open+'" aria-controls="wireBody'+i+'" aria-label="Report summary · '+esc(head)+'">'+
      '<span>'+country+'</span>'+icon('ChevronDown',15)+'</button>'
    const stamp=Number.isFinite(Date.parse(r.date))?new Date(r.date).toISOString():''

@@ -3,6 +3,7 @@ import {canonical} from './incident.mjs'
 import {eventKey} from './news-editor.mjs'
 import {findGaps} from './coverage-gaps.mjs'
 import {isTracked} from './bank-targets.mjs'
+import {feedDiagnostic} from './news-sources.mjs'
 const hour=3600000,day=24*hour
 const one=(sql,q,...a)=>sql.exec(q,...a).toArray()[0]
 export function initCoverage(sql){
@@ -34,9 +35,11 @@ export function monitorFeeds(sql,checks,now){
   const stale=search?3*hour:gnews?8*hour:r.source.startsWith('SEC EDGAR')?hour:35*60000
   if(!(r.fails>=3||now-r.checked>stale))continue
   const start=r.started||r.checked
+  const detail=feedDiagnostic(checks.find(c=>c.source===r.source&&!c.ok)?.detail)
+  const reason=detail?' ('+detail+')':''
   sql.exec('INSERT OR REPLACE INTO coverage_routes VALUES(?,?,?,1)',r.source,start,r.fails||0)
   emit(sql,'health:'+r.source+':'+start,now,now+day,{source:r.source,text:'⚠️ Bankrupt.exe · Feed watch\n\n'+r.source+
-   (r.fails?' failed '+r.fails+' checks.':' missed its scheduled checks.')+
+   (r.fails?' failed '+r.fails+' checks'+reason+'.':' missed its scheduled checks.')+
    '\nLast success '+(r.success?new Date(r.success).toISOString().slice(0,16)+' UTC':'not recorded')+
    '. Automatic checks continue. Coverage may be incomplete.'})
  }

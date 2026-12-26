@@ -160,3 +160,79 @@ for(const [username,verified_type,uid,expected] of [
  }
 }
 console.log('WatcherGuru, organization and government originals, mismatched IDs and blue-check exclusions passed.')
+
+// Unlike cc (a national warning), these are report locations only. Drive
+// actual ingest, private relay, receiver and public feed with no network.
+import {reportPlaces,validPlaces} from '../report-places.mjs'
+import {liveReports,reportMarkets} from '../reports.mjs'
+import countries from '../public/countries.json' with {type:'json'}
+import {xSignal} from '../verification.mjs'
+for(const [input,expected] of [
+ ['50 Chinese payment firms targeted', ['CN']],
+ ['Banks across Tanzania disrupted', ['TZ']],
+ ['Banks in Georgia and South Korea', ['GE','KR']],
+ ['Banks in Chad report disruptions', ['TD']],
+ ['Two Malaysian banks report a breach', ['MY']],
+ ['Payments affected in the U.S. and the UK', ['US','GB']],
+ ['🇯🇵 Some banks suspended payments', ['JP']],
+ ['中國支付公司遭駭', ['CN']],
+ ['日本の銀行', ['JP']],
+ ['A new attack against Nigerian lenders 🇳🇬', ['NG']],
+ ['Banks in Kenya and Uganda', ['KE','UG']],
+ ['A French bank had a cyberattack', ['FR']],
+ ['Attackers from Russia hit banks in Japan', ['JP']],
+ ['🇨🇳 Chinese state-backed hackers disrupted Canadian banks', ['CA']],
+ ['Indian banks targeted by North Korean hackers', ['IN']],
+ ['China-linked group targets banks', []],
+ ['Chinese hackers target banks in China', ['CN']],
+ ['Hackers from 🇷🇺 attacked lenders in Kenya', ['KE']],
+ ['New Jersey credit unions report outages', []],
+ ['India Today reports a hack. @Canada https://example.org/Germany Tell us more', []],
+ ['Payments halted by unknown bank', []]
+])assert.deepEqual(reportPlaces(input),expected,input)
+assert.deepEqual(validPlaces([['CN'],'UK','GB','FR','GB','__proto__','ZZ','cn']),['GB','FR'])
+{
+ const sql=store(initLeads,initRelay)
+ const receiver=store(initAlerts,initKratos,initNews,initVerification)
+ const incoming=[]
+ const desk={sql,env:{ALERTS:{async accept(items,evidence){
+  incoming.push(...items)
+  assert.equal(evidence.length,0)
+  for(const item of items)assert.equal(xSignal(receiver,item,now),false)
+  return {ack:queueAlerts(receiver,items,now),privateReady:true,groupReady:true,received:true,mentions:true}
+ }}}}
+ const send=(id,text,code,copy)=>ingest(sql,{data:{id,created_at,text:'truncated',note_tweet:{text}}},now,code,copy?JSON.parse(draft(copy)):null)
+ send('921','Hackers hit dozens of Chinese payment firms. INTERNAL_TOKEN','FINANCE')
+ send('922','A cyberattack knocked banks offline in Kenya and Uganda.','INCIDENT','Several banks reportedly suspended online transfers after a cyberattack.')
+ send('923','An unnamed bank was attacked by Russian hackers.','INCIDENT','A bank reportedly faced a cyberattack.')
+ send('924','An unrelated movie about hacking in India.','OPINION')
+ send('925','Several banks in Portugal suffered a cyberattack.','INCIDENT','Banks in Portugal reportedly experienced a cyberattack.')
+ send('926','A breach in Chile is possible someday.','UNCLEAR')
+ await flush(desk)
+ assert.equal(incoming.length,4)
+ assert.ok(!JSON.stringify(incoming).includes('INTERNAL_TOKEN'))
+ assert.deepEqual(incoming.find(i=>i.post==='921').reportCountries,['CN'])
+ assert.ok(!incoming.some(i=>i.cc))
+ // Existing summaries must also gain pins without replay or re-publication.
+ receiver.exec("UPDATE alert_copy SET body=json_remove(body,'$.reportCountries') WHERE gid='925'")
+ const updates=updatesForNews(receiver,now)
+ assert.equal(updates.length,4)
+ const find=id=>updates.find(u=>u.link.endsWith('/'+id))
+ assert.equal(find(921).cc,'CN')
+ assert.equal(find(921).unconfirmed,true)
+ assert.equal(find(921).bank,undefined)
+ assert.match(find(921).title,/Payment processor/)
+ assert.doesNotMatch(JSON.stringify(updates),/national cyber|INTERNAL_TOKEN|reportCountries.*truncated/i)
+ assert.deepEqual(reportMarkets(find(922)),['KE','UG'])
+ assert.equal(find(923).cc,undefined)
+ assert.equal(find(925).cc,'PT')
+ const filter=f=>liveReports([find(922),find(922)],[],f,countries,{},false,now).filter(p=>p.link===find(922).link)
+ for(const country of ['KE','UG'])assert.equal(filter({country}).length,1)
+ assert.equal(filter({q:'Uganda'}).length,1)
+ assert.equal(filter({region:'Africa'}).length,1)
+ assert.equal(filter({country:'CN'}).length,0)
+ assert.equal(filter({banks:true}).length,0)
+ assert.equal(updatesForNews(receiver,now+86400001).length,0)
+ assert.equal(receiver.exec('SELECT * FROM v_cases').toArray().length,0)
+}
+console.log('Raw country tags, fallback copy, multi-country search, geography-only reports, actor exclusions and expiration passed.')

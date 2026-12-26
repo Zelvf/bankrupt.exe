@@ -1,4 +1,8 @@
 import {banks} from './signals.mjs'
+// Only fixed diagnostics can enter the route status and private feed warning.
+export function feedDiagnostic(value){
+ return typeof value==='string'&&/^(?:HTTP [345]\d\d|Invalid feed|No valid entries|Request timed out|Rate limited)$/.test(value)?value:''
+}
 // Small regional feeds rotate independently of the public incident index.
 // The optional last field is the publisher's article host when it differs.
 export const regional=[
@@ -59,10 +63,11 @@ export const searches=markets.map(([country,locale,query])=>{
 const names=banks.flatMap(([name,,...aliases])=>[name,...aliases]).map(s=>s.toLowerCase())
 const institution=/ធនាគារ|ব্যাংক|ব্যাঙ্ক|வங்கி|بینک|بانک|benki|interbank|cajamar|kutxabank|bawag|bancari[oa]|bank|credit union|banc[ao]|banque|caisse d['’]épargne|sparkasse|kredi|bănci|banco|сбер|банк|बैंक|بنك|بنوك|مصرف|銀行|银行|은행|ngân hàng|ธนาคาร|itau|itaú|bradesco|nubank|caixa|icici|hdfc|mufg|smbc|sbi\b|dbs\b|ocbc|maybank|gtco|gtb\b|zenith|uba\b|firstbank|opay|chase\b|citi\b|capital one|lloyds|natwest|scotiabank|rabobank/iu
 const cyber=/infiltrat|fraudulent transactions|unauthori[sz]ed transfers|intrusi[oó]n|លួច|হ্যাক|সাইবার|তথ্য ফাঁস|இணையத் தாக்குதல்|சைபர்|ஹேக்|தரவு கசிவு|سائبر|ہیک|ڈیٹا لیک|سایبری|هک|نشت اطلاعات|نفوذ|dukuzi|mtandao|hack|cyber|breach|zugriff|acceso no (?:autorizado|legítimo)|amenaza digital|unauthori[sz]ed transactions|cyberatak|wyciek|ransom|leak|intrusion|ddos|data theft|unauthori[sz]ed access|stolen data|compromis|ciber|filtra[çc]|vazamento|invas[aã]o|ataque inform[aá]tico|fuite|pirat|rançongiciel|attaque informatique|angriff|datenleck|datenpanne|furto di dati|attacco informatico|violazione|wyciek|włamanie|siber|saldırı|sızıntı|datalek|diretas|kebocoran|кибер|взлом|утеч|атак|اختراق|اخترق|هجوم|هجمات|تسريب|فدية|साइबर|हैक|लीक|सेंध|サイバー|不正アクセス|流出|漏[え洩]|攻[撃击擊]|ランサム|駭客|黑客|外[洩泄]|勒索|入侵|泄露|해킹|사이버|유출|랜섬|tấn công|rò rỉ|xâm nhập|แฮก|โจมตี|รั่วไหล/iu
+const zhProvider=/第三方支付|[电電]子支付|支付(?:機構|机构|平台|公司|業者|业者)/u
 export function relevant({title,summary='',search}){
  const raw=(title+' '+summary).normalize('NFKC').toLowerCase()
  // A local search already targets banks. Allow unfamiliar institution names.
- return cyber.test(raw)&&(search||institution.test(raw)||names.some(n=>raw.includes(n)))
+ return (cyber.test(raw)||raw.includes('遭駭'))&&(search||institution.test(raw)||zhProvider.test(raw)||names.some(n=>raw.includes(n)))
 }
 export const cleanText=(value,limit)=>String(value?.['#text']??(typeof value==='string'?value:''))
  .replace(/<[^>]*>/g,' ').replace(/&(?:nbsp|#160);/g,' ').replace(/&amp;/g,'&')

@@ -220,6 +220,25 @@ for(const n of [12,24]){
  assert.equal(outage.exec("SELECT count(*) n FROM news_feeds JOIN news_routes USING(source) WHERE via='Direct' AND success IS NOT NULL").toArray()[0].n,0)
 }
 assert.equal(gnewsStatus(outage,env,now+24*min).today.requests,3)
+{
+ const db=database(),t=now+2*min,world=startNews(db,t)
+ const feed={source:'iThome',lang:'zh',via:'RSS',seen:1,ok:true}
+ stageNews(db,{items:[],checks:[feed]},now-min)
+ for(let i=0;i<2;i++)stageNews(db,{items:[],checks:[{...feed,ok:false,seen:0,detail:'HTTP 502'}]},now+i*min)
+ const titles=['第三方支付機構遭駭','支付机构遭网络攻击','銀行資料外洩','银行数据泄露','支付平台推出新功能','電影院遭駭客入侵']
+ payload=titles.map((title,i)=>({...one,lang:'zh',title,description:'',url:'https://publisher.example/'+i}))
+ await ingestGNews(db,env,world,t)
+ assert.ok([...topics].some(q=>['銀行','银行','支付機構','支付机构','駭客','黑客'].every(word=>q.includes(word))))
+ assert.deepEqual(world.items.map(i=>i.title),titles.slice(0,4))
+ assert.equal(world.checks[0].source,'GNews · backup')
+ stageNews(db,world,t)
+ assert.equal(gnewsStatus(db,env,t).backups[0].source,'iThome')
+ assert.equal(db.exec("SELECT success FROM news_feeds WHERE source='iThome'").toArray()[0].success,now-min)
+ assert.equal(db.exec("SELECT fails FROM coverage_routes WHERE source='iThome'").toArray()[0].fails,2)
+ await ingestGNews(db,env,startNews(db,t+3*min),t+3*min)
+ assert.equal(gnewsStatus(db,env,t+3*min).today.requests,1)
+ console.log('iThome backup covers both scripts, filters irrelevant stories and preserves RSS health and quota.')
+}
 
 // Find missing institutions, use a scheduled search, and require a second
 // independent direct article. No legacy alert or payment service escalation.

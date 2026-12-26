@@ -1,3 +1,4 @@
+import {reportPlaces} from './report-places.mjs'
 import {chinaPayments,chinaPaymentPosts} from './china-payments.mjs'
 import {broadCoverage,incidentHeadline} from './feed-headline.mjs'
 import {accessUpdates} from './account-access.mjs'
@@ -15,10 +16,10 @@ import {safeSource} from './weekly.mjs'
 // or evidence that this institution was the target of an attack.
 const institutions=[...banks,...researchBanks].map(([name,cc])=>[name,cc]).filter(([name])=>name!=='Interbank')
  .sort(([a],[b])=>b.length-a.length)
-function topic(r){
+function topic(r,places){
  if(countries[r.cc])return [countries[r.cc][0],r.cc]
  const text=r.summary||''
- if(/\bcambodia(?:n)?\b/i.test(text)&&/\b(?:banks?|khqr)\b/i.test(text))return ['Cambodian banks','KH',true]
+ if(!r.bank&&places.length===1&&places[0]==='KH'&&/\b(?:cambodian banks?|banks? in cambodia|khqr)\b/i.test(text))return ['Cambodian banks','KH']
  if(/\bDIAS\b/.test(text)&&/IBAN|Greece|Greek|interbank|IRIS/i.test(text))return ['DIAS','GR']
  if(r.bank)return [r.bank,institutions.find(([name])=>name===r.bank)?.[1],true]
  if(!r.sector){
@@ -54,6 +55,7 @@ export function updatesForNews(sql,now=Date.now()){
   json_extract(c.body,'$.edited') AS edited,json_extract(c.body,'$.label') AS draftLabel,json_extract(c.body,'$.reason') AS reason,
   json_extract(c.body,'$.text') AS summary,json_extract(c.body,'$.kind') AS kind,json_extract(c.body,'$.lane') AS lane,
   json_extract(c.body,'$.cc') AS cc,json_extract(c.body,'$.bank') AS bank,
+  json_extract(c.body,'$.reportCountries') AS reportCountries,
   json_extract(c.body,'$.sector') AS sector,json_extract(c.body,'$.published') AS published,
   json_extract(c.body,'$.market.issuer') AS issuer,json_extract(c.body,'$.market.year') AS outlook,
   json_extract(c.body,'$.authorType') AS authorType,json_extract(c.body,'$.byline') AS byline,json_extract(c.body,'$.reporter') AS reporter,json_extract(c.body,'$.spectator') AS spectator
@@ -67,9 +69,14 @@ export function updatesForNews(sql,now=Date.now()){
   const stamp=r.published||(posted>1577836800000?posted:r.seen)
   if(stamp<=now-DAY||stamp>now)continue
   const related=chinaPaymentPosts.has(r.post)
-  const target=related?[chinaPayments.org,chinaPayments.cc]:r.issuer?[r.issuer]:topic(r)
+  // The original post can mention a place omitted from the short summary.
+  // Only pre-migration rows need recovery from the reviewed copy.
+  const explicit=r.issuer?[]:r.reportCountries?JSON.parse(r.reportCountries):reportPlaces(r.summary)
+  const target=related?[chinaPayments.org,chinaPayments.cc]:r.issuer?[r.issuer]:topic(r,explicit)
   const broad=target[2]&&broadCoverage(r,target[0])
-  const [name,cc,bank]=broad?['Banking']:target
+  const [name,knownCC,bank]=broad?['Banking']:target
+  const places=knownCC?[knownCC]:explicit
+  const cc=places[0]
   const title=r.issuer?name+' · '+r.outlook+' market risk survey':name+' · '+subject(r)
   const headline=incidentHeadline(r,name)||(!broad?publicHeadline(r,name):undefined)
   const pendingDetails=!r.issuer&&!headline
@@ -78,7 +85,7 @@ export function updatesForNews(sql,now=Date.now()){
   const link='https://x.com/'+(handle||'i')+'/status/'+r.post
   const topicKey=related?chinaPayments.topic:!broad&&!r.issuer&&!r.cc&&reportTopic(r.summary||title,{...r,bank:bank?name:r.bank})
   updates.push({...(topicKey?{topic:topicKey}:{}),social:true,unconfirmed:!r.issuer,...(r.issuer?{label:'Market Watch'}:{}),...(trusted?{verifiedSource:trusted}:{}),link,title,headline,...(pendingDetails?{pendingDetails:true}:{}),date:new Date(stamp).toISOString(),source:handle?'X · @'+handle:'X',
-    ...(cc?{cc}:{}),...(bank?{bank:true}:{})})
+    ...(cc?{cc}:{}),...(places.length>1?{reportCountries:places}:{}),...(bank?{bank:true}:{})})
  }
  for(const {body} of sql.exec('SELECT body FROM post_headlines WHERE stamp>? AND stamp<=? ORDER BY stamp DESC',now-DAY,now).toArray()){
   const {link,headline,stamp,source,label,cc}=JSON.parse(body)

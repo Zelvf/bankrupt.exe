@@ -1,3 +1,4 @@
+import {validPlaces} from './report-places.mjs'
 import {earlyCandidate} from './early-x.mjs'
 import {immediateReport} from './x-priority.mjs'
 import {initAccess,saveAccess} from './account-access.mjs'
@@ -63,7 +64,8 @@ export function queueAlerts(sql,items,now=Date.now(),priorityOnly=false){
    const original=trusted&&item.original===true||undefined
    const edited=item.edited===true
    const citation=typeof item.citation==='string'&&item.citation.length<512?item.citation:undefined
-   const body=JSON.stringify({label,reason,text,kind:item.kind,lane:item.lane,bank,sector,cc,published,reporter,citation,byline,authorType,original,edited,market,spectator:item.spectator===true,ai:aiClaims.has(item.ai)?item.ai:undefined})
+   const reportCountries=!market&&!cc&&Array.isArray(item.reportCountries)?validPlaces(item.reportCountries):undefined
+   const body=JSON.stringify({label,reason,text,kind:item.kind,lane:item.lane,bank,sector,cc,reportCountries,published,reporter,citation,byline,authorType,original,edited,market,spectator:item.spectator===true,ai:aiClaims.has(item.ai)?item.ai:undefined})
    if(!priorityOnly)sql.exec('INSERT INTO alert_copy VALUES(?,?,?)',added.gid,body,item.seen)
    // Keep the trusted author's own reviewed copy even when a different account
    // broke the story first. This never replaces the first public feed record.

@@ -42,6 +42,10 @@ The SQLite transaction reconciles evidence and writes the public snapshot and on
 
 Kratos runs as a separate read-only monitor. It screens new X leads over the private service binding to the main Worker and sends selected alerts to the paired Telegram chats. Its X read allowance and X credentials are independent of the publisher. Model usage shares the video account.
 
+Kratos retains explicit country codes for screened financial reports before discarding the original post. Reports without a named institution appear as amber markers for 24 hours. A single report can appear in several affected countries and still has one source link. These markers do not create confirmed cases, loss amounts, office locations or national threat alerts. Older entries can use the country mentioned in the edited summary.
+
+After three consecutive iThome RSS failures the collector probes the feed every 15 minutes until it recovers. Chinese banking and payment searches can run through the existing GNews backup quota. Only a successful RSS check clears the feed warning.
+
 ## X drafts, reporting and insights
 
 The general editorial outbox stays in preview mode. The existing minute importer compares bank-only snapshots, suppresses old stories and duplicate coverage, and prepares text drafts for first reports and material changes. It also prepares daily reporting figures, available forecasts, volume alerts and package-version updates. Opening a draft never calls X. Source links and incident links are for review and are separate from the proposed text. Graphics can be downloaded from the associated incident in the globe.

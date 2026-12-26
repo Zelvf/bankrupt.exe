@@ -1,3 +1,4 @@
+import {reportPlaces} from '../report-places.mjs'
 import {accessBanks} from '../account-access.mjs'
 import {observation} from '../report-evidence.mjs'
 import {marketFacts,marketSummary} from '../market-brief.mjs'
@@ -174,7 +175,8 @@ export function ingest(sql,item,now,decision,copy){
    const target=financeTarget(d.note_tweet?.text||d.text||'')
    lead.bank=''
    lead.lane='Financial services'
-   lead.sector=target?.sector||'Financial services'
+   const payments=/\bpayments? (?:firms?|companies|institutions?|processors?|providers?)\b|第三方支付|支付(?:公司|机构|機構)/iu.test(d.note_tweet?.text||d.text||'')
+   lead.sector=target?.sector||(payments?'Payment processor':'Financial services')
    lead.firm=copy?.firm||target?.key
    if(!financialDecision(decision))decision=decision==='UPDATE'?'FINANCE_UPDATE':'FINANCE'
   }
@@ -183,6 +185,9 @@ export function ingest(sql,item,now,decision,copy){
   if(!lead.access&&!lead.sector&&!lead.market&&decision!=='NATIONAL')lead.disclosure=disclosure(item,decision,'k2t.notice.',now)
   if(lead.access||!worthy(decision))lead.draft=''
   else{
+   // Keep explicit places before summarization drops them. Never reuse cc
+   // (national warnings) or country (private grouping) for website pins.
+   if(!lead.market&&decision!=='NATIONAL')lead.reportCountries=reportPlaces(d.note_tweet?.text||d.text)
    if(lead.sector&&copy&&!copy.firm)copy=null
    lead.copy=formatDraft(copy)?{label:copy.label,reason:copy.reason,text:copy.text}:fallback(lead)
    lead.backup=!formatDraft(copy)

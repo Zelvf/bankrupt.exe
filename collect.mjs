@@ -1,5 +1,5 @@
 import {queueAlert} from './cyber-briefs.mjs'
-import {regional,searches,cleanText,relevant} from './news-sources.mjs'
+import {regional,searches,cleanText,relevant,feedDiagnostic} from './news-sources.mjs'
 import {XMLParser} from 'fast-xml-parser'
 import {translate,partners,filings,notices} from './signals.mjs'
 const feeds={'The Record':'https://therecord.media/feed','SecurityWeek':'https://www.securityweek.com/feed/','DataBreaches':'https://www.databreaches.net/feed/'}
@@ -24,9 +24,12 @@ async function load([source,url,lang,host],world,privateOnly=false){
   world.pause=Math.max(world.pause,Date.now()+900000,until||0)
   throw Error('Rate limited')
  }
- if(!res.ok)throw Error('HTTP '+res.status)
+ if(!res.ok){
+  await res.body?.cancel()
+  throw Error('HTTP '+res.status)
+ }
  const xml=await res.text()
- if(xml.length>1500000||/<!ENTITY/i.test(xml))throw Error()
+ if(xml.length>1500000||/<!ENTITY/i.test(xml))throw Error('Invalid feed')
  const doc=new XMLParser({parseTagValue:false,ignoreAttributes:!lang&&!search,processEntities:true}).parse(xml)
  const items=doc.rss?.channel?.item||doc.feed?.entry
  if(!items){
@@ -74,11 +77,12 @@ async function load([source,url,lang,host],world,privateOnly=false){
   world?.checks.push({source,lang:lang||'en',seen,ok:true,via:atom?"Atom":"RSS"})
   return rows
  }
- throw Error()
- }catch(e){if(n===attempts-1||e.message==='Rate limited'){
-  world?.checks.push({source,lang:lang||'en',seen:0,ok:false})
+ throw Error('No valid entries')
+ }catch(e){if(n===attempts-1||e?.message==='Rate limited'){
+  const detail=e?.name==='TimeoutError'?'Request timed out':feedDiagnostic(e?.message)||'Feed unavailable'
+  world?.checks.push({source,lang:lang||'en',seen:0,ok:false,detail})
   if(privateOnly)return []
-  console.warn(source,e.name,e.message.slice(0,90));throw Error(source)};await new Promise(r=>setTimeout(r,800))}
+  console.warn(source,detail);throw Error(source)};await new Promise(r=>setTimeout(r,800))}
 }
  async function social(){
  try{
@@ -112,6 +116,9 @@ export async function collect(slot,skipSearch=false,world=null,secContact=''){
  for(const [j,[source,lang,url]] of partners.entries()){
   if(!world&&Math.floor(j/3)!==minute%3)continue
   if(world&&lang==='pt'&&minute%3!==0)continue
+  // The Worker derives this cooldown from the last real attempt. A skipped
+  // minute must leave that timestamp intact so the next probe becomes due.
+  if(source==='iThome'&&world?.cooldown?.has(source))continue
   jobs.push(load([source,url,lang],world))
  }
  if(world){

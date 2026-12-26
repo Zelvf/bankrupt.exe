@@ -9,8 +9,8 @@ export function initRelay(sql){
 // An alert is delivered once per group. Counting is independent of that
 // receipt and follows every reviewed original through its edit history.
 function reviewedLead(x,d){
-   const {access,bank,kind,lane,ai,copy,disclosure,sector,cc,spectator,published,reporter,citation,byline,original,authorType,backup,market}=d
-   return {...(access?{access}:{}),gid:x.gid,post:x.post,seen:x.seen,bank,kind,lane,ai,copy,disclosure,...(market?{market}:{}),...(sector?{sector}:{}),...(cc?{cc}:{}),...(spectator?{spectator:true}:{}),...(published?{published}:{}),...(reporter?{reporter}:{}),...(citation?{citation}:{}),...(byline?{byline}:{}),...(original===true?{original}:{}),...(original===true&&(authorType==='business'||authorType==='government')?{authorType}:{}),...(backup===false?{edited:true}:{})}
+   const {access,bank,kind,lane,ai,copy,disclosure,sector,cc,reportCountries,spectator,published,reporter,citation,byline,original,authorType,backup,market}=d
+   return {...(access?{access}:{}),gid:x.gid,post:x.post,seen:x.seen,bank,kind,lane,ai,copy,disclosure,...(market?{market}:{}),...(sector?{sector}:{}),...(cc?{cc}:{}),...(reportCountries?{reportCountries}:{}),...(spectator?{spectator:true}:{}),...(published?{published}:{}),...(reporter?{reporter}:{}),...(citation?{citation}:{}),...(byline?{byline}:{}),...(original===true?{original}:{}),...(original===true&&(authorType==='business'||authorType==='government')?{authorType}:{}),...(backup===false?{edited:true}:{})}
 }
 function pendingMentions(sql,now,originals){
  const since=now-3600000

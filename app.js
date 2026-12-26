@@ -8,7 +8,7 @@ import {background} from './report-history.mjs'
 import {bindLossChart} from './money-view.mjs'
 import {observatoryUI} from './observatory-ui.mjs'
 import {countryOutlook} from './observatory.mjs'
-import {liveReports,postId,mergeCoverage,socialReports,foldHeadlines} from './reports.mjs'
+import {reportMarkets,liveReports,postId,mergeCoverage,socialReports,foldHeadlines} from './reports.mjs'
 import {profiles} from './profiles.mjs'
 import {historical} from './history.mjs'
 import {deskUI} from './desk-ui.mjs'
@@ -679,8 +679,9 @@ function collectionLinks(r,open=false){
   group.map(x=>'<div>'+time(x.date)+' '+external(x.link,x.source)+' '+embedButton(x)+moreSources(x)+'</div>').join('')+'</details>'
 }
 function liveStory(r){
- if(r.collection)return '<article class="story liveStory">'+reportBadge(r)+'<h2>'+(r.cc?flag(r.cc)+' ':'')+esc(r.title)+'</h2>'+collectionLinks(r)+'</article>'
- return '<article class="story liveStory"><div class="meta">'+esc(r.source)+' · '+time(r.date)+' '+reportBadge(r)+' '+authorBadge(r)+'</div><h2>'+(r.cc?flag(r.cc)+' ':'')+esc(r.title)+'</h2>'+(r.detail?'<p>'+esc(r.detail)+'</p>':'')+storyLinks(r)+'</article>'
+ const flags=reportMarkets(r).map(flag).join('')
+ if(r.collection)return '<article class="story liveStory">'+reportBadge(r)+'<h2>'+(flags?flags+' ':'')+esc(r.title)+'</h2>'+collectionLinks(r)+'</article>'
+ return '<article class="story liveStory"><div class="meta">'+esc(r.source)+' · '+time(r.date)+' '+reportBadge(r)+' '+authorBadge(r)+'</div><h2>'+(flags?flags+' ':'')+esc(r.title)+'</h2>'+(r.detail?'<p>'+esc(r.detail)+'</p>':'')+storyLinks(r)+'</article>'
 }
 function readPost(id){
  if(!/^\d{1,22}$/.test(id))return
@@ -943,7 +944,7 @@ function mapData(){
  pins.get(k).push(r)
  }}
  const reports=new Map()
- for(const r of standaloneReports())if(C[r.cc])reports.set(r.cc,'Latest reports · '+geo(r.cc))
+ for(const r of standaloneReports())for(const cc of reportMarkets(r))if(C[cc])reports.set(cc,'Latest reports · '+geo(cc))
  send('banks',{only:true,reports,community:community.markers(f),pins:new Map([...pins].map(([k,rows])=>[k,bankName(rows[0])+' · '+geo(k)]))})
 }
 function bankList(k){
@@ -1026,7 +1027,7 @@ function globePick(k,pin=false){
  }
  if(pin==='community')return community.showCountry(k)
  if(pin==='reports'){
-  const rows=foldHeadlines(standaloneReports().filter(r=>r.cc===k))
+  const rows=foldHeadlines(standaloneReports().filter(r=>reportMarkets(r).includes(k)))
   if(rows.length)modal(geo(k)+' · Latest reports','<p>Early reports and context. These markers do not change bank incident counts.</p>'+rows.map(liveStory).join(''))
   return
  }

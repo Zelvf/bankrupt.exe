@@ -123,6 +123,7 @@ function investigate(sql,now,backupOnly=false){
   const q=failure.source==='NSE India'?'(bank OR banks) AND (NSE OR BSE OR exchange OR India) AND (breach OR hacked OR cyberattack OR "cyber incident")':
    failure.source==='Nasdaq Company News'?'(bank OR banking OR banks) AND (Nasdaq OR SEC OR "8-K" OR "US bank") AND (breach OR cyberattack OR intrusion OR hacked)':
    failure.source==='Resona Bank'?'(りそな銀行 OR "Resona Bank") AND (不正アクセス OR 情報漏えい OR サイバー攻撃 OR breach OR hack)':
+   failure.source==='iThome'?'(銀行 OR 银行 OR 支付機構 OR 支付机构 OR 第三方支付 OR 電子支付 OR 电子支付 OR 支付平台 OR 支付公司 OR 支付業者) AND (駭客 OR 黑客 OR 遭駭 OR 外洩 OR 泄露 OR 網路攻擊 OR 网络攻击 OR 勒索軟體 OR 勒索软件 OR 入侵)':
    name?'"'+name+'" AND (breach OR hack OR cyberattack OR intrusion OR ransomware OR "unauthorized access")':
    m?.[2]||recoveryTopics.find(([region])=>region.split('-').includes(failure.lang))?.[1]||topics[0][1]
   return {identity:'feed:'+failure.source,route:'backup',topic:'backup-'+failure.source,q,from:now-day,until:now}

@@ -9,6 +9,9 @@ export const diasReport={verifiedSource:'MarioNawfal',social:true,cc:'GR',source
  {source:'To Vima',link:'https://www.tovima.com/society/dias-hit-by-ai-assisted-cyberattack-personal-data-leaked'},
  {source:'X · @CodeRedAlertUS',link:'https://x.com/CodeRedAlertUS/status/2136221894336459144'}]}
 
+// One public story can cover several markets. Keep a single source URL
+// and allow any of its affected countries to open that same story.
+export const reportMarkets=row=>row.reportCountries?.length?row.reportCountries:row.cc?[row.cc]:[]
 const dayMs=86400000
 export const postId=url=>/^https:\/\/(?:www\.)?(?:x|twitter)\.com\/(?:\w+|i\/web)\/status\/(\d{1,22})(?:[/?#]|$)/i.exec(url)?.[1]
 export function sourceId(url){
@@ -40,10 +43,12 @@ export function liveReports(updates,news,f,C,fields,archive=false,now=Date.now()
   const id=sourceId(p.link),t=Date.parse(p.date)
   if(!id||used.has(id)||!Number.isFinite(t)||t>now||t<=limit&&p!==diasReport&&!context.has(p))continue
   if((f.start&&p.date.slice(0,10)<f.start)||(f.end&&p.date.slice(0,10)>f.end))continue
-  if(f.country&&f.country!==p.cc||f.region&&f.region!==C[p.cc]?.[1]||f.banks&&!p.bank)continue
+  const markets=reportMarkets(p)
+  if(f.banks&&!p.bank)continue
+  if((f.country||f.region)&&!markets.some(cc=>(!f.country||cc===f.country)&&(!f.region||C[cc]?.[1]===f.region)))continue
   if(Object.keys(fields).some(k=>k!=='country'&&k!=='region'&&f[k]))continue
   const title=p.headline||p.title
-  const search=[title,p.title,p.source,p.label,p.link,C[p.cc]?.[0],...(p.references||[]).map(x=>x.source)].join(' ').toLowerCase()
+  const search=[title,p.title,p.source,p.label,p.link,...markets.map(cc=>C[cc]?.[0]),...(p.references||[]).map(x=>x.source)].join(' ').toLowerCase()
   if(f.q&&!search.includes(f.q.toLowerCase().trim()))continue
   used.add(id)
   const key=(p===diasReport&&t<=limit?p.topic:coverageKey(p))||(p.social&&(!p.cc||p.verifiedSource||/^Banking ·/.test(title))?id:null)||[p.cc,p.social?'x':'news',title.toLowerCase().replace(/[^\p{L}\d]/gu,'')].join('|')
@@ -99,7 +104,7 @@ export function foldHeadlines(rows){
  const labels=new Map(),out=[]
  for(const r of rows){
   if(!r.social||!r.unconfirmed||!r.title.includes(' · ')||r.detail){out.push(r);continue}
-  const key=[r.cc||'',r.title].join('|')
+  const key=[...reportMarkets(r),r.title].join('|')
   const group=labels.get(key)
   if(group){
    group.collection??=[]
