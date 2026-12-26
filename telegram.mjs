@@ -1,4 +1,4 @@
-import {linksSince,nextPublished} from './published-links.mjs'
+import {linksSince} from './published-links.mjs'
 import {quoteButton,quoteSection} from './quote-comment.mjs'
 import {initPublishing} from './telegram-publish.mjs'
 import {enrich,alertArt} from './bulletins.mjs'
@@ -130,10 +130,7 @@ function nextMessage(desk,c,now){
  const prefix=c.group?'group:':''
  const verified=enabled(sql)
  const cutover=linksSince(sql)
- if(cutover){
-  const published=nextPublished(sql,c.chat,prefix,Math.max(since,cutover),now)
-  if(published)return published
- }
+ // Automatic X posts stay on X. Keep the cutover so legacy drafts stay closed.
  const news=cutover?null:verified?nextVerified(sql,prefix,since,now)||confirmedReview(desk,prefix,since,now):nextNews(sql,prefix,since,now)
  if(news){
   const body=telegramMessage(c.chat,news.draft,c.group,news.comment)
@@ -209,13 +206,13 @@ export async function deliverTelegram(desk,now=Date.now()){
 // A service-binding callback can beat the next scheduled run. Both paths
 // must take the same per-chat SQL claim before doing any network I/O.
 export async function deliverResearch(desk,now=Date.now()){
- const cutover=linksSince(desk.sql)
- const cut=cutover||desk.sql.exec("SELECT v FROM tg_cursor WHERE k='xLeadStart'").toArray()[0]?.v
+ if(linksSince(desk.sql))return
+ const cut=desk.sql.exec("SELECT v FROM tg_cursor WHERE k='xLeadStart'").toArray()[0]?.v
  if(!cut)return
  const pending=await Promise.all(recipients(desk).map(async c=>{
   const prefix=c.group?'group:':''
   const since=Math.max(cut,c.from,now-DAY)
-  const next=()=>(cutover?nextPublished:nextAlert)(desk.sql,c.chat,prefix,since,Math.max(now,Date.now()))
+  const next=()=>nextAlert(desk.sql,c.chat,prefix,since,Math.max(now,Date.now()))
   const task=next()
   if(!task)return
   const filter=c.group?"id LIKE 'group:%'":"id NOT LIKE 'group:%'"

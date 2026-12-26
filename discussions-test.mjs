@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {begin,complete} from './x-oauth.mjs'
 import {initX} from './x-outbox.mjs'
 import {initTelegram} from './telegram.mjs'
-import {enablePublishedLinks,nextPublished} from './published-links.mjs'
+import {enablePublishedLinks,publicationReceipts} from './published-links.mjs'
 import {dispatchNews,controlPublication,publicationStatus} from './x-publication.mjs'
 import {discussionCandidates,replacesDraft} from './discussions.mjs'
 import {moreCandidates} from './x-wire.mjs'
@@ -63,7 +63,7 @@ assert.deepEqual(writers[0].recent,['Disruption'])
 assert(writers[0].avoid.includes('privacy'))
 assert(replacesDraft(sql,env,slot+HOUR))
 assert(!replacesDraft(sql,env,slot+2*HOUR))
-for(const prefix of ['','group:'])assert.equal(nextPublished(sql,'test',prefix,start,slot+60000).body.text,'https://x.com/Bankruptexe/status/991')
+assert.ok(publicationReceipts(sql).some(r=>r.remote==='991'&&r.state==='sent'))
 await dispatchNews({...desk},slot+120000)
 assert.equal(posts.length,1)
 assert.equal(publicationStatus(sql,env).discussions.last.format,'poll')
@@ -122,5 +122,5 @@ sql.exec("INSERT INTO news_x(incident,source,attempted,state) VALUES('insight:le
 sql.exec("INSERT INTO wire_log VALUES('insight:legacy','legacy','discussion','insight',?,'[]')",legacy)
 assert.deepEqual(await discussionCandidates(desk,start,legacy+60000),[])
 assert((await discussionCandidates(desk,start,legacy+step)).every(v=>!!v.poll))
-console.log('Three-hour slots, linked receipts, polls, independent review, topic history, busy news, restarts, owner pause and uncertain sends passed.')
+console.log('Three-hour slots, publication records, polls, independent review, topic history, busy news, restarts, owner pause and uncertain sends passed.')
 db.close()

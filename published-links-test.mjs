@@ -17,17 +17,9 @@ const desk={sql,env:{TELEGRAM_DRAFTS:JSON.stringify({chat,token,from:1,bot:'Bank
 sql.exec('INSERT INTO tg_group VALUES(1,?,?,?,1)',group,chat,'12345678')
 sql.exec("INSERT INTO tg_delivery VALUES('hello:1',1,'delivered',0,1)")
 const seen=[]
-let limited=false
 globalThis.fetch=async(url,opts)=>{
- assert.ok(url.endsWith('/sendMessage'))
- const payload=JSON.parse(opts.body),id=payload.chat_id
- assert.deepEqual(Object.keys(payload).sort(),['allow_paid_broadcast','chat_id','link_preview_options','text'])
- assert.match(payload.text,/^https:\/\/x\.com\/Bankruptexe\/status\/[1-9]\d+$/)
- assert.equal(payload.link_preview_options.is_disabled,true)
- assert.equal(payload.allow_paid_broadcast,false)
- if(limited&&id===group)return Response.json({ok:false,parameters:{retry_after:90}},{status:429})
- seen.push([id,payload.text])
- return Response.json({ok:true,result:{message_id:42,chat:{id,type:id===chat?'private':'supergroup'}}})
+ seen.push(url)
+ throw Error('Unexpected Telegram request')
 }
 function log(id,when,state,remote){
  sql.exec('INSERT INTO news_x(incident,state,attempted,remote) VALUES(?,?,?,?)',id,state,when,remote)
@@ -55,19 +47,19 @@ assert.ok(!JSON.stringify(choices).includes('Private note'))
 log('social:710',t+500,'sent','8101')
 await Promise.all([deliverResearch(desk,t+1000),deliverResearch(desk,t+1000),deliverTelegram(desk,t+1000)])
 await deliverResearch(desk,t+31000)
-assert.deepEqual(seen.map(r=>r[0]).sort(),[chat,group].sort())
-assert.ok(seen.every(r=>r[1].endsWith('/8101')))
 log('article',t+60000,'sent','8102')
-limited=true
-await deliverResearch(desk,t+61000)
-assert.equal(seen.length,3)
-limited=false
-await deliverResearch(desk,t+160000)
+// Existing Telegram retries must not send either, even on alarm or restart.
+for(const prefix of ['','group:']){
+ sql.exec("INSERT INTO tg_delivery VALUES(?,?,'retry',?,0)",prefix+'posted:8102',t+61000,t+90000)
+}
+enablePublishedLinks(sql,t+120000)
+assert.equal(await deliverResearch(desk,t+160000),undefined)
 await deliverTelegram(desk,t+200000)
-assert.equal(seen.length,4)
-assert.equal(new Set(seen.map(JSON.stringify)).size,4)
-assert.ok(publicationReceipts(sql).filter(r=>r.remote?.startsWith('81')).every(r=>r.privateState==='delivered'&&r.groupState==='delivered'))
-console.log('Links only, no backlog, no premature drafts, outages, dual delivery, screened external article and X byline passed.')
+assert.deepEqual(seen,[])
+const receipts=publicationReceipts(sql).filter(r=>r.remote?.startsWith('81'))
+assert.equal(receipts.length,2)
+assert.ok(receipts.every(r=>r.state==='sent'&&r.privateState!=='delivered'&&r.groupState!=='delivered'))
+console.log('Automatic X links muted in both chats, including retries. X candidates and history preserved.')
 {
  const {verifiedSource}=await import('./source-identity.mjs')
  const byline='DarkWebInformer',bank='China Merchants Bank'

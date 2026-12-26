@@ -135,8 +135,7 @@ export function moreCandidates(sql,since,now,newsSince=since,scheduled=false){
  }
  for(const r of sql.exec('SELECT stamp,body FROM post_headlines WHERE stamp BETWEEN ? AND ? ORDER BY stamp DESC LIMIT 80',lower,now).toArray())
   list.push(headline(JSON.parse(r.body),r.stamp))
- // Links-only delivery starts with the publisher. Never wait for a Telegram
- // receipt that can only exist after X has issued the post ID.
+ // Keep the original activation timestamp. X publishing runs independently of Telegram.
  const cutover=linksSince(sql)
  if(cutover){
   const early=sql.exec(`SELECT s.body,s.stamp FROM coverage_alerts a JOIN v_signals s ON s.link=json_extract(a.body,'$.link')

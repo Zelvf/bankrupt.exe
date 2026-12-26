@@ -368,7 +368,7 @@ slotDb.close()
  const {stageNews,editNews}=await import('./news.mjs')
  const {earlyArticle}=await import('./verification.mjs')
  const {initStories}=await import('./story-ledger.mjs')
- const {enablePublishedLinks,nextPublished}=await import('./published-links.mjs')
+ const {enablePublishedLinks,publicationReceipts}=await import('./published-links.mjs')
  const {selectFilm}=await import('./film/plan.mjs')
  enablePublishedLinks(sql,tick)
  const base=sent.length,start=tick
@@ -407,7 +407,7 @@ slotDb.close()
  await dispatch()
  assert.equal(sent.length,base+1)
  assert.equal(sent.at(-1),'🚨 EARLY REPORT\n\n🇮🇳 Union Test Bank has reportedly suspended some transfers.\n\nhttps://www.hindustantimes.com/wire')
- for(const prefix of ['','group:'])assert.equal(nextPublished(sql,'1',prefix,start,tick).body.text,'https://x.com/Bankruptexe/status/314159')
+ assert.ok(publicationReceipts(sql).some(r=>r.remote==='314159'&&r.state==='sent'))
  initStories(sql,tick)
  await reviewItem(fixture('Union Test Bank','Union Test Bank investigates suspected cyberattack in India','Intrusion','second',{domain:'livemint.com',link:'https://livemint.com/a'}))
  lead(863,{bank:'Union Test Bank',byline:'NBCNews',lane:'Bank lead',kind:'Cyber incident',copy:{text:'Union Test Bank has reportedly suffered a cyberattack.',label:'alert',reason:'attribution'}})
@@ -431,7 +431,7 @@ slotDb.close()
  assert.equal(sent.length,base+3)
  assert.equal(publicationStatus(sql,env).earlyArticles.sent,3)
  assert.ok(!moreCandidates(sql,start,tick+7*hr).some(c=>c.kind==='article'))
- console.log('Linked early articles, multilingual screening, film captions, cross-source suppression and both receipts passed.')
+ console.log('Linked early articles, multilingual screening, film captions, cross-source suppression and publication history passed.')
 }
 
 // Replays of public timeline patterns. These dispatches use the mock X transport.
@@ -617,7 +617,6 @@ slotDb.close()
  assert.equal(posted.length,2)
  // Simulate the Lagos boundary without calling Cloudflare, paid AI or X.
  const {queueDaily,remember,dailyBrief,dailyStatus,previewDaily}=await import('./film/daily.mjs')
- const {nextPublished}=await import('./published-links.mjs')
  const midnight=Date.parse('2027-01-01T23:00:00Z'),day=24*hr
  const run=async at=>{await queueDaily(desk,at);await advanceFilm(desk,at,()=>{throw Error('Unexpected paid plan')})}
  const add=(id,time,copy,state='sent',src='post:'+id)=>{
