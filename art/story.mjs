@@ -1,3 +1,4 @@
+import {brief} from './brief.mjs'
 import {countryCodes} from '../x-flags.mjs'
 import countries from '../public/countries.json' with {type:'json'}
 import {flag} from '../cyber-briefs.mjs'
@@ -25,9 +26,12 @@ export function storyArt(item,text){
  if(item.poll)return
  const [,symbol,topic]=themes.find(([re])=>re.test(item.plain))||[null,null,'Financial news']
  const copy=item.plain.split(/\n\nhttps?:/)[0].replace(/^🚨 (?:EARLY REPORT|BREAKING|UPDATE)[^\n]*\n+/u,'').replace(/\p{Regional_Indicator}|🚨/gu,'').trim()
- const headline=item.art?.headline||copy
+ const edited=/^🚨 (?:BREAKING|UPDATE|CORRECTION):/.test(text)?text.split('\n\n')[1]:null
+ const original=edited||item.art?.headline||copy
+ const headline=item.phase==='discussion'?item.heading||item.topic||original:
+  item.phase==='history'?original:brief(item,original).headline
  if(!headline||/[^\x20-\x7e\u00a0-\u024f’‘“”–—\n]/.test(headline))return
- return {world:true,symbol,layout:0,codes:places(item,text),label:(item.phase==='history'?'Archive':item.phase==='discussion'?'Discussion':text.startsWith('🚨 BREAKING')?'Breaking':'Update')+'   /   '+topic,
-  headline,meta:item.source?.startsWith('https://')?new URL(item.source).hostname.replace(/^www\./,''):'',
+ return {world:true,symbol,layout:0,codes:places(item,edited||text),label:(item.phase==='history'?'Archive':item.phase==='discussion'?'Discussion':text.startsWith('🚨 BREAKING')?'Breaking':'Update')+'   /   '+topic,
+  headline,meta:'',
   ...(item.phase==='history'?{dateOnly:true,stamp:item.year}:{stamp:new Date(item.stamp).toISOString().slice(0,16).replace('T',' ')})}
 }

@@ -168,3 +168,36 @@ assert.equal(mixed[0].rating,97)
 assert.equal(mixed.find(i=>i.kratosGroup==='611').rating,70)
 assert.equal(mixed.find(i=>i.kratosGroup==='612').rating,70)
 console.log('Kratos volume ranking passed for multiple posts, edits, removals, independent windows, recovery and matching news.')
+
+// The graphic explains the news, with geography from the report only.
+{
+ const group=[
+  ['KE','Kenya','Bank of India','has reportedly suspended some transfers.'],
+  ['GB','United Kingdom','Spring Bank','was affected by a data breach, according to multiple reports.'],
+  ['CA','Canada','North Bank','denies a claim that an attack exposed customer data across all of its retail banking services.'],
+  ['BR','Brazil','Test Bank','restored card payments.']
+ ].map(([cc,country,org,detail])=>{
+  const flag=[...cc].map(k=>String.fromCodePoint(127397+k.charCodeAt(0))).join('')
+  const plain=org+' '+detail
+  return {item:{cc,org,plain,stamp:now,kind:'verified',phase:'incident'},text:'🚨 BREAKING '+flag+' '+country+'\n\n'+plain}
+ })
+ const {art,text}=roundup(group,now,0,'What should customers in Germany ask next?')
+ assert.deepEqual(art.codes,['KE','GB','CA','BR'])
+ assert.equal(storyArt({phase:'discussion',heading:'Who pays for failed transfers?',plain:'Should banks cover missed rent payments during a banking outage?',stamp:now},'').headline,'Who pays for failed transfers?')
+ assert.equal(art.stories.length,3)
+ assert.equal(art.more,1)
+ assert.deepEqual(art.stories[0],{codes:['KE'],bank:'Bank of India',summary:'Some transfers reportedly suspended'})
+ assert.equal(art.stories[1].summary,'Data breach reported')
+ assert.equal(art.stories[2].summary,'Claim disputed')
+ assert.doesNotMatch(JSON.stringify(art),/30[ -]?min|roundup|Germany|\?/i)
+ assert.doesNotMatch(text,/30[ -]?min|roundup/i)
+ assert.match(text,/Test Bank restored card payments/)
+ const pair={...group[1],item:{...group[1].item,customers:12456}}
+ const caption=single(pair,0,'How will people in Spain get notified?')
+ const graphic=storyArt(pair.item,caption)
+ assert.deepEqual(graphic.codes,['GB'])
+ assert.match(graphic.headline,/Spring Bank .*Data breach reported .*12,456 customers affected/)
+ assert.ok(graphic.headline.length<caption.length)
+ assert.doesNotMatch(graphic.headline,/30[ -]?min|roundup|Spain|\?|https:/i)
+ console.log('Short single and grouped image copy, qualifiers, figures and all reported countries passed.')
+}

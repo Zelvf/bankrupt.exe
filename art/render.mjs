@@ -61,6 +61,16 @@ function globe(codes){
  }
  return out
 }
+function storyList(d){
+ const rows=d.stories,step=rows.length===2?182:132
+ return rows.map(({codes,bank,summary},i)=>{
+  const top=(rows.length===2?270:242)+i*step
+  const name=[codes.join(' / '),bank].filter(Boolean).join('   ·   ')
+  return (i?line(55,top-20,530,top-20):'')+
+   (name?mono(name,55,top+13,22,mint,472):'')+
+   title(summary,54,top+step*.52,483,step-51,rows.length===2?43:34,paper)
+ }).join('')+(d.more?mono('+'+d.more+' more in the post',55,650,19,'#a6ccbe',474):'')
+}
 // Full-world projection keeps every affected region visible, including in multi-country stories.
 let atlasLayer
 function worldCard(d){
@@ -78,21 +88,30 @@ function worldCard(d){
  let map=atlasLayer.grid+atlasLayer.base
  for(const [id,shape] of atlasLayer.outlines)if(ids.has(id))
   map+='<path d="'+shape+'" fill="#61ff89" stroke="#dcffde" stroke-width="2"/>'
+ const dots=d.codes.map(cc=>projection([countries[cc][4],countries[cc][3]])),badges=[]
  for(const cc of d.codes){
   const [name,,,lat,lon]=countries[cc],[x,y]=projection([lon,lat])
   map+=circle(x,y,46,'#5dff9533')+circle(x,y,27,'none','#78ffac',2)+circle(x,y,13,'#011c14',paper,3)+circle(x,y,5,'#71ff8e')
-  if(d.codes.length===1){
-   const dx=x>1230?-64:64,dy=y<270?65:-65
-   map+=line(x,y,x+dx,y+dy,paper,2)+line(x+dx,y+dy,x+dx*1.6,y+dy,paper,2)
-   const bx=x+dx*1.6-(dx<0?106:0)
-   map+=rect(bx,y+dy-25,106,50,'#78ffa7')+mono(cc,bx+53,y+dy+10,30,'#001810',90,'middle')
+  // Pick an unoccupied label position without hiding a nearby country's marker.
+  if(d.codes.length<=7){
+   const side=x>1270?-1:1,up=y<285?1:-1
+   for(const [h,v] of [[1,1],[-1,-1],[1,-1],[-1,1],[0,1.55],[0,-1.55],[1.5,0],[-1.5,0]]){
+    const bx=x+side*h*96,by=y+up*v*64
+    if(bx<637||bx>1506||by<162||by>646||
+      dots.some(([a,b])=>Math.abs(a-bx)<70&&Math.abs(b-by)<47)||
+      badges.some(([a,b])=>Math.abs(a-bx)<95&&Math.abs(b-by)<55))continue
+    badges.push([bx,by])
+    const k=28/Math.hypot(bx-x,by-y)
+    map+=line(x+k*(bx-x),y+k*(by-y),bx,by,paper,2)+rect(bx-40,by-21,80,42,'#78ffa7')+mono(cc,bx,by+9,26,'#001810',72,'middle')
+    break
+   }
   }
  }
  const legend=names.length>5?d.codes.join('  /  '):names.join('  /  ')
  return rect(0,0,1600,800,'#020e0c')+'<g opacity=".42">'+circle(1080,397,652,'url(#halo)')+rect(0,0,1600,800,'url(#dots)')+'</g>'+
   brand(54,43,mint)+mono(d.dateOnly?d.stamp.slice(0,10):d.stamp+' UTC',1544,78,23,paper,440,'end')+line(55,126,1545,126)+
   rect(55,191,11,20,'#6fff92')+mono(d.label.toUpperCase(),82,210,21,mint,500)+
-  title(d.headline,53,410,495,308,61,paper)+(d.meta?mono(d.meta,55,632,22,'#a6ccbe',484):'')+
+  (d.stories?.length?storyList(d):title(d.headline,53,410,495,308,61,paper)+(d.meta?mono(d.meta,55,632,22,'#a6ccbe',484):''))+
   map+line(55,681,1545,681)+mono('bankruptdotexe.xyz',55,747,24,mint,482)+
   (legend?rect(613,726,18,18,'#70ff95')+text(legend,655,747,32,paper,'Space',884):'')
 }

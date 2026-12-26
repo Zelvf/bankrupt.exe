@@ -1,3 +1,4 @@
+import {brief} from './art/brief.mjs'
 import {impact,discussion} from './x-impact.mjs'
 import {gap} from './x-priority.mjs'
 import {places} from './art/story.mjs'
@@ -96,10 +97,16 @@ export function roundup(group,end,turn=Math.floor(end/gap),closing){
   for(const cc of places(item,line))codes.add(cc)
   lines.push(line)
  }
- const count=group.length
+ // The map covers every item even when the card has room for only three leads.
+ const stories=group.slice(0,3).map(({item},i)=>{
+  const body=lines[i].split(/\n(?=https:\/\/)/)[0]
+  const {subject,headline,fact}=brief(item,body,true)
+  const tags=places(item,body)
+  return {codes:tags,bank:subject,summary:subject?fact:headline}
+ })
  return {
   text:[lead(group,lines,codes).replace(/\.$/,'').toUpperCase(),...lines,closing||impact(lines[0],turn).question].join('\n\n'),
-  art:{world:true,layout:0,codes:[...codes],label:'Banking news',dateOnly:true,stamp:new Date(end).toISOString().slice(0,16).replace('T',' '),
-   headline:count+' updates'+(codes.size>1?' across '+codes.size+' countries':'')+' in 30 minutes',meta:''}
+  art:{world:true,layout:0,codes:[...codes],label:'Breaking',dateOnly:true,stamp:new Date(end).toISOString().slice(0,16).replace('T',' '),
+   headline:stories.map(s=>[s.bank,s.summary].filter(Boolean).join(' · ')).join(' / '),stories,more:group.length-stories.length,meta:''}
  }
 }
