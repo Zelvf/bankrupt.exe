@@ -12,6 +12,6 @@ export function publicationReceipts(sql){
  FROM news_x n JOIN wire_log w USING(incident)
  LEFT JOIN tg_delivery p ON p.id='posted:'||n.remote
  LEFT JOIN tg_delivery g ON g.id='group:posted:'||n.remote
- WHERE n.attempted>=(SELECT v FROM tg_cursor WHERE k='publishedLinks')
+ WHERE n.incident NOT IN (SELECT incident FROM x_members) AND n.attempted>=(SELECT v FROM tg_cursor WHERE k='publishedLinks')
  ORDER BY n.attempted DESC LIMIT 15`).toArray()
 }

@@ -1,3 +1,4 @@
+import {boundary,inWindow,roundup,separate} from './x-roundup.mjs'
 import {selective,available,rankNews,headline,gap} from './x-priority.mjs'
 import {storyArt} from './art/story.mjs'
 import {initDiscussions,discussionStatus,discussionCandidates,scheduledDiscussions} from './discussions.mjs'
@@ -24,6 +25,8 @@ export function initPublication(sql){
  sql.exec(`CREATE TABLE IF NOT EXISTS news_x (
   incident TEXT PRIMARY KEY, source TEXT UNIQUE, digest TEXT UNIQUE,
   plain TEXT, original TEXT, attempted INTEGER, state TEXT, remote TEXT);
+  CREATE TABLE IF NOT EXISTS x_members(incident TEXT PRIMARY KEY,lead TEXT);
+  CREATE INDEX IF NOT EXISTS x_member_lead ON x_members(lead);
   CREATE TABLE IF NOT EXISTS news_x_setting (id INTEGER PRIMARY KEY CHECK(id=1),
   owner TEXT, since INTEGER, enabled INTEGER, reason TEXT);
   CREATE TABLE IF NOT EXISTS wire_log (
@@ -46,16 +49,16 @@ const settings=sql=>one(sql,'SELECT * FROM news_x_setting WHERE id=1')
 export function publicationStatus(sql,env){
  const maxAttempts=attemptLimit(env)
  const s=settings(sql)
- const stats=one(sql,"SELECT count(*) attempts,coalesce(sum(state='sent'),0) sent,coalesce(sum(state='uncertain'),0) uncertain FROM news_x")
- const last=one(sql,"SELECT attempted,state,remote,incident FROM news_x ORDER BY attempted DESC LIMIT 1")
+ const stats=one(sql,"SELECT count(*) attempts,coalesce(sum(state='sent'),0) sent,coalesce(sum(state='uncertain'),0) uncertain FROM news_x WHERE incident NOT IN (SELECT incident FROM x_members)")
+ const last=one(sql,"SELECT attempted,state,remote,incident FROM news_x WHERE incident NOT IN (SELECT incident FROM x_members) ORDER BY attempted DESC LIMIT 1")
  const check=one(sql,'SELECT started,checked,result,eligible FROM wire_health WHERE id=1')
  const slot=one(sql,"SELECT created,state,json_extract(body,'$.style') style,json_extract(body,'$.expires') expires, json_extract(body,'$.topic')=subject sameTopic FROM editorial_jobs WHERE kind='two-hour' ORDER BY created DESC LIMIT 1")
- const byKind=sql.exec("SELECT kind,count(*) n FROM wire_log JOIN news_x USING(incident) WHERE state='sent' GROUP BY kind").toArray()
+ const byKind=sql.exec("SELECT kind,count(*) n FROM wire_log JOIN news_x USING(incident) WHERE state='sent' AND incident NOT IN (SELECT incident FROM x_members) GROUP BY kind").toArray()
  const ranking=selective(env)&&one(sql,"SELECT 1 FROM sqlite_master WHERE name='x_scores'")?one(sql,"SELECT count(*) cached,sum(reviewed) reviewed,sum(score>=70) selected FROM x_scores"):null
  const exhausted=maxAttempts!==null&&stats.attempts>=maxAttempts
  const earlyArticles=one(sql,`SELECT count(*) attempted,coalesce(sum(state='sent'),0) sent
   FROM news_x WHERE incident LIKE 'article:%'`)
- return {policy:selective(env)?{ranking,images:"world-map",spacingMinutes:30,incidentVideos:2,recaps:1,ai:!!env.AI}:null,discussions:discussionStatus(sql,env,!!s?.enabled&&!exhausted),check,slot,byKind,earlyArticles,daily:dailyStatus(sql,env||{}),movies:movieStatus(sql,env),unlimited:maxAttempts===null,enabled:!!s?.enabled&&!exhausted,since:s?.since||null,reason:exhausted?'Existing credit allowance reached':s?.reason||null,...stats,limit:maxAttempts,last:last||null}
+ return {policy:selective(env)?{ranking,roundupMinutes:30,recapMinimum:85,images:"world-map",spacingMinutes:30,incidentVideos:2,recaps:1,ai:!!env.AI}:null,discussions:discussionStatus(sql,env,!!s?.enabled&&!exhausted),check,slot,byKind,earlyArticles,daily:dailyStatus(sql,env||{}),movies:movieStatus(sql,env),unlimited:maxAttempts===null,enabled:!!s?.enabled&&!exhausted,since:s?.since||null,reason:exhausted?'Existing credit allowance reached':s?.reason||null,...stats,limit:maxAttempts,last:last||null}
 }
 export async function controlPublication(desk,enable,now=Date.now()){
  const {sql}=desk
@@ -128,7 +131,7 @@ export async function dispatchNews(desk,now=Date.now(),render){
   const start=one(sql,'UPDATE wire_health SET started=CASE WHEN started=0 THEN ? ELSE started END WHERE id=1 RETURNING started',now).started
   let count=0
   const mark=result=>sql.exec('UPDATE wire_health SET checked=?,result=?,eligible=? WHERE id=1',now,result,count)
-  const total=one(sql,'SELECT count(*) n,max(attempted) last FROM news_x')
+  const total=one(sql,'SELECT count(*) n,max(attempted) last FROM news_x WHERE incident NOT IN (SELECT incident FROM x_members)')
   const maxAttempts=attemptLimit(desk.env)
   if(maxAttempts!==null&&total.n>=maxAttempts)return mark('Existing credit allowance reached')
   if(total.last>now-60000)return mark('Spacing posts')
@@ -172,8 +175,10 @@ export async function dispatchNews(desk,now=Date.now(),render){
   }
   const index=ordered.size?locationIndex(events.values()):undefined
   const ranked=curated?await rankNews(desk,[...ordered],now):ordered
+  const end=boundary(now),ready=[]
   for(const item of ranked){
-   if(curated&&!available(sql,now,item.urgent))return mark('Spacing posts')
+   if(curated&&!separate(item)&&!inWindow(item.stamp,end))continue
+   if(curated&&!available(sql,now,item.urgent))break
    const interval=curated&&!item.urgent?gap:60000
    if(postReference.test(item.plain)||resurfaced(item.plain,now))continue
    const text=bankPost(curated?headline(item,now):item.text,{cc:item.cc||item.art?.codes?.[0],bank:item.bank,index})
@@ -191,28 +196,61 @@ export async function dispatchNews(desk,now=Date.now(),render){
     const core=coreTerms(tokens)
     if(core&&headlines.has(core))continue
    }
-   const hashes=await Promise.all([item.text,item.plain,item.original].map(s=>fingerprint(postIdentity(s))))
-   // Recheck after the last await so Telegram and cron cannot race the claim.
-   if(curated&&!available(sql,now,item.urgent))return mark('Spacing posts')
    if(covered(sql,topic,now))continue
-   const claim=one(sql,`INSERT OR IGNORE INTO news_x
-    SELECT ?,?,?,?,?,?,'uncertain',NULL WHERE EXISTS(SELECT 1 FROM news_x_setting WHERE enabled=1 AND owner=? AND since=?)
-    AND (? IS NULL OR (SELECT count(*) FROM news_x)<?)
-    AND NOT EXISTS(SELECT 1 FROM news_x WHERE attempted>? OR ? IN (digest,plain,original) OR ? IN (digest,plain,original))
-    AND NOT EXISTS(SELECT 1 FROM wire_log w JOIN news_x n USING(incident)
-      WHERE w.subject=? AND w.phase=? AND n.attempted>?)
-    AND NOT EXISTS(SELECT 1 FROM tg_publish WHERE digest IN (?,?,?) AND (state IN ('sent','uncertain') OR (state IN ('pending','preparing') AND expires>?)))
-    RETURNING incident`,item.incident,item.source,...hashes,now,config.owner,config.since,maxAttempts,maxAttempts,now-interval,hashes[0],hashes[1],item.subject,item.phase,now-window,...hashes,now)
-   if(!claim)continue
-   sql.exec('INSERT INTO wire_log VALUES(?,?,?,?,?,?)',item.incident,item.subject,item.phase,item.kind,item.stamp,JSON.stringify(tokens))
-   recordStory(sql,'event:'+item.incident,topic,now)
-   remember(sql,item,now)
+   ready.push({item,text,interval,tokens,window,topic})
+  }
+  if(curated&&!ready.length&&!available(sql,now))return mark('Spacing posts')
+  // Compute every digest before the transaction. Claims and topic records are synchronous.
+  await Promise.all(ready.map(async row=>{
+   const {item}=row
+   row.hashes=await Promise.all([item.text,item.plain,item.original].map(s=>fingerprint(postIdentity(s))))
+  }))
+  const reserve=()=>{
+   const group=[]
+   let size=80
+   for(const row of ready){
+    const {item,text,interval,tokens,window,topic,hashes}=row
+    if(group.length&&separate(item))continue
+    if(size+text.length>22000)break
+    if(group.some(r=>r.item.subject===item.subject&&(
+      r.item.phase===item.phase||overlaps(tokens,r.tokens)||
+      ['incident','service'].includes(r.item.phase)&&['incident','service'].includes(item.phase))))continue
+    const core=coreTerms(tokens)
+    if(core&&group.some(r=>coreTerms(r.tokens)===core))continue
+    // Recheck after the last await so Telegram and cron cannot race the claim.
+    if(!group.length&&curated&&!available(sql,now,item.urgent))break
+    if(covered(sql,topic,now))continue
+    const claim=one(sql,`INSERT OR IGNORE INTO news_x
+     SELECT ?,?,?,?,?,?,'uncertain',NULL WHERE EXISTS(SELECT 1 FROM news_x_setting WHERE enabled=1 AND owner=? AND since=?)
+     AND (? IS NULL OR (SELECT count(*) FROM news_x WHERE incident NOT IN (SELECT incident FROM x_members))<?)
+     AND NOT EXISTS(SELECT 1 FROM news_x WHERE attempted>? OR ? IN (digest,plain,original) OR ? IN (digest,plain,original))
+     AND NOT EXISTS(SELECT 1 FROM wire_log w JOIN news_x n USING(incident)
+       WHERE w.subject=? AND w.phase=? AND n.attempted>?)
+     AND NOT EXISTS(SELECT 1 FROM tg_publish WHERE digest IN (?,?,?) AND (state IN ('sent','uncertain') OR (state IN ('pending','preparing') AND expires>?)))
+     RETURNING incident`,item.incident,item.source,...hashes,now,config.owner,config.since,group.length?null:maxAttempts,maxAttempts,group.length?now:now-interval,hashes[0],hashes[1],item.subject,item.phase,now-window,...hashes,now)
+    if(!claim)continue
+    sql.exec('INSERT INTO wire_log VALUES(?,?,?,?,?,?)',item.incident,item.subject,item.phase,item.kind,item.stamp,JSON.stringify(tokens))
+    recordStory(sql,'event:'+item.incident,topic,now)
+    remember(sql,item,now)
+    if(group.length)sql.exec('INSERT INTO x_members VALUES(?,?)',item.incident,group[0].item.incident)
+    group.push(row)
+    size+=text.length+2
+    if(!curated||separate(item))break
+   }
+   return group
+  }
+  const group=desk.ctx.storage.transactionSync?desk.ctx.storage.transactionSync(reserve):reserve()
+  if(group.length){
+   const {item,hashes}=group[0]
+   const digest=group.length>1?roundup(group,end):null
+   const text=digest?.text||group[0].text
+   const kind=digest?'roundup ('+group.length+')':item.kind
    if(curated){
-    item.art=storyArt(item,text)
+    item.art=digest?.art||storyArt(item,text)
     item.caption=text
    }
-   if((!curated||(!item.urgent&&item.score>=85&&['incident','service'].includes(item.phase)))&&reserveFilm(desk,item,menu,now,config.since))return mark('Video queued')
-   mark('Submitting '+item.kind)
+   if(!digest&&(!curated||(!item.urgent&&item.score>=85&&['incident','service'].includes(item.phase)))&&reserveFilm(desk,item,menu,now,config.since))return mark('Video queued')
+   mark('Submitting '+kind)
    let state='auth failed',remote=null,pause=null,withImage=false
    try{
     const token=await accessForPosting(desk,config.owner)
@@ -239,8 +277,8 @@ export async function dispatchNews(desk,now=Date.now(),render){
      pause=res.status===402?'Check X credits':'Check X permissions or limits'
     }
    }catch{if(state==='auth failed')pause='Reconnect @Bankruptexe'}
-   sql.exec('UPDATE news_x SET state=?,remote=? WHERE incident=?',state,remote,item.incident)
-   mark(item.kind+(item.art?(withImage?' + image':' text only'):'')+' · '+state)
+   sql.exec('UPDATE news_x SET state=?,remote=? WHERE incident=? OR incident IN (SELECT incident FROM x_members WHERE lead=?)',state,remote,item.incident,item.incident)
+   mark(kind+(item.art?(withImage?' + image':' text only'):'')+' · '+state)
    if(pause)sql.exec('UPDATE news_x_setting SET enabled=0,reason=? WHERE since=?',pause,config.since)
    return
   }

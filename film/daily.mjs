@@ -26,7 +26,7 @@ export function remember(sql,item,now){
  if(!text||text.length>300||postReference.test(text)||/https?:|@|[<>]/i.test(text))return
  const cc=Object.keys(countries).find(k=>flag(k)&&item.plain.includes(flag(k)))||item.cc||countryCodes(text,item.art?.codes?.[0])[0]
  const key=publicationTopic(text,{bank:item.bank||item.subject,phase:item.phase})||item.subject+':'+item.phase
- sql.exec('INSERT OR IGNORE INTO daily_copy VALUES(?,?,?)',item.incident,now,JSON.stringify({text,cc,early,key}))
+ sql.exec('INSERT OR IGNORE INTO daily_copy VALUES(?,?,?)',item.incident,now,JSON.stringify({text,cc,early,key,score:item.score}))
 }
 function bootstrap(sql,now){
  const start=midnight(now)
@@ -46,7 +46,7 @@ export function dailyStatus(sql,env,now=Date.now()){
   LEFT JOIN hourly_movies m USING(incident) WHERE n.incident LIKE 'recap:%' ORDER BY n.attempted DESC LIMIT 1`)
  return {enabled:!!(allowed(env)&&gate?.enabled&&start),started:start?.stamp,zone:'Africa/Lagos',
   format:'institution-list',nextWindow:midnight(now)+DAY+120000,seconds:19,
-  reports:one(sql,"SELECT count(*) n FROM daily_copy c JOIN news_x n USING(incident) WHERE n.state='sent' AND n.attempted>=?",midnight(now)).n,
+  reports:one(sql,"SELECT count(*) n FROM daily_copy c JOIN news_x n USING(incident) WHERE n.state='sent' AND json_extract(c.body,'$.score')>=85 AND n.attempted>=?",midnight(now)).n,
   last:recent||null}
 }
 const sourceFor=row=>/^post:[1-9]\d{0,21}$/.test(row.source)?'https://x.com/i/status/'+row.source.slice(5):
@@ -85,6 +85,7 @@ export function dailyBrief(sql,end,snapshot){
  const candidates=[],seen=new Set()
  for(const row of rows){
   const link=sourceFor(row),r=JSON.parse(row.body)
+  if(!(r.score>=85))continue
   r.text=recapText(r.text)
   r.key=publicationTopic(r.text,{phase:row.phase,bank:row.subject})||r.key
   const normalized=r.text.toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')
@@ -97,7 +98,7 @@ export function dailyBrief(sql,end,snapshot){
  const dateLabel=new Date(day).toUTCString().slice(5,16).toUpperCase()
  const places=new Set(items.map(r=>r.cc).filter(Boolean)).size
  const text=['⚠️ Financial security roundup · '+dateLabel]
- const ranked=[...items].sort((a,b)=>Number(!!b.record)-Number(!!a.record)||Number(!!a.credit)-Number(!!b.credit)||Number(a.early)-Number(b.early)||b.attempted-a.attempted)
+ const ranked=[...items].sort((a,b)=>b.score-a.score||Number(!!b.record)-Number(!!a.record)||Number(!!a.credit)-Number(!!b.credit)||Number(a.early)-Number(b.early)||b.attempted-a.attempted)
  const art=recapArt(ranked,dateLabel,places)
  if(!art)return
  const ids=new Set(items.map(r=>r.record).filter(Boolean))

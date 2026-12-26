@@ -91,9 +91,13 @@ assert.equal(pick([{...a,official:true}]),undefined)
 // Run the deployed policy against the same simulated owner and X transport.
 {
  db.exec('SAVEPOINT curated')
+ storage.transactionSync=fn=>{db.exec('SAVEPOINT batch');try{const group=fn();db.exec('RELEASE batch');return group}catch(e){db.exec('ROLLBACK TO batch; RELEASE batch');throw e}}
  env.X_EDITORIAL='selective'
  env.AI={run:async(_,req)=>({response:JSON.stringify(JSON.parse(req.messages[1].content).map(()=>85))})}
- await dispatchNews(desk,t+30,async d=>{
+ const slot=Math.ceil((t+30)/1800000)*1800000
+ await dispatchNews(desk,t+8)
+ assert.equal(sent.length,0)
+ await dispatchNews(desk,slot,async d=>{
   assert.deepEqual(d.codes,['GB'])
   const png=await renderImage(wasm,d)
   assert.equal(Buffer.from(png).readUInt32BE(20),800)
@@ -101,12 +105,26 @@ assert.equal(pick([{...a,official:true}]),undefined)
  })
  assert.match(sent[0],/^🚨 BREAKING 🇬🇧 United Kingdom\n\nNorth Bank/)
  assert.equal(media.length,1)
- submit('New Bank',t+70000)
- await dispatchNews(desk,t+71000)
+ submit('New Bank',slot+70000)
+ submit('River Bank',slot+240000)
+ submit('Spring Bank',slot+1500000)
+ await dispatchNews(desk,slot+1799999)
  assert.equal(sent.length,1)
- await dispatchNews(desk,t+30+1800000)
+ let card
+ await dispatchNews(desk,slot+1800000,d=>{card=d;return renderImage(wasm,d)})
+ assert.equal(sent.length,2)
+ assert.match(sent[1],/Banking roundup/)
+ for(const name of ['New Bank','River Bank','Spring Bank'])assert(sent[1].includes(name))
+ assert.equal(sent[1].split('https://').length,4)
+ assert.equal(card.headline,'3 updates in 30 minutes')
+ assert.deepEqual(card.codes,['GB'])
+ assert.equal(publicationStatus(sql).sent,2)
+ assert.equal(db.prepare('SELECT count(*) n FROM x_members').get().n,2)
+ assert.equal(db.prepare("SELECT count(*) n FROM news_x WHERE state='sent'").get().n,4)
+ await dispatchNews(desk,slot+3600000)
  assert.equal(sent.length,2)
  db.exec('ROLLBACK TO curated; RELEASE curated')
+ delete storage.transactionSync
  delete env.X_EDITORIAL
  delete env.AI
  sent.length=media.length=uploaded=0
@@ -662,7 +680,7 @@ slotDb.close()
   const incident='fixture:'+id
   sql.exec('INSERT INTO news_x(incident,source,attempted,state,remote) VALUES(?,?,?,?,?)',incident,src,time,state,id)
   sql.exec("INSERT INTO wire_log VALUES(?,?,'incident','social',?,'[]')",incident,id,time)
-  remember(sql,{incident,plain:copy,subject:id,kind:src.startsWith('post:')?'social':'article',phase:'incident'},time)
+  remember(sql,{incident,plain:copy,score:id==='45708'?70:85,subject:id,kind:src.startsWith('post:')?'social':'article',phase:'incident'},time)
  }
  storage.transactionSync=fn=>{db.exec('BEGIN');try{const result=fn();db.exec('COMMIT');return result}catch(e){db.exec('ROLLBACK');throw e}}
  await controlPublication(desk,true,midnight-day-10)
@@ -672,7 +690,13 @@ slotDb.close()
  add('45704',midnight-12000,'Another bank reportedly closed accounts.','uncertain')
  add('45705',midnight-1000,'🇩🇪 Deutsche Bank has reportedly restored online banking services.')
  add('45706',midnight,'🇨🇦 Next Bank reports a data breach.')
+ add('45708',midnight-60000,'🇫🇷 Routine Bank temporarily paused payments.')
+ db.exec('SAVEPOINT minor')
+ db.exec("UPDATE daily_copy SET body=json_set(body,'$.score',70)")
+ assert.equal(dailyBrief(sql,midnight),undefined)
+ db.exec('ROLLBACK TO minor; RELEASE minor')
  const expected=dailyBrief(sql,midnight)
+ assert.doesNotMatch(JSON.stringify(expected),/Routine Bank/)
  assert.equal(expected.art.stories,2)
  assert.equal(expected.art.scenes.length,3)
  assert.equal(expected.art.places,2)

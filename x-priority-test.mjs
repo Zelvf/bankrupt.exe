@@ -57,3 +57,12 @@ assert.equal(compose(art).duration,19)
 assert.equal(art.motion.length,3)
 assert(art.motion.every(x=>x.length===6))
 console.log('Selective ranking, timing, image selection, discussion keywords, daily limits and 19-second recap passed.')
+
+import {roundup,inWindow} from './x-roundup.mjs'
+assert(inWindow(now-gap,now))
+assert(!inWindow(now-gap-1,now))
+assert(!inWindow(now,now))
+const bulletin=roundup([{item:{cc:'CA'},text:'🚨 BREAKING 🇨🇦 Canada\n\nA bank reports a breach.'},{item:{cc:'IN'},text:'🇮🇳 India · A bank reports an outage.'}],now)
+assert.deepEqual(bulletin.art.codes,['CA','IN'])
+assert.match(bulletin.text,/11:30–12:00 UTC/)
+assert(!bulletin.text.includes('BREAKING'))
