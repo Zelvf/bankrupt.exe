@@ -58,7 +58,7 @@ export function publicationStatus(sql,env){
  const exhausted=maxAttempts!==null&&stats.attempts>=maxAttempts
  const earlyArticles=one(sql,`SELECT count(*) attempted,coalesce(sum(state='sent'),0) sent
   FROM news_x WHERE incident LIKE 'article:%'`)
- return {policy:selective(env)?{ranking,roundupMinutes:30,recapMinimum:85,images:"world-map",spacingMinutes:30,incidentVideos:2,recaps:1,ai:!!env.AI}:null,discussions:discussionStatus(sql,env,!!s?.enabled&&!exhausted),check,slot,byKind,earlyArticles,daily:dailyStatus(sql,env||{}),movies:movieStatus(sql,env),unlimited:maxAttempts===null,enabled:!!s?.enabled&&!exhausted,since:s?.since||null,reason:exhausted?'Existing credit allowance reached':s?.reason||null,...stats,limit:maxAttempts,last:last||null}
+ return {policy:selective(env)?{ranking,roundupFormat:"direct",roundupMinutes:30,recapMinimum:85,images:"world-map",spacingMinutes:30,incidentVideos:2,recaps:1,ai:!!env.AI}:null,discussions:discussionStatus(sql,env,!!s?.enabled&&!exhausted),check,slot,byKind,earlyArticles,daily:dailyStatus(sql,env||{}),movies:movieStatus(sql,env),unlimited:maxAttempts===null,enabled:!!s?.enabled&&!exhausted,since:s?.since||null,reason:exhausted?'Existing credit allowance reached':s?.reason||null,...stats,limit:maxAttempts,last:last||null}
 }
 export async function controlPublication(desk,enable,now=Date.now()){
  const {sql}=desk
@@ -143,8 +143,10 @@ export async function dispatchNews(desk,now=Date.now(),render){
   for(const row of pending){
    const linked=linkedStory(row,events,config.since,now)
    if(linked){
-    const signal=JSON.parse(row.body).find(s=>s.screened&&external(s.article?.link)===linked.source)
-    choices.push({...verifiedCandidate(linked,events.get(row.id).org,row.created),evidence:signal?.article?.title?.slice(0,200)})
+    const event=events.get(row.id)
+    const signal=JSON.parse(row.body).find(s=>s.screened&&s.org===event.org&&external(s.article?.link)===linked.source)
+    choices.push({...verifiedCandidate(linked,event.org,row.created),
+     org:event.org,customers:event.customers,loss:event.loss,reviewed:signal?.tweet?.replace(/^🚨 (?:BREAKING|ALERT|UPDATE)\s+/u,''),evidence:signal?.article?.title?.slice(0,200)})
    }
   }
   choices.push(...moreCandidates(sql,config.since,now,Math.max(config.since,start),scheduledDiscussions(desk.env)))

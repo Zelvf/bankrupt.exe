@@ -90,7 +90,7 @@ function worldCard(d){
  }
  const legend=names.length>5?d.codes.join('  /  '):names.join('  /  ')
  return rect(0,0,1600,800,'#020e0c')+'<g opacity=".42">'+circle(1080,397,652,'url(#halo)')+rect(0,0,1600,800,'url(#dots)')+'</g>'+
-  brand(54,43,mint)+mono(d.stamp+' UTC',1544,78,23,paper,440,'end')+line(55,126,1545,126)+
+  brand(54,43,mint)+mono(d.dateOnly?d.stamp.slice(0,10):d.stamp+' UTC',1544,78,23,paper,440,'end')+line(55,126,1545,126)+
   rect(55,191,11,20,'#6fff92')+mono(d.label.toUpperCase(),82,210,21,mint,500)+
   title(d.headline,53,410,495,308,61,paper)+(d.meta?mono(d.meta,55,632,22,'#a6ccbe',484):'')+
   map+line(55,681,1545,681)+mono('bankruptdotexe.xyz',55,747,24,mint,482)+

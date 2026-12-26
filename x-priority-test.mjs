@@ -58,11 +58,21 @@ assert.equal(art.motion.length,3)
 assert(art.motion.every(x=>x.length===6))
 console.log('Selective ranking, timing, image selection, discussion keywords, daily limits and 19-second recap passed.')
 
-import {roundup,inWindow} from './x-roundup.mjs'
+import {entry,roundup,inWindow} from './x-roundup.mjs'
 assert(inWindow(now-gap,now))
 assert(!inWindow(now-gap-1,now))
 assert(!inWindow(now,now))
 const bulletin=roundup([{item:{cc:'CA'},text:'🚨 BREAKING 🇨🇦 Canada\n\nA bank reports a breach.'},{item:{cc:'IN'},text:'🇮🇳 India · A bank reports an outage.'}],now)
 assert.deepEqual(bulletin.art.codes,['CA','IN'])
-assert.match(bulletin.text,/11:30–12:00 UTC/)
+assert.match(bulletin.text,/^🇨🇦 Canada\nA bank/)
+assert.doesNotMatch(bulletin.text,/UTC|roundup|🏦/i)
+for(const host of ['x.com','mobile.twitter.com','t.co','www.x.com','x.com.']){
+ const url='https://'+host+'/account/status/123'
+ assert.equal(entry('Example Bank disclosed a breach.\n\n'+url,{source:url}),'Example Bank disclosed a breach.')
+}
+const article='https://example.org/news'
+assert.equal(entry('A report.\n'+article,{source:article}),'A report.\n'+article)
+assert.match(entry('A report.',{kind:'verified',customers:12345}),/12,345/)
+const reviewed='Example Bank says a disruption affected mobile transfers while branches continued processing payments.'
+assert.equal(entry('Example Bank disclosed a disruption.',{org:'Example Bank',reviewed}),reviewed)
 assert(!bulletin.text.includes('BREAKING'))

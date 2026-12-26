@@ -64,7 +64,9 @@ function report(s,matched,stamp){
  const stem=String(s.tweet||'').replace(/^🚨 (?:UPDATE|ALERT|BREAKING)\s+/u,'').trim()
  if(stage==='incident'&&!matched&&!s.aggregate){
   const line=s.official?org+' disclosed '+label.get(cat)+'.':by+' reports that '+org+' was affected by '+label.get(cat)+'.'
-  return story(org,'incident','🚨 '+tag+' '+line,link,s.tweet,stamp,'breaking')
+  const item=story(org,'incident','🚨 '+tag+' '+line,link,s.tweet,stamp,'breaking')
+  if(item&&clean(stem)){item.reviewed=stem;item.org=org}
+  return item
  }
  // A new publisher repeating a prior attack does not qualify as a change.
  if(!['disclosure','recovery'].includes(stage)||!clean(stem)||unsafe.test(stem)||!stem.includes(org)||!stem.endsWith('.')||stem.includes('?'))return
