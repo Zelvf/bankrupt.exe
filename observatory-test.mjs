@@ -1,3 +1,4 @@
+import {incidentMix,mixChart} from './incident-mix.mjs'
 import {DatabaseSync} from 'node:sqlite'
 import assert from 'node:assert/strict'
 import {overview,disruption} from './observatory.mjs'
@@ -53,3 +54,19 @@ assert.equal(blend.recentN,1)
 assert.equal(blend.olderN,1)
 assert.equal(blend.samples,2)
 console.log('Periods, country projections, confidence, funds, exposure, service status and aggregate monitoring passed.')
+
+// A pie uses one primary type per case, even for multi-country incidents.
+const samples=['Phishing','Ransomware','Theft','Phishing','Breach','Intrusion','Outage','Phishing',null]
+ .map((cat,i)=>record('mix'+i,1,{cat,c:['GB','CA']}))
+const groups=incidentMix(samples)
+assert.equal(groups.length,5)
+assert.equal(groups[0].name,'Phishing')
+assert.equal(groups[0].items.length,3)
+assert.equal(groups.at(-1).name,'Other types')
+assert.equal(groups.at(-1).items.length,3)
+assert.deepEqual(groups.flatMap(g=>g.items.map(x=>x.id)).sort(),samples.map(x=>x.id))
+assert.deepEqual(incidentMix([]),[])
+assert.match(mixChart([],0),/No incidents/)
+const only=mixChart(incidentMix(samples.slice(0,1)),1,x=>x,(_,x)=>x)
+assert.ok(only.includes('100%')&&!only.includes('NaN'))
+console.log('Incident breakdown passed. Source counts, smaller slices, zero data, single category and multiple countries checked.')

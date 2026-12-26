@@ -59,12 +59,6 @@ export function installMetricMotion(getMetrics=()=>({})){
  root.classList.add('mmReady')
  const motion=matchMedia('(prefers-reduced-motion: reduce)')
  const prior=new Map()
- const entering=typeof IntersectionObserver==='undefined'?null:new IntersectionObserver(entries=>{
-  for(const entry of entries)if(entry.isIntersecting){
-   entering.unobserve(entry.target)
-   entry.target.classList.add('mmPlay')
-  }
- },{threshold:.3})
  function dismiss(event){
   if(event.key!=='Escape')return
   for(const card of root.querySelectorAll('.mmExpandable:is(:hover,:focus-visible)'))card.classList.add('mmClosed')
@@ -74,7 +68,6 @@ export function installMetricMotion(getMetrics=()=>({})){
  function decorate(){
   const projection=q(root,'.homeForecast'),badge=q(root,'.indexBadge')
   if(!projection||!badge||projection.classList.contains('mmCard'))return
-  entering?.disconnect()
   const {forecast,index}=getMetrics()
   function enrich(button,panel){
    button.classList.add('mmCard')
@@ -87,20 +80,9 @@ export function installMetricMotion(getMetrics=()=>({})){
    const open=()=>button.classList.remove('mmClosed')
    button.addEventListener('pointerenter',open)
    button.addEventListener('focus',open)
-   const trace=q(panel,'.mmTrace')
-   if(entering&&trace&&!motion.matches&&matchMedia('(max-width:690px)').matches)entering.observe(trace)
   }
   enrich(projection,historyLine(forecast))
   if(!badge.classList.contains('mmCard'))enrich(badge,componentBars(index))
-  const dial=q(badge,'.dial')
-  if(dial){
-   const now=dial.style.getPropertyValue('--score'),from=prior.get('arc')||'0%'
-   if(now!==from&&!motion.matches){
-    dial.style.setProperty('--mm-start',from)
-    dial.classList.add('mmDraw')
-   }
-   prior.set('arc',now)
-  }
   // Never synthesize intermediate numbers or override the main total's counter.
   for(const sel of ['.stats b','.homeNumbers b','.dial b']){
    root.querySelectorAll(sel).forEach((el,i)=>{
@@ -120,7 +102,6 @@ export function installMetricMotion(getMetrics=()=>({})){
  updates.observe(root,{childList:true,subtree:true})
  return ()=>{
   updates.disconnect()
-  entering?.disconnect()
   document.removeEventListener('keydown',dismiss)
  }
 }

@@ -69,29 +69,21 @@
  }
  #summary .mmHeading{flex-direction:column;align-items:start;gap:3px}
 }
-@property --mm-meter{syntax:'<percentage>';initial-value:0%;inherits:false}
 @media(prefers-reduced-motion:no-preference){
  #summary.mmReady .mmCard,#summary.mmReady .stats button{
   transition:border-radius .35s,border-color .3s,background-color .3s,box-shadow .3s,
     flex-grow .34s cubic-bezier(.16,1,.3,1),transform .34s cubic-bezier(.16,1,.3,1)
  }
  #summary .mmPeek{transition:clip-path .38s cubic-bezier(.2,.76,.2,1),visibility .38s}
- #summary .mmCard:not(.mmClosed):is(:hover,:focus-visible) .mmTrace,
- #summary .mmTrace.mmPlay{animation:mmPlot .64s cubic-bezier(.22,.8,.24,1) both}
+ #summary .mmCard:not(.mmClosed):is(:hover,:focus-visible) .mmTrace{animation:mmPlot .64s cubic-bezier(.22,.8,.24,1) both}
  #summary .mmCard:not(.mmClosed):is(:hover,:focus-visible) .mmTrack:before{animation:mmFill .48s ease-out both}
  #summary .mmPart:nth-child(2) .mmTrack:before{animation-delay:40ms}
  #summary .mmPart:nth-child(3) .mmTrack:before{animation-delay:80ms}
  #summary .mmPart:nth-child(4) .mmTrack:before{animation-delay:120ms}
- #summary .mmDraw{
-  --mm-meter:var(--score);
-  background:conic-gradient(from -90deg,#5af7a1 var(--mm-meter),#1c3d30 0);
-  animation:mmSweep .8s cubic-bezier(.16,.85,.28,1) both
- }
  #summary.mmReady button:active{transform:scale(.985)}
  @media(min-width:1161px){
   #summary.mmReady .stats button:is(:hover,:focus-visible){flex-grow:1.18}
  }
- @keyframes mmSweep{from{--mm-meter:var(--mm-start)}to{--mm-meter:var(--score)}}
  @keyframes mmFill{from{transform:scaleX(0)}}
  @keyframes mmPlot{from{stroke-dasharray:1;stroke-dashoffset:1}to{stroke-dasharray:1;stroke-dashoffset:0}}
 }

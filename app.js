@@ -1,3 +1,4 @@
+import {installChartMotion} from './chart-motion'
 import {installMetricMotion} from './metric-motion'
 import {reportCards,slideSelection,revealPanel} from './report-motion'
 import {actionLabel} from './action-labels.mjs'
@@ -1222,6 +1223,7 @@ async function start(){
  archive=[...archive,...historical]
  setupCenter();ingest();render(!location.hash)
  cards.install($('#latest'))
+ installChartMotion()
  installMetricMotion(()=>({forecast:projected(),index:indexFor(banksNow())}))
  if(!data.intel?.created&&!data.rows?.length)knownAlerts=undefined
  const revealIncident=id=>{

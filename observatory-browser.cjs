@@ -31,8 +31,15 @@ assert(!await p.locator('#ticker.stopped').count())
 await click('tickerPause')
 for(const period of [1,7,30,0]){
  await click('observePeriod:'+period)
+ const sum=await p.locator('.mixKey b').evaluateAll(nodes=>nodes.reduce((a,b)=>a+Number(b.textContent),0))
+ assert.equal(sum,Number(await p.locator('.obTile [data-value]').first().getAttribute('data-value')))
  assert.equal(await p.locator('#observatory [aria-pressed=true]').innerText(),period===0?'All':period===1?'24h':period+'d')
 }
+const slice=p.locator('.mixKey').first()
+const sliceCases=Number(await slice.locator('b').innerText())
+await slice.click()
+assert.equal(await p.locator('#detail[open] .obCase').count(),sliceCases)
+await close()
 for(const id of ['rows','actors-0','countries-0','banks-0','financial','exposed','ai','service','method']){
  await click('observe:'+id)
  await p.waitForSelector('#detail[open]')
