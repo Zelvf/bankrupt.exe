@@ -54,7 +54,11 @@ export function liveReports(updates,news,f,C,fields,archive=false,now=Date.now()
   else if(prev&&p===diasReport){
    byTopic.set(key,{...p,also:[{...prev,also:undefined},...prev.also],unconfirmed:false})
   }
-  else if(prev)prev.also.push(p)
+  else if(prev&&prev.pendingDetails&&!p.pendingDetails){
+   // Keep the timestamp and author attached to the more informative source.
+   const {also,...lead}=prev
+   byTopic.set(key,{...p,title,also:[lead,...also],supplement:!p.social,unconfirmed:p.unconfirmed??!!p.social})
+  }else if(prev)prev.also.push({...p,title})
   else byTopic.set(key,{...p,title,also:[],supplement:!p.social,unconfirmed:p.unconfirmed??(p.social&&!p.label)})
  }
  return [...byTopic.values()]

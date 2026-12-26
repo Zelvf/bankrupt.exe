@@ -1,3 +1,4 @@
+import {incidentHeadline} from './feed-headline.mjs'
 import {accessUpdates} from './account-access.mjs'
 import {reportTopic} from './report-topic.mjs'
 import {appendEarly} from './early-reports.mjs'
@@ -44,11 +45,12 @@ function subject(r){
  if(r.kind==='Theft')return /expos|personal data|phone numbers|IBAN/i.test(text)?'Data security':'Financial security'
  return r.kind||'Security report'
 }
-// The public feed gets category labels and original links only. Never
+// The public feed gets public headlines, category labels and links. Never
 // return raw X posts, private Telegram copy, internal scores or recipients.
 export function updatesForNews(sql,now=Date.now()){
  const updates=accessUpdates(sql,now)
  const rows=sql.exec(`SELECT a.post,a.seen,
+  json_extract(c.body,'$.edited') AS edited,json_extract(c.body,'$.label') AS draftLabel,json_extract(c.body,'$.reason') AS reason,
   json_extract(c.body,'$.text') AS summary,json_extract(c.body,'$.kind') AS kind,json_extract(c.body,'$.lane') AS lane,
   json_extract(c.body,'$.cc') AS cc,json_extract(c.body,'$.bank') AS bank,
   json_extract(c.body,'$.sector') AS sector,json_extract(c.body,'$.published') AS published,
@@ -65,11 +67,13 @@ export function updatesForNews(sql,now=Date.now()){
   if(stamp<=now-DAY||stamp>now)continue
   const [name,cc,bank]=r.issuer?[r.issuer]:topic(r)
   const title=r.issuer?name+' · '+r.outlook+' market risk survey':name+' · '+subject(r)
+  const headline=incidentHeadline(r,name)||publicHeadline(r,name)
+  const pendingDetails=!r.issuer&&!headline
   const trusted=verifiedSource(r.byline)||(institutional(r.authorType)||bankAccounts.has(r.byline)?handleOf(r.byline):undefined)
   const handle=trusted||handleOf(r.byline)||(r.spectator?'spectatorindex':/^[a-z0-9_]{1,15}$/i.test(r.reporter||'')?r.reporter:'')
   const link='https://x.com/'+(handle||'i')+'/status/'+r.post
   const topicKey=!r.issuer&&!r.cc&&reportTopic(r.summary||title,{...r,bank:bank?name:r.bank})
-  updates.push({...(topicKey?{topic:topicKey}:{}),social:true,unconfirmed:!r.issuer,...(r.issuer?{label:'Market Watch'}:{}),...(trusted?{verifiedSource:trusted}:{}),link,title,headline:publicHeadline(r,name),date:new Date(stamp).toISOString(),source:handle?'X · @'+handle:'X',
+  updates.push({...(topicKey?{topic:topicKey}:{}),social:true,unconfirmed:!r.issuer,...(r.issuer?{label:'Market Watch'}:{}),...(trusted?{verifiedSource:trusted}:{}),link,title,headline,...(pendingDetails?{pendingDetails:true}:{}),date:new Date(stamp).toISOString(),source:handle?'X · @'+handle:'X',
     ...(cc?{cc}:{}),...(bank?{bank:true}:{})})
  }
  for(const {body} of sql.exec('SELECT body FROM post_headlines WHERE stamp>? AND stamp<=? ORDER BY stamp DESC',now-DAY,now).toArray()){
@@ -87,15 +91,15 @@ export function updatesForNews(sql,now=Date.now()){
  return updates.sort((a,b)=>b.date.localeCompare(a.date))
 }
 
-// Only expose a topic assembled from recognized facts, never private drafts.
+// Older rows can have a known subject without an edited sentence.
 function publicHeadline(r,name){
  const text=r.summary||''
- if(r.cc||r.lane==='Check claim'||/denies|disputed|denied|no evidence|refutes/i.test(text))return
- const detail=/\bIBANs?\b/i.test(text)?'Reported exposure of bank account identifiers':
-  /(?:personal|customer) (?:information|data|records)/i.test(text)&&/expos|leak|breach|stolen/i.test(text)?'Report of customer data exposure':
-  /transfer/i.test(text)&&/restrictions?|limit|caps?/i.test(text)?'Reported limits on bank transfers':
-  /transfer/i.test(text)&&/suspend|paus|halt/i.test(text)?'Report of suspended transfers':
-  /ransomware/i.test(text)?'Ransomware report':
-  /unauthori[sz]ed (?:transactions|transfers)/i.test(text)?'Report of unauthorized transactions':''
- if(detail)return name+' · '+detail
+ if(!text||r.cc||r.lane==='Check claim'||/denies|disputed|denied|no evidence|refutes|not (?:been )?|without|no (?:data|funds)|rumou?r/i.test(text))return
+ const at=name==='Banking'?'':' at '+name
+ if(/\bIBANs?\b/i.test(text)&&/expos|leak|breach/i.test(text))return 'Bank account identifiers may have been exposed'+at
+ if(/(?:personal|customer) (?:information|data|records)/i.test(text)&&/expos|leak|breach|stolen/i.test(text))return 'Customer data may have been exposed'+at
+ if(/transfer/i.test(text)&&/restrictions?|limit|caps?/i.test(text))return 'Reports of new limits on bank transfers'+at
+ if(/transfer/i.test(text)&&/suspend|paus|halt/i.test(text))return 'Reports of a pause in bank transfers'+at
+ if(/ransomware/i.test(text))return 'Possible ransomware attack'+at
+ if(/unauthori[sz]ed (?:transactions|transfers)/i.test(text))return 'Reports of unauthorized transactions'+at
 }

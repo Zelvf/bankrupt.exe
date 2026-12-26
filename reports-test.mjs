@@ -75,3 +75,22 @@ assert.equal(denied[0].also[0].link,lead.link)
 assert.equal(liveReports([],[],{q:'Credibom'},C,{},true,checkAt+10*86400000,background).length,1)
 assert.equal(liveReports([],[],{q:'Credibom'},C,{},false,checkAt+10*86400000,background).length,0)
 assert.equal(liveReports([],[],{},C,{},false,checkAt).some(p=>background.some(x=>p.link===x.link)),false)
+
+{
+const {incidentHeadline}=await import('./feed-headline.mjs')
+const lead={bank:'Bank of India',edited:1,draftLabel:'alert',reason:'attribution',summary:'Bank of India reportedly paused online transfers and blocked new payees.'}
+const caption=incidentHeadline(lead,lead.bank)
+assert.equal(caption,'Reports say Bank of India paused online transfers and blocked new payees')
+assert.equal(incidentHeadline({...lead,edited:0},lead.bank),undefined)
+assert.equal(incidentHeadline({...lead,summary:'A possible cyber incident involving Bank of India has been reported.'},lead.bank),undefined)
+assert.equal(incidentHeadline({...lead,summary:'Bank of India reported a breach. Contact me for private details.'},lead.bank),undefined)
+assert.match(incidentHeadline({...lead,lane:'Check claim',summary:'Bank of India denied that hackers had accessed customer accounts.'},lead.bank),/denied/)
+const newer=make(950,'Bank of India · Cyber incident',{topic:'bankofindia:incident',pendingDetails:true})
+const detailed=make(951,boi.title,{topic:'bankofindia:restriction',headline:caption,date:new Date(now-60000).toISOString()})
+const group=roll([newer,detailed])[0]
+assert.equal(group.title,caption)
+assert.equal(group.date,detailed.date)
+assert.equal(group.also[0].link,newer.link)
+console.log('Specific public headlines, privacy, denial scope and richer source selection passed.')
+
+}

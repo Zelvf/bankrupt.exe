@@ -39,7 +39,7 @@ export function accessUpdates(sql,now){
  return rows.map(({post,stamp,institutions})=>{
   const names=JSON.parse(institutions),cc=places.get(names[0])
   return {social:true,unconfirmed:true,bank:true,source:'X',topic:'access:'+names.join('|'),link:'https://x.com/i/status/'+post,
-   title:names.join(', ')+' · Reported account access problems',date:new Date(stamp).toISOString(),
+   title:names.join(', ')+' · Reported account access problems',headline:'Customers report trouble accessing accounts at '+names.join(', '),date:new Date(stamp).toISOString(),
    ...(names.every(n=>places.get(n)===cc)?{cc}:{})}
  })
 }

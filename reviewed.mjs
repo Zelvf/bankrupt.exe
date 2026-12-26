@@ -1,3 +1,4 @@
+import {coinbaseUSD,coinbaseEstimate} from './coinbase-estimate.mjs'
 // Editorial review of bank disclosures and reporting from 23 Nov through
 // 25 Dec 2026. Store the publication time, never the time of this import.
 // Midnight UTC denotes a date-only document. Keep translated titles concise.
@@ -14,7 +15,7 @@ function entry(id,org,c,cat,confidence,impact,reports,fields={}){
   evidence:confidence==='Disclosed'?'Reviewed bank or regulator disclosure. Dates follow the linked publications.':'Reviewed coverage from multiple publishers. Dates follow the linked publications.',
   ...fields}
 }
-export const reviewVersion='2026-12-26.2'
+export const reviewVersion='2026-12-26.3'
 export const reviewed=[
  entry('indian_bank','Indian Bank','IN','Disruption','Corroborated',
   'Indian Bank took internet banking offline after a surge of malicious bot traffic. It restored access on December 23. Mobile banking remained available.',[
@@ -197,13 +198,14 @@ export const reviewed=[
   source('2026-12-24','en','To Vima','https://www.tovima.com/society/dias-hit-by-ai-assisted-cyberattack-personal-data-leaked','DIAS discloses limited exposure of personal information')
  ],{id:'F_dias_20261224',sector:'Payment network',verified:true,websiteOnly:true,aliases:['ΔΙΑΣ'],evidence:'Both publishers quote the Greek interbank payment operator. The incident is counted once at the network.'}),
  entry('coinbase_20261225','Coinbase','US','Theft','Verified',
-  'Coinbase said a deposit processing flaw allowed someone to steal company funds. The exchange patched the flaw and said customer funds were unaffected. Analysts estimated the theft at $80 million. Coinbase did not specify a dollar amount in its announcement.',[
+  'Coinbase said a deposit processing flaw allowed someone to steal company funds. The exchange patched the flaw and said customer funds were unaffected. Lookonchain estimated the withdrawals at '+coinbaseEstimate+'. Coinbase did not disclose the loss or confirm which withdrawals were connected.',[
   source('2026-12-25T12:10:49.536Z','en','Coinbase Support','https://x.com/CoinbaseSupport/status/2136434487609184487','Crypto exchange Coinbase confirms theft of corporate funds'),
   source('2026-12-25T14:10:00Z','en','ForkLog','https://forklog.com/en/coinbase-confirms-theft-of-corporate-funds/','Coinbase confirms theft of company funds'),
-  source('2026-12-25T18:28:02Z','en','The Next Web','https://thenextweb.com/news/coinbase-corporate-cash-theft-deposit-bug','Coinbase confirms theft, analysts estimate $80 million')
+  source('2026-12-25T14:24:00Z','en','CoinDesk','https://www.coindesk.com/business/2026/12/25/coinbase-exploited-for-usd80-million','Lookonchain estimates Coinbase withdrawals at '+coinbaseEstimate),
+  source('2026-12-25T18:28:02Z','en','The Next Web','https://thenextweb.com/news/coinbase-corporate-cash-theft-deposit-bug','Coinbase confirms theft of company cash as analysts offer different estimates')
  ],{id:'F_coinbase_20261225',sector:'Crypto exchange',websiteOnly:true,verified:true,
-  evidence:'Coinbase confirmed the theft. The $80 million figure is an on-chain estimate. The earlier identity verification vendor breach is a separate incident.',
-  loss:'$80 million estimated by analysts',money:['USD',80000000]})
+  evidence:'Coinbase confirmed the theft. The tracker uses Lookonchain’s '+coinbaseEstimate+' estimate once. The earlier identity verification vendor breach is a separate incident.',
+  loss:coinbaseEstimate+' estimated by Lookonchain',money:['USD',coinbaseUSD]})
 ]
 
 // Follow-ups only attach to the original record. They cannot create a case.

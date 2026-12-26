@@ -172,10 +172,14 @@ function leaveReplay(){
  clearReplay();mapData();send('focus',f.country)
  html('#replaySlot',timeline())
 }
+function mapWord(text){return '<span class="mapWord">'+esc(text)+'</span>'}
+function mapTool(action,symbol,name,hint=name,on=false){
+ return tool(action,symbol,hint,on?'on':'',mapWord(name))
+}
 function stopReplay(){
  guide.pause();playing=false
  const b=$('[data-a="replay"]')
- if(b){b.innerHTML=icon('Play');b.dataset.hint='Play timeline';b.setAttribute('aria-label',b.dataset.hint)}
+ if(b){b.innerHTML=icon('Play')+mapWord('Play');b.dataset.hint='Play timeline';b.setAttribute('aria-label',b.dataset.hint)}
 }
 let replayDays=0
 function timeline(){
@@ -184,7 +188,7 @@ function timeline(){
  const periods='<select id="replayDays" aria-label="Replay period">'+[0,1,7,30].map(d=>'<option value="'+d+'" '+(d===replayDays?'selected':'')+'>'+(!d?'All':d===1?'24h':d+'d')+'</option>').join('')+'</select>'
  step=0
  if(!steps.length)return '<div class="replay obNoReplay">'+periods+'<small>No cases in this period</small></div>'
- return '<div class="replay"><div class="transport">'+tool('rewind','Rewind','Rewind')+tool('prevEvent','SkipBack','Previous incident')+tool('replay','Play','Play timeline')+tool('nextEvent','SkipForward','Next incident')+btn('speed',speed+'×','pace','Playback speed')+'</div>'+periods+'<input id="scrub" aria-label="Incident timeline" type="range" min="0" max="'+(steps.length-1)+'" value="0"><button data-a="event" id="event">'+esc(evDate(steps[0])+' · '+replayName(steps[0]))+'</button><button id="returnLive" hidden data-a="leaveReplay">Exit replay ×</button></div>'
+ return '<div class="replay"><div class="transport">'+mapTool('rewind','Rewind','Start','Rewind')+mapTool('prevEvent','SkipBack','Prev','Previous incident')+mapTool('replay','Play','Play','Play timeline')+mapTool('nextEvent','SkipForward','Next','Next incident')+btn('speed',speed+'×'+mapWord('Speed'),'pace','Playback speed')+'</div>'+periods+'<input id="scrub" aria-label="Incident timeline" type="range" min="0" max="'+(steps.length-1)+'" value="0"><button data-a="event" id="event">'+esc(evDate(steps[0])+' · '+replayName(steps[0]))+'</button><button id="returnLive" hidden data-a="leaveReplay">Exit replay ×</button></div>'
 }
 function seek(n){
  if(mode===6){mode=HEATMAP;send('mode',mode);controls()}
@@ -661,7 +665,7 @@ function standaloneReports(){
 }
 let tickerStopped=reduced,tickerKey=''
 function ticker(records,early){
- const items=mergeCoverage(records,early).filter(r=>r.link&&r.bank!==false&&(r.item||r.bank)&&!r.collection&&r.title&&!/^Banking ·/.test(r.title)&&Date.now()-Date.parse(r.date)<864e5)
+ const items=mergeCoverage(records,early).filter(r=>r.link&&r.bank!==false&&(r.item||r.bank)&&!r.pendingDetails&&!r.collection&&r.title&&!/^Banking ·/.test(r.title)&&Date.now()-Date.parse(r.date)<864e5)
   .sort((a,b)=>b.date.localeCompare(a.date)).slice(0,12)
  const key=JSON.stringify(items.map(r=>[r.link,r.title]))
  if(tickerKey===key)return
@@ -684,7 +688,7 @@ function latestPanel(preserve=false){
  const active=document.activeElement
  const key=preserve&&before?.contains(active)?active.closest('.wireItem')?.dataset.key:null
  const records=caseReports()
- const early=currentReports()
+ const early=currentReports().filter(r=>!r.pendingDetails)
  ticker(records,early)
  const entries=foldHeadlines((streamMode==='x'?socialReports(early):streamMode==='cases'?records:mergeCoverage(records,early))
  .sort((a,b)=>Date.parse(b.date)-Date.parse(a.date)))
@@ -697,7 +701,7 @@ function latestPanel(preserve=false){
  const rows=entries.map(r=>{
   const k=r.cc||r.item?.c[0],id=postId(r.link)
   const action=r.collection?'collection:'+encodeURIComponent(r.link):r.id?'detail:'+r.id:id?'readx:'+id:'wire:'+encodeURIComponent(r.link)
-  const title=(k?flag(k)+' ':'')+esc(r.title)
+  const title=(k?flag(k)+' ':'')+esc(r.headline||r.title)
   const source=r.social?'X':r.source||'Source'
   const other=(r.also?.length||0)+(r.references?.length||0)
   return '<article class="wireItem" data-key="'+esc(r.id||r.link)+'">'+btn(action,title,'wireTitle')+
@@ -729,7 +733,9 @@ function report(p,d,global=false){
 const tag=r=>'<span class="tag '+(r?.confidence||'')+'">'+(r?.confidence||'News')+'</span>'
 const empty=()=>'<div class="empty"><h3>No matching records</h3><p>Try a wider date range or clear the filters.</p>'+btn('clear','Show all time','pill')+'</div>'
 function controls(){
- html('#tools',tool('world','Earth','World · reset camera and location')+tool('plus','Plus','Zoom in')+tool('minus','Minus','Zoom out')+tool('spin','Rotate3d','Toggle rotation',spin?'on':'')+tool('full','Maximize','Full screen'))
+ html('#tools',mapTool('world','Earth','Reset','World · reset camera and location')+
+  mapTool('plus','Plus','Zoom in')+mapTool('minus','Minus','Zoom out')+
+  mapTool('spin','Rotate3d',spin?'Stop':'Rotate','Toggle rotation',spin)+mapTool('full','Maximize','Fullscreen','Full screen'))
  const scale=$('#heatScale')
  if(scale){
   scale.hidden=mode!==HEATMAP&&mode!==6
@@ -739,7 +745,12 @@ function controls(){
  }
  $('#hero').classList.toggle('riskOn',mode===6)
  if($('#riskCaption'))$('#riskCaption').hidden=mode!==6
- html('#modes',['Signals · solar lighting','Terrain','Satellite globe · Zoom to street level','Wireframe','Incident heatmap','Night lights','Country outlook · Next 7 days'].map((v,i)=>tool('mode:'+i,['Activity','Mountain','Satellite','Grid3X3','Flame','Moon','Telescope'][i],v,mode===i?'on':'')).join(''))
+ const layers=[
+  ['Activity','Signals','Signals · solar lighting'],['Mountain','Terrain'],
+  ['Satellite','Satellite','Satellite globe · Zoom to street level'],['Grid3X3','Wire','Wireframe'],
+  ['Flame','Heat','Incident heatmap'],['Moon','Night','Night lights'],['Telescope','Outlook','Country outlook · Next 7 days']
+ ]
+ html('#modes',layers.map(([symbol,name,hint],i)=>mapTool('mode:'+i,symbol,name,hint,mode===i)).join(''))
 }
 function insight(k){
  const [v,n]=rank(tally(k))[0]||[],s=total(filtered)
@@ -1051,7 +1062,7 @@ document.onclick=e=>{
  if(a==='prevEvent')return replayStep(step-1)
  if(a==='nextEvent')return replayStep(step+1)
  if(a==='rewind')return replayStep(0)
- if(a==='speed'){speed=speed===1?2:speed===2?4:speed===4?.5:1;b.textContent=speed+'×';return}
+ if(a==='speed'){speed=speed===1?2:speed===2?4:speed===4?.5:1;b.innerHTML=speed+'×'+mapWord('Speed');return}
  if(a==='pauseRoom')return pauseRoom()
  if(a==='nextRoom'){if(roomPaused){roomPaused=false;$('[data-a="pauseRoom"]').outerHTML=tool('pauseRoom','Pause','Pause tour')}return roomStep()}
  if(a==='endRoom')return endRoom()
@@ -1070,7 +1081,7 @@ document.onclick=e=>{
  playing=true
  if(!inReplay||replayFinished)seek(0)
  else {pinStory();guide.play()}
- b.innerHTML=icon('Pause');b.dataset.hint='Pause timeline';b.setAttribute('aria-label',b.dataset.hint)
+ b.innerHTML=icon('Pause')+mapWord('Pause');b.dataset.hint='Pause timeline';b.setAttribute('aria-label',b.dataset.hint)
  return
  }
  if(a==='banks')return update({banks:f.banks?'':'1'})

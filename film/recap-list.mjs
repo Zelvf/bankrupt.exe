@@ -1,3 +1,4 @@
+import {coinbaseEstimate} from '../coinbase-estimate.mjs'
 // Only use already edited publication copy and identifiable, recent disclosures.
 // Prefer the disclosure for a known case. Keep claims tied to a speaker.
 import {flag} from '../cyber-briefs.mjs'
@@ -31,7 +32,7 @@ const summaries=new Map([
  ['B_snappi_20261225',[/data|breach|security|access/i,'A breach put 20,737 customers’ data at risk. The bank found no impact on customer funds.']],
  ['B_credibom_20261224',[/data|attack|breach|access/i,'Intruders accessed customer data on a supplier’s platform.']],
  ['B_arkea',[/attack|divert|transfer/i,'The bank said the transfers came from its own account and customer accounts were untouched.']],
- ['F_coinbase_20261225',[/\b(?:corporate|company) (?:funds|cash|money)\b/i,'Company funds were stolen. Analysts put the loss at $80 million. Customer funds were unaffected.']],
+ ['F_coinbase_20261225',[/\b(?:corporate|company) (?:funds|cash|money)\b/i,'Company funds were stolen. Lookonchain estimated withdrawals at '+coinbaseEstimate+'. Customer funds were safe.']],
  ['B_caja_social_20261225',[/data|access|breach/i,'Intruders accessed customer data at the bank and Colmena Seguros. Login credentials stayed protected.']],
  ['F_dias_20261224',[/personal|data|iban|tax id/i,'Names, phone numbers, tax IDs and IBANs leaked. Payments continued and no money was lost.']],
  ['L37',[/data|information/i,'An intruder obtained personal information about UK investment customers.']],

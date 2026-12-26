@@ -76,7 +76,7 @@ export function lossChart(rows,{geo,esc,btn,icon},options={}){
   '<div class="lossBars">'+(bars||'<p>No matching amounts for this currency.</p>')+'</div>'+
   '<div class="lossCaption">'+(group==='date'?'Dates use the incident date where known and the report date otherwise.':'Countries refer to the affected institutions. Each case counts once.')+' Select a bar to see its cases.</div>'+
   '<div class="lossHeading"><b>'+esc(active?label(active):'All cases')+' · '+selected.length+'</b>'+reset+'</div>'+list+
-  (selected.some(e=>e.r.id==='F_coinbase_20261225'&&!e.documented)?'<p>Coinbase confirmed a theft of company funds. Analysts traced $80M in withdrawals. Coinbase has not confirmed how much was stolen or whether those withdrawals were related.</p>':'')+
+  (selected.some(e=>e.r.id==='F_coinbase_20261225'&&!e.documented)?'<p>Coinbase confirmed a theft of company funds. The chart uses Lookonchain’s estimate of withdrawals. Coinbase has not confirmed how much was stolen or whether those withdrawals were related.</p>':'')+
   '</section>'
 }
 
