@@ -1,16 +1,16 @@
 // Lagos is UTC+1 throughout the year. Polls have their own durable slot,
 // independent of reports, recaps, alerts and Telegram drafting passes.
 import {DAY,HOUR} from './fresh.mjs'
-import {dayStart,gap} from './x-priority.mjs'
+import {gap} from './x-priority.mjs'
 import {generate} from './editorial.mjs'
 import {eventKey} from './news-editor.mjs'
 import {postReference} from './early-x.mjs'
 const one=(sql,q,...args)=>sql.exec(q,...args).toArray()[0]
-const period=12*HOUR,first=8*HOUR+15*60000,windowMinutes=10,pollDays=5
+const period=DAY,first=8*HOUR+15*60000,windowMinutes=10,pollDays=5
 const boundary=now=>Math.floor((now-first)/period)*period+first
 export const pollDue=now=>now-boundary(now)<windowMinutes*60000
 const sourceFor=slot=>'discussion:poll:'+slot
-export const scheduledDiscussions=env=>['three-hour','twice-daily'].includes(env?.X_DISCUSSIONS)
+export const scheduledDiscussions=env=>['daily-plus-quiet','three-hour','twice-daily'].includes(env?.X_DISCUSSIONS)
 export function initDiscussions(sql){
  sql.exec('CREATE TABLE IF NOT EXISTS empty_news_slots(slot INTEGER PRIMARY KEY,since INTEGER NOT NULL)')
  sql.exec('CREATE TABLE IF NOT EXISTS discussion_start(id INTEGER PRIMARY KEY,started INTEGER)')
@@ -19,8 +19,9 @@ export function initDiscussions(sql){
 function claimed(sql,slot){
  return one(sql,'SELECT 1 FROM news_x WHERE source IN (?,?,?)',sourceFor(slot),'discussion:3h:'+slot,'discussion:6h:'+slot)
 }
-// Use the standard receipt even when a poll runs early. Its scheduled
-// time cannot be used again by a restart, another worker or a later cron.
+// The fixed poll uses a :15 timestamp. Each quiet poll is identified by
+// its actual :00 or :30 boundary, so it cannot consume the daily poll.
+export const quietPollSent=(sql,end)=>!!one(sql,'SELECT 1 FROM news_x WHERE source=?',sourceFor(end))
 function nextScheduled(sql,now){
  let slot=boundary(now)+(pollDue(now)?0:period)
  while(claimed(sql,slot))slot+=period
@@ -33,7 +34,7 @@ export function discussionStatus(sql,env,enabled,now=Date.now()){
   AND n.state IN ('sent','uncertain') ORDER BY n.attempted DESC LIMIT 1`)
  const next=nextScheduled(sql,start?.started>boundary(now)&&pollDue(now)?boundary(now)+period:now)
  return {enabled:!!(enabled&&scheduledDiscussions(env)),started:start?.started,zone:'Africa/Lagos',
-  localTimes:['09:15','21:15'],intervalHours:12,pollsPerDay:2,earlyAfterEmptySlots:2,windowMinutes,pollDays,next,format:'poll',last:last||null}
+  localTimes:['09:15'],intervalHours:24,fixedPollsPerDay:1,dailyLimit:null,afterEmptySlots:2,windowMinutes,pollDays,next,format:'poll',last:last||null}
 }
 export const replacesDraft=()=>false
 // Count only adjacent completed half-hours under the same activation.
@@ -51,9 +52,7 @@ export async function quietPollCandidates(desk,since,now){
  sql.exec('DELETE FROM empty_news_slots WHERE slot<?',end-gap)
  sql.exec('INSERT OR IGNORE INTO empty_news_slots VALUES(?,?)',end,since)
  if(!quietPollReady(sql,since,end))return []
- const slot=nextScheduled(sql,now)
- if(dayStart(slot)!==dayStart(now))return []
- const choices=await pollCandidates(desk,since,now,slot)
+ const choices=await pollCandidates(desk,since,now,end)
  return choices.map(item=>({...item,emptyEnd:end}))
 }
 const backup=[

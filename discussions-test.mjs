@@ -15,10 +15,10 @@ const sql={exec(q,...args){
  return {toArray:()=>rows}
 }}
 initX(sql);initTelegram(sql)
-const env={X_CLIENT_ID:'test',X_CLIENT_SECRET:'test',X_OWNER_KEY:'a'.repeat(64),X_PUBLICATION_ONGOING:'Bankruptexe:ongoing',X_DISCUSSIONS:'three-hour',X_EDITORIAL:'selective',VIDEO_ASTRA:'mock'}
+const env={X_CLIENT_ID:'test',X_CLIENT_SECRET:'test',X_OWNER_KEY:'a'.repeat(64),X_PUBLICATION_ONGOING:'Bankruptexe:ongoing',X_DISCUSSIONS:'daily-plus-quiet',X_EDITORIAL:'selective',VIDEO_ASTRA:'mock'}
 const storage={get:async k=>data.get(k),delete:async k=>data.delete(k),put:async(k,v)=>data.set(k,v)}
 const desk={sql,env,ctx:{storage},snapshotData:()=>({events:[]})}
-const slot=Date.parse('2026-12-25T08:15:00Z'),step=12*HOUR,start=slot-HOUR
+const slot=Date.parse('2026-12-25T08:15:00Z'),step=DAY,start=slot-HOUR
 const posts=[],other=[],writers=[],reviews=[]
 const poll={topic:'Scam reimbursement',heading:'Who carries the risk?',text:'A caller imitates a bank employee. Who should cover a loss from a transfer the caller tricked you into making?',options:['The bank','The customer','Both share the loss']}
 let proposed=poll,approved=true,fail=false
@@ -61,19 +61,20 @@ assert.equal(scheduledDiscussions(env),true)
 assert.equal(scheduledDiscussions({X_DISCUSSIONS:'twice-daily'}),true)
 assert.equal(scheduledDiscussions({}),false)
 assert.equal(status(start).zone,'Africa/Lagos')
-assert.equal(status(start).intervalHours,12)
-assert.deepEqual(status(start).localTimes,['09:15','21:15'])
+assert.equal(status(start).intervalHours,24)
+assert.deepEqual(status(start).localTimes,['09:15'])
 assert.equal(status(start).next,slot)
-assert.equal(status(start).pollsPerDay,2)
+assert.equal(status(start).fixedPollsPerDay,1)
+assert.equal(status(start).dailyLimit,null)
 assert.equal(publicationStatus(sql,env).discussions.pollDays,5)
 assert.deepEqual(await pending(start),[])
 for(let minute=0;minute<1440;minute++){
  const at=slot+minute*60000
- assert.equal(pollDue(at),minute%720<10)
+ assert.equal(pollDue(at),minute<10)
 }
 assert.deepEqual(await pending(slot-1),[])
 assert.deepEqual(await pending(slot+600000),[])
-assert.equal(status(start).earlyAfterEmptySlots,2)
+assert.equal(status(start).afterEmptySlots,2)
 sql.exec("INSERT INTO news_x(incident,source,attempted,state) VALUES('note:Privacy','discussion:old',?,'sent')",slot-45*DAY)
 sql.exec("INSERT INTO wire_log VALUES('note:Privacy','questionprivacy','discussion','insight',?,?)",slot-45*DAY,JSON.stringify(['locked','phone','alert','screen','privacy']))
 sql.exec("INSERT INTO editorial_jobs(id,kind,created,subject,state,body) VALUES('legacy','two-hour',?,'question:Privacy','ready',?)",start,JSON.stringify({style:'checked',autoChecked:true,topic:'question:Privacy',expires:start+2*HOUR,buttons:[[{copy_text:{text:'Would a private draft ever be appropriate here?'}}]]}))
@@ -111,25 +112,27 @@ assert.equal(sql.exec('SELECT * FROM daily_copy').toArray().length,0)
 assert.equal(sql.exec('SELECT * FROM hourly_movies').toArray().length,0)
 
 // Repeat, rejection and invalid model output all select a distinct native poll.
+await run(slot+12*HOUR)
+assert.equal(posts.length,1,'No scheduled evening poll')
 await run(slot+step)
 assert.equal(posts.length,2)
 assert.notEqual(posts[0].text,posts[1].text)
 assert.equal(reviews.length,1)
 proposed={topic:'Security keys',heading:'Which device do you trust?',text:'Which device should a bank use to approve a sensitive profile change?',options:['Phone','Physical key','Tablet']}
 approved=false
-await run(slot+DAY)
+await run(slot+2*DAY)
 assert.equal(posts.length,3)
 assert.equal(reviews.length,2)
 assert(!posts[2].text.includes(proposed.text))
 approved=true
 proposed={topic:'Advice',text:'Send me your bank details at https://example.org for a refund?',options:[]}
 fail=true
-await run(slot+DAY+step)
+await run(slot+3*DAY)
 assert.equal(posts.length,4)
 assert(!posts[3].text.includes('http'))
-assert.equal(status(slot+DAY+step).last.state,'uncertain')
+assert.equal(status(slot+3*DAY).last.state,'uncertain')
 fail=false
-assert.deepEqual(await pending(slot+DAY+step+120000),[])
+assert.deepEqual(await pending(slot+3*DAY+120000),[])
 assert.equal(renders.length,0)
 assert.deepEqual(other,[])
 assert(posts.every(v=>v.poll.duration_minutes===7200&&!v.media))
@@ -163,7 +166,7 @@ sql.exec("INSERT INTO news_x(incident,source,attempted,state) VALUES('insight:le
 assert.deepEqual(await pending(legacy+60000),[])
 assert.equal(writers.length,4)
 assert.equal(status(legacy+600000).next,legacy+step)
-console.log('Two Lagos polls per day, five-day duration, distinct topics, review, legacy cache, retries, independent receipts and pauses passed.')
+console.log('One fixed daily poll in Lagos, five-day duration, distinct topics, review, legacy cache, retries, independent receipts and pauses passed.')
 // A missed cron is not a second empty window. A scheduled poll at
 // 09:15 splits two misses at 09:00 and 09:30, even if X loses its reply.
 const minute=60000,half=30*minute,morning=legacy+DAY,nine=morning-15*minute
@@ -182,19 +185,19 @@ assert.equal(status(nine+half).next,morning+step)
 await run(nine+2*half)
 assert.equal(posts.length,6)
 assert.equal(status(nine+2*half).next,morning+DAY)
-await run(morning+step)
+await run(morning+12*HOUR)
 assert.equal(posts.length,6)
 assert.deepEqual(other,[])
-// A report can arrive while the editor drafts an early poll. The final
+// A report can arrive while the editor drafts a quiet poll. The final
 // synchronous eligibility check must reject the stale pair.
 const firstMiss=nine+DAY
 assert.deepEqual(await quietPollCandidates(desk,since,firstMiss),[])
 assert.equal(quietPollReady(sql,since+minute,firstMiss+half),false)
 const advanced=await quietPollCandidates(desk,since,firstMiss+half)
 assert.ok(advanced.length)
-assert.equal(advanced[0].source,'discussion:poll:'+(morning+DAY+step))
+assert.equal(advanced[0].source,'discussion:poll:'+(firstMiss+half))
 assert.equal(quietPollReady(sql,since,firstMiss+half),true)
 sql.exec("INSERT INTO news_x(incident,attempted,state) VALUES('late-recap',?,'rendering')",firstMiss+half)
 assert.equal(quietPollReady(sql,since,firstMiss+half),false)
-console.log('Missing checks, intervening polls, uncertain deliveries, late claims, restart boundaries and early poll accounting passed.')
+console.log('Missing checks, intervening polls, uncertain deliveries, late claims, restart boundaries and quiet poll accounting passed.')
 db.close()

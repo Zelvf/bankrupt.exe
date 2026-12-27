@@ -41,7 +41,7 @@ async function simulateDay({quiet=false}={}){
  }
  const starts=[],sent=[],uploads=[],unexpected=[]
  const env={X_OWNER_KEY:'a'.repeat(64),X_CLIENT_ID:'mock',X_CLIENT_SECRET:'mock',
-  X_EDITORIAL:'selective',VIDEO_ASTRA:'mock',X_DISCUSSIONS:'twice-daily',EDITORIAL_AI:'off',X_PUBLICATION_ONGOING:'Bankruptexe:ongoing',
+  X_EDITORIAL:'selective',VIDEO_ASTRA:'mock',X_DISCUSSIONS:'daily-plus-quiet',EDITORIAL_AI:'off',X_PUBLICATION_ONGOING:'Bankruptexe:ongoing',
   AI:{run:async(_,req)=>({response:JSON.stringify(JSON.parse(req.messages[1].content).map(([, ,text])=>text.includes('Duskvale')?32:70))})},
   STUDIO:{async run(id,action,body){
    if(action==='start'){
@@ -98,7 +98,7 @@ async function simulateDay({quiet=false}={}){
   }
   const examples=['Duskvale','Bluepike','Maplebyte','Redmoss','Stonewing','Junebrook','Cinderpeak','Skybranch','Cloudpine','Coralvale','Goldenfir','Havenleaf','Springcape','Suncrag','Alpinefern','Ironpetal','Northpebble','Hillcove','Starwater','Ivoryspruce','Sagewing','Tidelamp','Snowelm','Winterfern','Lemonhaven','Fogtree','Pearlbay','Elmforge','Daystarling','Ashlily','Cobaltglade','Ternfield','Limecove','Amberbirch','Brookfell','Thornrose','Cloudbadger','Mossridge','Silverwild','Tealbird','Steelorchard','Lakeglow']
   let count=0
-  function report(i=count++){
+  function report(stamp=clock,i=count++){
    const org=examples[i]+' Bank',country=['CA','NG','JP','DE','AU','GB','BR','IN','KE','ES','IT'][i%11]
    assert(examples[i])
    const cat=['Disruption','Data breach','Ransomware','Intrusion','Data theft'][i%5]
@@ -106,8 +106,8 @@ async function simulateDay({quiet=false}={}){
    const recovery=i%4===0
    const tweet=recovery?org+' says it has restored mobile banking after a service outage.':''
    const signal={org,country,screened:true,official:true,document:true,publisher:org,newDisclosure:true,cat,stage:recovery?'recovery':'incident',tweet,
-    article:{link,date:new Date(clock).toISOString(),title:tweet,source:org}}
-   sql.exec('INSERT INTO v_signals VALUES(?,?,?,?,NULL)',link,org,clock,JSON.stringify(signal))
+    article:{link,date:new Date(stamp).toISOString(),title:tweet,source:org}}
+   sql.exec('INSERT INTO v_signals VALUES(?,?,?,?,NULL)',link,org,stamp,JSON.stringify(signal))
   }
   const alerts=new Map(quiet?[]:[
    [9*60+15,'Payment firms in Canada reportedly paused transfers after a cyberattack.'],
@@ -119,8 +119,7 @@ async function simulateDay({quiet=false}={}){
   if(quiet){
    // A stale story and the previous publisher's monitor receipt must never
    // trigger a catch-up post or stand in for an observed empty half-hour.
-   clock=start-hour
-   report(examples.length-1)
+   report(start-hour,examples.length-1)
    const end=start-30*minute,id='monitor:'+end
    sql.exec("INSERT INTO news_x(incident,source,state,attempted,remote) VALUES(?,?,'sent',?,'789')",id,id,end)
    sql.exec("INSERT INTO wire_log VALUES(?,?,'monitor','monitor',?,'[]')",id,id,end-1)
@@ -128,10 +127,16 @@ async function simulateDay({quiet=false}={}){
   for(let t=0;t<1440;t++){
    clock=start+t*minute
    if(quiet){
-    // Four consecutive misses. Lower-tier news resets the first miss at
-    // midnight, and regular news must still work after both polls.
-    if([10,160,730].includes(t))report()
-    if([31,89,91,149,151,555,1275].includes(t)){
+    // Lower-tier news resets the first miss at midnight. A report at
+    // 08:30 leaves one miss on each side of the 09:15 scheduled poll.
+    if([10,490,730].includes(t))report()
+    if(t===155){
+     // Two articles arrive at 02:35 after the 02:30 poll. At 03:00 the
+     // 02:20 article is still fresh, but the 01:59 article has expired.
+     report(start+140*minute)
+     report(start+119*minute,examples.length-2)
+    }
+    if([31,89,91,149,151,156,555,1275].includes(t)){
      initX(sql);initTelegram(sql)
      desk=freshDesk()
     }
@@ -181,22 +186,27 @@ async function simulateDay({quiet=false}={}){
   const totals=Object.fromEntries([...new Set(rows.map(r=>r.type))].map(t=>[t,of(t).length]))
   console.log('Lagos 24h simulation',quiet?'consecutive gaps':'isolated gaps',totals)
   assert.equal(of('monitor').length,0)
-  assert.ok(!rows.some(r=>/BANKING UPDATE ·|No new story cleared review|Lakeglow/.test(r.text)))
+  assert.ok(!rows.some(r=>/BANKING UPDATE ·|No new story cleared review|Lakeglow|Steelorchard/.test(r.text)))
   assert.ok(of('news').some(r=>r.score===32))
   assert.equal(new Set(rows.map(r=>r.text)).size,rows.length)
-  assert.equal(one("SELECT count(*) n FROM wire_log WHERE phase='discussion'").n,2)
+  assert.equal(one("SELECT count(*) n FROM wire_log WHERE phase='discussion'").n,of('poll').length)
   assert.equal(one("SELECT count(*) n FROM hourly_movies WHERE incident NOT LIKE 'recap:%' AND incident NOT IN (SELECT incident FROM movie_alerts)").n,0)
   assert.equal(one("SELECT count(*) n FROM news_x WHERE state!='sent'").n,0)
   if(quiet){
-   // Two missed half-hours advance one poll. No repeats at the scheduled
-   // times, even after restarts or a further eleven hours of silence.
-   assert.deepEqual(rows.map(r=>[r.sent,r.type]),[
-    ['00:30:00','news'],['01:30:00','poll'],['02:30:00','poll'],
-    ['03:00:00','news'],['12:30:00','news']
+   // Each new pair of half-hours can trigger another poll. Neither the
+   // 09:00 miss before the fixed poll nor a previous pair carries over.
+   assert.deepEqual(of('poll').map(r=>r.sent),[
+    '01:30:00','02:30:00',
+    '04:00:00','05:00:00','06:00:00','07:00:00','08:00:00',
+    '09:15:00','10:00:00','11:00:00','12:00:00',
+    ...Array.from({length:11},(_,k)=>(13+k)+':30:00')
    ])
+   assert.deepEqual(of('news').map(r=>r.sent),['00:30:00','03:00:00','08:30:00','12:30:00'])
+   assert.match(of('news')[1].text,/Bluepike Bank/)
+   assert.equal(rows.length,26)
    return
   }
-  assert.deepEqual(of('poll').map(r=>r.slot),['09:15:00','21:15:00'])
+  assert.deepEqual(of('poll').map(r=>r.sent),['09:15:00'])
   assert.deepEqual(of('alert').map(r=>r.slot),['09:15:00','14:30:00','19:28:00'])
   assert.equal(of('weekly').length,1)
   assert.equal(of('daily').length,1)
@@ -205,7 +215,7 @@ async function simulateDay({quiet=false}={}){
   const regular=Array.from({length:48},(_,k)=>k).filter(k=>k%4!==2)
   assert.deepEqual(rows.filter(r=>!['poll','alert','weekly'].includes(r.type)).map(r=>r.slot),
    regular.map(k=>time(start+30*minute*k)))
-  assert.equal(rows.length,42)
+  assert.equal(rows.length,41)
   if(process.env.DAY_REPORT)writeFileSync(process.env.DAY_REPORT,JSON.stringify(rows,null,2))
  }finally{
   globalThis.fetch=realFetch

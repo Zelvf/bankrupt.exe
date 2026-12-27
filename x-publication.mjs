@@ -2,7 +2,7 @@ import {initKratos,kratosStatus} from './kratos-rank.mjs'
 import {boundary,inWindow,roundup,single,separate} from './x-roundup.mjs'
 import {selective,available,rankNews,headline,gap,thresholds} from './x-priority.mjs'
 import {storyArt} from './art/story.mjs'
-import {initDiscussions,discussionStatus,discussionCandidates,quietPollCandidates,quietPollReady} from './discussions.mjs'
+import {initDiscussions,discussionStatus,discussionCandidates,quietPollCandidates,quietPollReady,quietPollSent} from './discussions.mjs'
 import {remember,dailyStatus,recapPending} from './film/daily.mjs'
 // Only the scheduled Desk and the authenticated research relay call this publisher. The owner control never takes
 // draft text, an account ID, a source URL, or a backdated activation time.
@@ -145,7 +145,11 @@ function publisherClaim(desk,config,now,curated,index){
      if((!external(item.source)&&!item.official)||!['incident','service','scope','restored'].includes(item.phase))continue
      item.quiet=true
     }
-    if(curated&&!item.urgent&&item.phase!=='discussion'&&!inWindow(item.stamp,end))continue
+    if(curated&&!item.urgent&&item.phase!=='discussion'&&!inWindow(item.stamp,end)){
+     // News received after the poll can run at the very next check only,
+     // while the source is still fresh. Normal windows never backfill.
+     if(item.stamp<now-HOUR||!inWindow(item.stamp,end-gap)||!quietPollSent(sql,end-gap))continue
+    }
     if(curated&&!item.poll&&!item.urgentVideo&&item.phase!=='outlook'&&!available(sql,now,item.urgent))continue
     const interval=curated&&!item.urgent?gap:60000
     if(postReference.test(item.plain)||resurfaced(item.plain,now))continue
@@ -374,6 +378,7 @@ export async function dispatchNews(desk,now=Date.now(),render){
    if(separatePost.length){await send(separatePost);extra=true;break}
   }
   if(!available(sql,now))return extra?undefined:mark('Report slot filled')
+  if(quietPollSent(sql,end))return extra?undefined:mark('Quiet poll already sent or reserved')
   const complete=config.since<=end-gap&&end>=start&&one(sql,'SELECT started FROM quiet_start WHERE id=1').started<=end
   if(now-end<10*60000&&recapPending(desk,now,config.since))return mark('Waiting for daily recap')
   const reports=standard.filter(i=>!i.urgent&&i.phase!=='outlook')
@@ -382,8 +387,7 @@ export async function dispatchNews(desk,now=Date.now(),render){
    const group=await claim(reports.filter(i=>i.score>=min&&(!tier||i.score<thresholds[tier-1])))
    if(group.length)return await send(group)
   }
-  // Leave the report slot open for late evidence. Empty checks do not
-  // reserve a story, generate artwork or send public monitoring statistics.
+  // Only adjacent empty checks can trigger a poll. No monitoring updates.
   if(complete&&available(sql,now))await tryPoll(quietPollCandidates)
   if(!extra)mark(complete?'No qualifying news · skipped':'Waiting for next report slot')
  }finally{desk.postingNews=false}

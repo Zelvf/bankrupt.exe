@@ -36,7 +36,8 @@ assert.deepEqual(places({},'A bank asks us to check a payment.'),[])
 assert.deepEqual(places({},'🇸🇬 Singapore · Bank of China reports an outage.'),['SG'])
 assert.deepEqual(places({},'🇫🇷 🇩🇪'),['FR','DE'])
 sql.exec('INSERT INTO discussion_start VALUES(1,?)',now-1)
-for(const slot of [Date.parse('2026-12-26T20:15:00Z'),Date.parse('2026-12-27T08:15:00Z')]){
+assert.deepEqual(await discussionCandidates(desk,now-1,Date.parse('2026-12-26T20:15:00Z')),[])
+for(const slot of [Date.parse('2026-12-27T08:15:00Z'),Date.parse('2026-12-28T08:15:00Z')]){
  const options=await discussionCandidates(desk,now-1,slot)
  assert(options.length>0&&options.every(i=>i.poll?.duration_minutes===7200&&i.plain.endsWith('?')&&/\bbanks?\b/i.test(i.plain)))
 }
