@@ -165,3 +165,11 @@ second={kind:'UNCLEAR'}
 assert.equal((await review(718,firstParty,'SaraswatBank')).decision,'UNCLEAR')
 assert(!urgent(718))
 console.log('Held unsupported recoveries, contradicted losses, stale reports and issuer mismatches. Verified target repair.')
+
+const {classify}=await import('./x-leads.mjs')
+const subject=packet(719,'Update: @SaraswatBank has now officially confirmed a cyber incident. Customers also contacted the Reserve Bank of India.','reader')
+assert.equal(classify(subject).bank,'Saraswat Bank')
+assert.equal(classify(subject).source,'Public report')
+assert.equal(bankAuthor(subject),undefined)
+assert.equal(classify(packet(720,'HSBC suffered a cyberattack. Please advise @SaraswatBank','reader')).bank,'HSBC')
+console.log('A bank named in a disclosure stays separate from a regulator and from the account that wrote the report.')

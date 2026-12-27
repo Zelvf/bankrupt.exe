@@ -14,7 +14,7 @@ import {banks} from '../signals.mjs'
 import {bankAccounts,bankAuthor} from './x-rules.mjs'
 import {exactByline,authorOf,verifiedSource} from '../source-identity.mjs'
 const norm=value=>String(value||'').normalize('NFKD').toLowerCase().replace(/(\p{Script=Latin})\p{M}+/gu,'$1').normalize('NFC').replace(/\p{Cf}/gu,'').replace(/[αа]/g,'a').replace(/[^\p{L}\p{N}]+/gu,' ').trim()
-const aliases=[...banks,...researchBanks,['Crédit Mutuel Arkéa','FR','Arkéa'],['Maybank','MY','Maybank2u'],['Commonwealth Bank','AU','CommBank'],['Westpac','AU'],['Nationwide','GB','Nationwide Building Society']]
+const aliases=[...banks,...researchBanks,...[...bankAccounts.values()].map(name=>[name,'']),['Crédit Mutuel Arkéa','FR','Arkéa'],['Maybank','MY','Maybank2u'],['Commonwealth Bank','AU','CommBank'],['Westpac','AU'],['Nationwide','GB','Nationwide Building Society']]
  .flatMap(([bank,,...names])=>[bank,...names].map(a=>[norm(a),bank])).sort(([a],[b])=>b.length-a.length)
 function mentions(s,a){
  return /[一-鿿]/u.test(a)?s.includes(a):(' '+s+' ').includes(' '+a+' ')
@@ -37,6 +37,13 @@ function amount(text){
  const n=Number((m[2]||m[4]).replaceAll(',',''))*(m[3]||m[4]?1e6:1)
  return Number.isSafeInteger(n)&&n>0?(/€|eur/.test(m[1]||m[5])?'EUR':'USD')+n:''
 }
+// A report can name a bank by handle and later mention its regulator.
+// Only resolve handles that are the grammatical subject of a disclosure.
+// This never supplies a source, byline or trust decision.
+export function disclosureSubject(text){
+ const m=text.replace(/https?:\/\/\S+/g,' ').match(/(?:^|\s)@(\w{1,15}) (?:has )?(?:now )?(?:officially )?(?:confirmed|disclosed|acknowledged|reported) (?:an? |its )?(?:cyber(?:security)? incident|data breach|cyberattack|ransomware attack)\b/i)
+ if(m)return [...bankAccounts].find(([key])=>key.toLowerCase()===m[1].toLowerCase())?.[1]
+}
 export function classify(item){
  if(item.data.in_reply_to_user_id||item.data.referenced_tweets?.some(t=>['replied_to','retweeted'].includes(t.type)))return null
  const text=item.data.note_tweet?.text||item.data.text
@@ -46,7 +53,7 @@ export function classify(item){
  const handle=bankAuthor(item)
  const sender=bankAccounts.get(handle)
  // A payment network is not the Peruvian bank named Interbank.
- const bank=sender||identify(s.replace(/\binterbank (?=payments?|network|transfers?|system)/g,''))||''
+ const bank=sender||disclosureSubject(text)||identify(s.replace(/\binterbank (?=payments?|network|transfers?|system)/g,''))||''
  const named=!!bank
  const country=/\bfrench\b|\bfrance\b/.test(s)?'FR':/\baustralia/.test(s)?'AU':''
  const context=/heightened alert|cash on hand|emergency cash|encryption standards|\d+ banks in \d+ countries|disclosed cyberattacks/.test(s)

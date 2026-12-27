@@ -3,7 +3,7 @@ import {authorOf,verifiedSource,exactByline} from '../source-identity.mjs'
 import {bankAuthor,bankAccounts} from './x-rules.mjs'
 import {screen,applyLimits,limitRestriction,worthy} from './screen.mjs'
 import {candidate,compose,paymentCampaign} from './editor.mjs'
-import {ingest,names} from './x-leads.mjs'
+import {ingest,names,disclosureSubject} from './x-leads.mjs'
 import {resurfaced} from '../fresh.mjs'
 import {financialFollowup} from '../financial-followup.mjs'
 import {financialDecision} from '../finance-coverage.mjs'
@@ -29,6 +29,11 @@ function supportedDraft(d,post,bank,target){
  if(!d?.text)return
  const text=d.text,source=post.replace(/https?:\/\/\S+|@\w+/gi,' ')
  const originals=names(source)
+ const subject=disclosureSubject(post)
+ if(subject){
+  if(!linked(text,subject))return
+  originals.push(subject)
+ }
  if(bank)originals.push(bank)
  if(names(text).some(n=>!originals.includes(n)))return
  if(target&&!linked(text,target))return
@@ -58,7 +63,7 @@ function parseReview(response,p,now){
   return {kind:'UNCLEAR'}
  const name=typeof target==='string'?target.trim():''
  const grounded=(kind==='FINANCE'&&paymentCampaign(post,text))||name.length>=3&&name.length<=80&&!/[@<>\/\r\n]/.test(name)&&
-   (linked(post.replace(/https?:\/\/\S+|@\w+/g,' '),name)||bank===name)&&
+   (linked(post.replace(/https?:\/\/\S+|@\w+/g,' '),name)||bank===name||disclosureSubject(post)===name)&&
    typeof text==='string'&&linked(text,name)
  const d=grounded&&candidate(JSON.stringify({reason:bank?'notice':'attribution',label:kind.endsWith('UPDATE')?'update':'breaking',company:name,text}),
    post,kind,financialDecision(kind)?'':bank,Date.parse(p.data.created_at),now)
@@ -100,7 +105,7 @@ export function auditStatus(sql,now=Date.now()){
    coalesce(r.status,CASE WHEN json_type(x.body,'$.site') IS NOT NULL THEN 'pending' ELSE 'none' END) site
   ${joined} AND (a.route IN ('recovered','repaired') OR ${attention})
   ORDER BY a.seen DESC LIMIT 30`,now-120000,since,now-120000).toArray()
- return {version:2,model:secondModel,effort:'low',...stats,flagged}
+ return {version:3,model:secondModel,effort:'low',...stats,flagged}
 }
 // A single durable claim starts two independent reads of the same packet.
 // Their only durable outputs are classifications, usage and validated leads.
