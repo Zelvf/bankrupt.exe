@@ -298,3 +298,41 @@ assert.ok(variants.some(row=>row.name==='BOI'&&row.cc==='IE'))
  db.close()
  console.log('December website review passed. Sixteen cases, original dates, no extra losses or outbound candidates, no repeated social sources.')
 }
+
+// The first estimate, a later investigation and the Kratos follow-up
+// describe a single attack. A late repeat of v_cases must not recreate it.
+{
+ const id='B_arkea',alias='Vd2a6ad1b28d2434ea834c9ab2065c4c0'
+ const old=structuredClone(repeat)
+ const bank=old.events.find(e=>e.id===id)
+ const source='https://www.example.org/arkea-investigation'
+ const v={id:alias,org:bank.org,cat:bank.cat,c:['FR'],coverage:'Feed',date:'2026-12-20',
+  verified:true,confidence:'Corroborated',reports:[{date:'2026-12-20T10:00:00Z',link:source,source:'Other coverage',title:'Follow-up on the November incident'}]}
+ Object.assign(bank,{confidence:'Reported',verified:false,loss:'€100 million',money:['EUR',100000000],relatedX:[]})
+ old.articles=old.articles.filter(p=>p.id!==id||!p.link.includes('marketscreener.com')&&!p.link.includes('cm-arkea.com'))
+ old.events.push({...v,reports:undefined})
+ old.articles.push({...v.reports[0],id:alias})
+ const initial=snapshot([],[],[v],old)
+ for(const data of [initial,snapshot([],[],[v],initial)]){
+  const list=feedRows(data).filter(r=>r.org===bank.org)
+  assert.equal(list.length,1)
+  const [caseRow]=list
+  assert.equal(caseRow.id,id)
+  assert.equal(caseRow.date,'2026-11-04')
+  assert.equal(ledger(list).reported.EUR,220000000)
+  assert.equal(ledger(list).stolen.EUR,undefined)
+  assert.match(caseRow.loss,/€220 million.*€100 million/)
+  assert.equal(caseRow.reports.filter(p=>p.link===source).length,1)
+  assert.ok(caseRow.relatedX.some(link=>link.endsWith('/2137166997523702260')))
+  assert.ok(caseRow.reports.some(p=>p.source===bank.org))
+  assert.ok(!data.articles.some(p=>p.id===alias))
+ }
+ const fresh={...v,id:'V'+'c'.repeat(32),date:'2026-12-30',reports:[{...v.reports[0],link:source+'-different'}]}
+ assert.ok(snapshot([],[],[v,fresh],initial).events.some(e=>e.id===fresh.id))
+ const original=initial.events.find(e=>e.id===id)
+ original.amount={stolen:['EUR',1234]}
+ original.loss='Reconciled'
+ assert.equal(snapshot([],[],[v],initial).events.find(e=>e.id===id).loss,'Reconciled')
+ assert.equal(bank.money[1],100000000)
+ console.log('Arkéa reports consolidated. The estimate counts once and later documented losses take precedence.')
+}

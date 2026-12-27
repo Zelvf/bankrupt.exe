@@ -1263,7 +1263,8 @@ async function start(){
  if(!data.intel?.created&&!data.rows?.length)knownAlerts=undefined
  const revealIncident=id=>{
  if(id){
- const r=banksNow().find(x=>encodeURIComponent(x.id)===id)
+ const list=banksNow()
+ const r=list.find(x=>encodeURIComponent(x.id)===id)||list.find(x=>x.previousIds?.includes(id))
  if(r)detail(r)
  else{html('#toast','This incident is no longer in the current feed.');setTimeout(()=>html('#toast',''),4000)}
  }}

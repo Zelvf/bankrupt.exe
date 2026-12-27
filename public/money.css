@@ -1,6 +1,6 @@
 .lossChart{--leaf:#82f9b2;--gold:#fac578;box-sizing:border-box;min-width:0;container-type:inline-size;color:#e5fff0;padding:4px 0 18px;line-height:1.4}
 .lossControls,.lossSummary,.lossBars button,.lossEntry,.lossHeading{display:grid;align-items:center;gap:12px}
-.lossControls{grid-template-columns:1fr .84fr 1.24fr;margin:10px 0 16px}
+.lossControls{grid-template-columns:repeat(2,minmax(0,1fr));margin:10px 0 16px}
 .lossControls label,.lossSummary small{font:500 11px/1.5 var(--mono);color:#acc9bb}
 .lossControls select{box-sizing:border-box;display:block;color:#ecfff4;background:#071b15;width:100%;min-width:0;font-family:inherit;font-size:14px;margin-top:5px;border:1px solid #325044;border-radius:7px;padding:9px 6px;cursor:pointer}
 .lossSummary{grid-template-columns:1.45fr 1fr 1fr;padding:15px 12px;background:linear-gradient(115deg,#0e3024,#041710);border:1px solid #265d44;border-radius:12px}
@@ -26,10 +26,23 @@
 @container (max-width:430px){
  .lossControls,.lossSummary{gap:7px;grid-template-columns:1fr 1fr}
  .lossSummary>div:first-child{grid-column:1/-1}
- .lossControls label:last-child{grid-column:1/-1}
  .lossBars button{gap:6px;font-size:12px;grid-template-columns:89px 1fr 68px}
  .lossEntry{font-size:13px}
  .lossCaption,.lossEntry small{font-size:11px}
 }
 
 .lossEntry time{white-space:nowrap}
+
+#observatory .obTile[data-a="observe:financial"]>b,.rdTile[data-a="hub:finance"] strong{font:600 clamp(17px,1.65vw,27px)/1.24 Space,sans-serif;letter-spacing:-.04em;text-wrap:balance;overflow-wrap:anywhere}
+.lossCurrencies{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,100px),1fr));gap:8px}
+.lossCurrencies button{display:grid;min-width:0;gap:2px;padding:10px 12px;border:1px solid #325044;background:#071b15;text-align:left;color:#e5fff0;border-radius:11px}
+.lossCurrencies button:hover,.lossCurrencies button[aria-pressed=true]{border-color:var(--leaf);background:linear-gradient(110deg,#18422f,#0a231d)}
+.lossCurrencies button[aria-pressed=true] b{color:var(--leaf)}
+.lossCurrencies small,.lossCurrencies em{font:500 11px/1.4 var(--mono);color:#acc9bb}
+.lossCurrencies b{font:600 clamp(15px,3.8cqw,21px)/1.35 Space,sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.lossSummary>div,.lossEntry>span{min-width:0;overflow-wrap:anywhere}
+@container (max-width:430px){
+ .lossCurrencies{gap:5px;grid-template-columns:repeat(auto-fit,minmax(min(100%,77px),1fr))}
+ .lossCurrencies button{padding:9px 6px}
+ .lossCurrencies small,.lossCurrencies em{font-size:10px;font-family:Space,sans-serif}
+}

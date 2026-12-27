@@ -1,5 +1,5 @@
 import {incidentMix,mixChart} from './incident-mix.mjs'
-import {usdSummary,lossChart} from "./money-view.mjs"
+import {lossOverview,lossChart} from "./money-view.mjs"
 import {overview,disruption} from './observatory.mjs'
 import {first,amounts} from './research.mjs'
 
@@ -44,7 +44,7 @@ export function observatoryUI({esc,icon,geo,flag,btn,modal,banks,data}){
   const riskRows=outlook.slice(0,4).map(r=>btn('outlookPlace:'+r.name,'<span>'+flag(r.name)+' '+esc(geo(r.name))+'</span><small class="obL'+r.level+'">'+r.label+'</small><b>'+fmt(+r.expected.toFixed(1))+'</b>','obRiskRow')).join('')||empty('No recent country data.')
   const risk=group('obRisk','Country outlook',riskRows+'<small>Projected reports · Next 7 days</small>',btn('showRisk',icon('Globe',15)+' Map','obMore'))
   const watches=service.slice(0,4).map(r=>btn('detail:'+r.id,'<span>'+flag(r.c[0])+' '+esc(r.org)+'</span><small class="'+(disruption(r).startsWith('Restoration')?'':'obL3')+'">'+disruption(r)+'</small>','obServiceRow')).join('')
-  const summary=usdSummary(state.all)
+  const summary=lossOverview(state.all)
   const cards=[tile('rows','Activity','Bank incidents',number(rows.length),countries.length+' countries'),
    tile('ai','BrainCircuit','AI mentions',number(ai.length),'Includes suspected use'),
    tile('financial','Coins',summary.title,'<b>'+summary.amount+'</b>',summary.note),

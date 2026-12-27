@@ -1,4 +1,5 @@
 import {assemble} from './stories.js'
+import {reviewArkea} from './arkea-review.mjs'
 import seed from './public/seed.json'
 import C from './public/countries.json'
 import {isTracked,bankAlerts} from './bank-targets.mjs'
@@ -105,6 +106,7 @@ export function snapshot(rows,withdrawn=[],verified=[],previous=null){
   }else if(!review.sector&&['Reported','Corroborated'].includes(row.confidence))
    Object.assign(row,{verified:true,confidence:'Verified',evidence:review.evidence,websiteOnly:true})
  }
+ reviewArkea(all,news,withdrawn)
  news.sort((a,b)=>b.date.localeCompare(a.date))
  const banks=all.filter(isTracked)
  return {version:2,reviewVersion,created:new Date().toISOString(),warnings:warnings(banks,C),trends:trends(banks),latest:bankAlerts(banks).map(r=>r.id),

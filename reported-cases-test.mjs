@@ -193,3 +193,11 @@ assert.deepEqual(feedRows(read(website))[0].c,[])
 await wire(4,'OTHER','Correction. The story has been retracted.',1)
 assert.equal(feedRows(read(website)).length,0)
 console.log('Kratos to website relay passed: location-free report, repeat, new geography and corrections.')
+{
+ const sql=store(),root='2137166997523702260'
+ const site={...incident,org:'Crédit Mutuel Arkéa',sector:'Bank',c:['FR'],scope:'',title:'The police reported arrests in the Arkéa cyberattack.'}
+ send(sql,packet(root,site))
+ assert.equal(read(sql).events.length,1)
+ const record={id:'B_arkea',org:site.org,c:['FR'],cat:'Intrusion',date:'2026-11-04',coverage:'Feed',money:['EUR',220000000],relatedX:['https://x.com/Moontok_ai/status/'+root]}
+ assert.deepEqual(read(sql,{...base,events:[record]}).events,[record])
+}

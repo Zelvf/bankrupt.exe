@@ -148,13 +148,13 @@
    "FR"
   ],
   "cat": "Intrusion",
-  "impact": "Unauthorized transfers affected the bank’s own account. The bank reported no access to customer accounts.",
-  "confidence": "Reported",
+  "impact": "Attackers used a service provider’s platform to move funds from the bank’s own account. Arkéa said customer funds were unaffected. French prosecutors cited a preliminary €220 million loss estimate.",
+  "confidence": "Disclosed",
   "aliases": [
    "arkea"
   ],
   "records": "",
-  "loss": "€100 million reported missing initially. Final loss unknown.",
+  "loss": "€220 million estimated by French prosecutors on December 20, up from the bank’s initial €100 million estimate. The final loss is unknown.",
   "articles": [
    {
     "title": "Crédit Mutuel Arkéa · Intrusion",
@@ -174,11 +174,29 @@
     "title": "French Bank Crédit Mutuel Arkéa Cyberattack Losses Could Reach €220 Million",
     "date": "2026-12-23T11:15:56.000Z",
     "seen": "2026-12-24T01:07:49.485Z"
+   },
+   {
+    "link": "https://www.cm-arkea.com/arkea/banque/assurances/pa_38386/fr/informations-complementaires-suite-a-l-attaque-dont-le-credit-mutuel-arkea-a-ete-victime",
+    "source": "Crédit Mutuel Arkéa",
+    "title": "Arkéa explains how attackers accessed its own account",
+    "date": "2026-11-04T00:00:00.000Z",
+    "dateOnly": true,
+    "lang": "fr"
+   },
+   {
+    "link": "https://ca.marketscreener.com/news/french-prosecutors-say-eur220-million-estimate-for-credit-mutuel-arkea-cyber-heist-not-final-ce7850d2df8afe2d",
+    "source": "Reuters",
+    "title": "French prosecutors call €220 million a preliminary estimate in the Arkéa case",
+    "date": "2026-12-20T11:19:00.000Z",
+    "lang": "en"
    }
   ],
   "money": [
    "EUR",
-   100000000
+   220000000
+  ],
+  "relatedX": [
+   "https://x.com/Moontok_ai/status/2137166997523702260"
   ]
  },
  {
