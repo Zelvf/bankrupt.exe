@@ -7,6 +7,7 @@ import {financialFollowup} from './financial-followup.mjs'
 const normal=s=>String(s||'').normalize('NFKD').toLowerCase().replace(/(\p{Script=Latin})\p{M}+/gu,'$1').normalize('NFC').replace(/[^\p{L}\p{N}\p{M}]+/gu,' ').trim()
 const key=name=>normal(name).replaceAll(' ','')
 export const directory=[...banks,...researchBanks,['Maybank','MY','Maybank2u','Malayan Banking'],
+ ['UP Gramin Bank','IN','Uttar Pradesh Gramin Bank','U.P. Gramin Bank'],['DNB Finans','NO'],
  ['Indian Bank','IN'],['Saraswat Bank','IN'],['Grameen Bank','BD'],['Snappi','GR'],['Europabank','BE'],
  ['Karur Vysya Bank','IN','Karur Vysya'],['CSG Forte','US'],
  ['Reserve Bank of India','IN','RBI'],['Central Bank of India','IN'],

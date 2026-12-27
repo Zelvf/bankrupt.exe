@@ -1,6 +1,6 @@
 import {countryCodes} from '../x-flags.mjs'
 import {financialFollowup,followupTitles} from '../financial-followup.mjs'
-import {newsLead,newsCaption} from '../x-news-copy.mjs'
+import {newsLead,newsCaption,reportText} from '../x-news-copy.mjs'
 import countries from '../public/countries.json' with {type:'json'}
 
 // Use the screened copy directly. The live feed is independently grouped and
@@ -40,7 +40,7 @@ export function alertFilm(item){
  const [,category,a,b]=action?[null,'Investigation',...followupTitles[action].split(' ')]:topics.find(([re])=>re.test(summary))
  const ai=/\b(?:AI(?:[- ](?:assisted|powered|driven|enabled))? (?:cyber.?attacks?|attacks?)|(?:hackers?|attackers?) .{0,25}(?:used|using|deployed) (?:AI|artificial intelligence))\b/i.test(summary)
  const title=ai&&(a==='Theft'||a==='Cyberattack')?['AI-assisted','cyberattack']:[a,b]
- const [lead,detail]=divide(screenText(summary))
+ const [lead,detail]=divide(screenText(reportText(summary)))
  const focus=category==='Investigation'&&summary.match(/(?:₹|INR )\s*([\d,.]+) (crore|lakh) cyber heist\b/i)
  const context=focus?['Case details','INR '+focus[1],focus[2],'Reported value of the cyber heist.','']:
   ['Report context',category,place,item.official?'Institution statement':'Published report','']

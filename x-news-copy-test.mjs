@@ -97,3 +97,39 @@ console.log('Wide news artwork, selected story, linked lead, formatted captions 
  receipts.close()
 }
 console.log('First sent receipt, currency and metric matching, failed receipts and source preservation passed.')
+
+// Reproduce a sparse pair with a flag-only prefix and no country on the
+// second source. A grouped post must never reuse another story's subject.
+{
+ const {bankPost}=await import('./x-flags.mjs')
+ const {headline}=await import('./x-priority.mjs')
+ const {reportText}=await import('./x-news-copy.mjs')
+ const raw=(text,cc)=>{
+  const plain='🚨 EARLY REPORT\n\n'+text
+  const item={plain,text:plain,kind:'social',phase:'incident',stamp:now-3000,source:'post:123',art:{codes:cc?[cc]:[]}}
+  return {item,text:bankPost(headline(item,now),{cc})}
+ }
+ const first=raw('DNB Finans reportedly said customer personal data was exposed in a data breach.','NO')
+ const second=raw('UP Gramin Bank reportedly faced a cyberattack, according to a third-party report.')
+ const pair=roundup([first,second],now)
+ const [norway,india]=pair.text.split(/\n\n(?=🚨 BREAKING:)/u)
+ assert.match(norway,/^🚨 BREAKING: DATA BREACH REPORTED AT DNB FINANS 🚨\n\n🇳🇴 CUSTOMER DATA MAY HAVE BEEN EXPOSED\.\n\nReports say DNB Finans disclosed the breach\.$/u)
+ assert.match(india,/^🚨 BREAKING: CYBERATTACK REPORTED IN INDIA 🚨\n\n🇮🇳 UP GRAMIN BANK NAMED AS THE TARGET\.\n\nA third-party report says UP Gramin Bank faced a cyberattack\.$/u)
+ assert.doesNotMatch(pair.text,/reportedly said|reports of a|🇳🇴 ·|🇮🇳 ·/iu)
+ assert.equal(pair.art.cover.middle,'CUSTOMER DATA MAY HAVE BEEN EXPOSED.')
+ assert.deepEqual(pair.art.codes,['NO'])
+ assert.ok(!JSON.stringify(pair.art).includes('Gramin'))
+ const bare={item:first.item,text:'🚨 BREAKING 🇳🇴\n\nDNB Finans reportedly said customer personal data was exposed in a data breach.'}
+ assert.equal(roundup([bare,second],now).text,pair.text)
+ for(const suffix of ['The report is still undergoing verification.','We couldn’t verify it independently.','Independent verification is pending.']){
+  const body='Example Bank reportedly paused transfers.'
+  assert.equal(reportText(body+' '+suffix),body)
+  assert.doesNotMatch(roundup([first,raw(body+' '+suffix)],now).text,/verif/i)
+ }
+ const three=raw('UP Gramin Bank reports a cyberattack. Digital services are under maintenance. The bank says it is working to protect customer data.','IN')
+ const full=roundup([french,three],now)
+ assert.ok(full.text.startsWith(singleReport(french).text+'\n\n'))
+ assert.ok(full.text.endsWith('🚨 BREAKING: UP GRAMIN BANK REPORTS A CYBERATTACK 🚨\n\n🇮🇳 DIGITAL SERVICES ARE UNDER MAINTENANCE.\n\nThe bank says it is working to protect customer data.'))
+ assert.deepEqual(full.art.cover,cover)
+ console.log('Separate story blocks, impact text, sources and country flags passed.')
+}

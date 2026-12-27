@@ -56,6 +56,31 @@ function eventName(body,item,action){
  return 'Security alert'
 }
 
+// Omit editorial status sentences only at display time. Keep the evidence,
+// dispute and estimate checks on the complete reviewed text.
+export function reportText(raw){
+ const text=raw.replace(/, but the claim remains (?:unconfirmed|unverified)\.(?=\s|$)/gi,'.')
+  .replace(/(^|[.!?]\s+)(?:(?:the |this )?(?:report|claim|story|incident) is (?:still )?(?:undergoing|pending) (?:independent )?verification|(?:independent )?verification is (?:still )?pending|we (?:could not|couldn['’]t|cannot|can['’]t) (?:independently )?verify (?:it|this|the (?:claim|report))(?: independently)?|the latest details remain unverified)\.(?=\s|$)/gi,'$1').trim()
+ if(!text||text===raw)return raw
+ return /\b(?:says?|said|disclosed|reports?|reported|reportedly|according to|may|could|suspected|claims?|denies|denied|alleged)\b/i.test(text)?text:'Reports say '+text
+}
+const speech=/\breportedly (?:said|says?|stated|reported|disclosed)(?: that)?\s+/i
+// Sparse leads have no second sentence. Separate the reported event,
+// the affected party and the attribution without inventing an impact.
+function shortReport(first,institution,event,place){
+ if(!institution||!first.startsWith(institution+' ')||!event.endsWith(' REPORTED'))return
+ const rest=first.slice(institution.length+1)
+ const disclosure=rest.match(/^reportedly (?:said|says?|disclosed|reported) (?:that )?((?:customer|client|employee|personal)(?: personal)? (?:data|information|records)) (?:was|were) (exposed|leaked)(?: in a data breach)?\.$/i)
+ if(disclosure){
+  const affected=disclosure[1].replace(/ personal /i,' ')
+  return {title:event+' AT '+upper(institution),middle:upper(affected+' may have been '+disclosure[2])+'.',
+   detail:'Reports say '+institution+' disclosed the '+(event==='DATA BREACH REPORTED'?'breach':'exposure')+'.'}
+ }
+ if(/^(?:reportedly )?(?:faced|suffered|was hit by) an? (?:cyberattack|ransomware attack), according to a third-party report\.$/i.test(rest)){
+  return {title:event+(place?' IN '+upper(place):''),middle:upper(institution)+' NAMED AS THE TARGET.',
+   detail:'A third-party report says '+institution+' '+rest.replace(/^reportedly /i,'').replace(/, according to a third-party report\.$/i,'.')}
+ }
+}
 function detailLine(body,first,second,subject,event,action){
  if(action==='arrest'){
   const arrest=body.match(/\b((?:\d+|one|two|three|four|five|six|seven|eight|nine|ten) (?:more )?arrests)\b/i)
@@ -88,8 +113,8 @@ function detailLine(body,first,second,subject,event,action){
 
 export function newsLead(item,line,codes){
  const [raw,link]=line.split(/\n+(?=https:\/\/)/)
- const body=raw.replace(/^(?:\p{Regional_Indicator}{2}\s*)+[^·\n]{1,45}(?:\s*·\s*|\n+)/u,'')
-  .replace(/^(?:\p{Regional_Indicator}{2}\s*)+/u,'').replace(/^Banking news · /,'').replace(/\s+/g,' ').trim()
+ const body=reportText(raw.replace(/^(?:\p{Regional_Indicator}{2}\s*)+[^·\n]{1,45}(?:\s*·\s*|\n+)/u,'')
+  .replace(/^(?:\p{Regional_Indicator}{2}\s*)+/u,'').replace(/^·\s*/,'').replace(/^Banking news · /,'').replace(/\s+/g,' ').trim())
  const place=countries[codes[0]]?.[0]||''
  const action=financialFollowup(body)
  const sentences=body.split(/(?<=[.!])\s+(?=[\p{Lu}\d])/u)
@@ -97,7 +122,7 @@ export function newsLead(item,line,codes){
  const org=item.name||brief(item,body.replace(/^(?:Reports? say |Reportedly, )/i,'')).subject
  const institution=org&&org.length<=58&&supported(org)&&!/\b(?:reports?|news|police|prosecutors?|reuters|according to|reportedly)\b/i.test(org)?org:''
  const subject=institution||place
- const amount=cardAmount(body,item)
+ const amount=cardAmount(raw,item)
  const event=upper(eventName(first,item,action))
  let title=upper(first)
  const short=upper(subject?subject+' · '+event:event)
@@ -111,15 +136,34 @@ export function newsLead(item,line,codes){
   else if(first.endsWith(', according to multiple reports.'))title=upper(event+(institution?' at '+institution:''))
  }
  if(title.length>100||(!supported(title)&&title.length>68))title=short
- let middle=upper(detailLine(body,first,second,institution,event,action))
+ const split=!second&&shortReport(first,institution,event,place)
+ if(split)title=split.title
+ let middle=split?.middle||upper(detailLine(body,first,second,institution,event,action))
+ if(speech.test(middle)){
+  const [speaker,claim]=middle.split(speech)
+  if(speaker.trim()&&speaker.trim()!==upper(institution))middle=middle.replace(speech,'IS REPORTED TO HAVE SAID ')
+  else middle=/\b(?:may|could|might|possibly|suspected|alleged|reportedly)\b/i.test(claim)?claim:'REPORTS SAY '+claim
+ }
+ if(speech.test(title))title=short
  if(middle.length>115||!supported(middle)||!distinct(middle,title))middle=short
  if(!distinct(middle,title))middle=event
  if(!distinct(middle,event)&&institution&&distinct(short,title))middle=short
  if(!/[.!]$/.test(middle))middle+='.'
+ // Only move sentences out of the details when the full facts survive
+ // in the two upper lines. A shortened heading cannot replace its source.
+ let detail=split?.detail||body
+ if(second&&upper(second)===upper(middle)){
+  if(sentences.length>=3&&upper(first)===title)detail=sentences.slice(2).join(' ')
+  else if(sentences.length===2&&institution&&event.endsWith(' REPORTED')&&!action&&
+    !negative.test(first)&&!caution.test(first)&&!disputed.test(first)){
+   title=event+' AT '+upper(institution)
+   detail=first
+  }
+ }
  const cover={codes,institution,amount:amount.amount,qualifier:amount.qualifier,event,middle:screen(middle),source:sourceLabel(link)}
  const earlier=/^[1-9]\d{0,21}$/.test(item.estimateRemote||'')?'https://x.com/Bankruptexe/status/'+item.estimateRemote:''
  return {body,link,earlier,cover,title,middle,short,flags:codes.map(flag).join(''),amount,
-  score:item.rating??item.score??0,detail:sentences.length>=3&&upper(first)===title&&upper(second)===upper(middle)?sentences.slice(2).join(' '):body}
+  score:item.rating??item.score??0,detail}
 }
 
 // Same-currency ties can be resolved by exact value. Never rank yuan as

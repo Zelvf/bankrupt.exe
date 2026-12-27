@@ -1,3 +1,4 @@
+export const storyInstructions='Write up to three short sentences. Lead with the institution and event, then give a standalone impact sentence and a distinct detail such as the response or what still works. Use fewer sentences if the source is sparse. Never pad, repeat a fact, use “reportedly said” or add a verification status line. Preserve uncertainty and attribute the claim once.'
 // Shared by the private editor and the Telegram receiver. Source links and UI
 // controls are constructed from trusted IDs, never from model-supplied URLs.
 const headings={breaking:'BREAKING',update:'UPDATE',alert:'ALERT'}

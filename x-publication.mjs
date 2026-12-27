@@ -1,7 +1,7 @@
 import {figureFacts,initEstimates,estimateFor,storeEstimate} from './x-estimates.mjs'
 import {hasFigure} from './x-figures.mjs'
 import {initKratos,kratosStatus} from './kratos-rank.mjs'
-import {boundary,inWindow,entry,roundup,singleReport,separate} from './x-roundup.mjs'
+import {boundary,inWindow,entry,roundup,reportBlock,singleReport,separate} from './x-roundup.mjs'
 import {selective,available,rankNews,headline,gap,thresholds} from './x-priority.mjs'
 import {storyArt} from './art/story.mjs'
 import {initDiscussions,discussionStatus,discussionCandidates,quietPollCandidates,quietPollReady,quietPollSent} from './discussions.mjs'
@@ -68,7 +68,7 @@ export function publicationStatus(sql,env){
  const exhausted=maxAttempts!==null&&stats.attempts-polls>=maxAttempts
  const earlyArticles=one(sql,`SELECT count(*) attempted,coalesce(sum(state='sent'),0) sent
   FROM news_x WHERE incident LIKE 'article:%'`)
- return {policy:selective(env)?{ranking,figureAlerts:{estimateLinks:true,minimumScore:null,spacingMinutes:0,usesSlot:false},immediate:{trustedOriginals:true,spacingMinutes:0,minimumScore:null,videoOnly:true,format:"16:9"},kratos:kratosStatus(sql),roundupFormat:"headline-impact-details",impactQuestions:false,newsSlots:["00","30"],dailyUsesSlot:true,extrasUseSlot:false,roundupMinutes:30,quietMinimum:thresholds.at(-1),quietThresholds:thresholds,quietArchive:false,quietDiscussion:false,quietFallback:"skip",pollAfterEmptySlots:2,recapMinimum:85,images:"lead-story-wide-v4",spacingMinutes:0,fixedSlots:true,incidentVideos:2,recaps:1,ai:!!env.AI}:null,discussions:discussionStatus(sql,env,!!s?.enabled&&!exhausted),check,slot,byKind,earlyArticles,daily:dailyStatus(sql,env||{}),movies:movieStatus(sql,env),unlimited:maxAttempts===null,enabled:!!s?.enabled&&!exhausted,since:s?.since||null,reason:exhausted?'Existing credit allowance reached':s?.reason||null,...stats,polls,limit:maxAttempts,last:last||null}
+ return {policy:selective(env)?{ranking,figureAlerts:{estimateLinks:true,minimumScore:null,spacingMinutes:0,usesSlot:false},immediate:{trustedOriginals:true,spacingMinutes:0,minimumScore:null,videoOnly:true,format:"16:9"},kratos:kratosStatus(sql),roundupFormat:"per-story-headline-impact-details",impactQuestions:false,newsSlots:["00","30"],dailyUsesSlot:true,extrasUseSlot:false,roundupMinutes:30,quietMinimum:thresholds.at(-1),quietThresholds:thresholds,quietArchive:false,quietDiscussion:false,quietFallback:"skip",pollAfterEmptySlots:2,recapMinimum:85,images:"lead-story-wide-v4",spacingMinutes:0,fixedSlots:true,incidentVideos:2,recaps:1,ai:!!env.AI}:null,discussions:discussionStatus(sql,env,!!s?.enabled&&!exhausted),check,slot,byKind,earlyArticles,daily:dailyStatus(sql,env||{}),movies:movieStatus(sql,env),unlimited:maxAttempts===null,enabled:!!s?.enabled&&!exhausted,since:s?.since||null,reason:exhausted?'Existing credit allowance reached':s?.reason||null,...stats,polls,limit:maxAttempts,last:last||null}
 }
 export async function controlPublication(desk,enable,now=Date.now()){
  const {sql}=desk
@@ -196,11 +196,15 @@ function publisherClaim(desk,config,now,curated,index){
   }
   const reserve=ready=>{
    const group=[]
-   let size=80
+   let size=0
    for(const row of ready){
     const {item,text,interval,tokens,window,topic,hashes}=row
     if(group.length&&separate(item))continue
-    if(size+text.length>22000)break
+    // Reserve only full stories that fit with their own formatted heading,
+    // summary, details and links. Never mark an omitted report as sent.
+    if(curated&&!separate(item))row.block=reportBlock(row)
+    const length=(row.block?.text||text).length+(group.length?2:0)
+    if(size+length>22000)break
     if(group.some(r=>r.item.subject===item.subject&&(
       r.item.phase===item.phase||overlaps(tokens,r.tokens)||
       ['incident','service'].includes(r.item.phase)&&['incident','service'].includes(item.phase))))continue
@@ -239,7 +243,7 @@ function publisherClaim(desk,config,now,curated,index){
     // both back on failure, never allow the image/text path to take it.
     if(item.urgentVideo&&!reserveFilm(desk,item,null,now,config.since))throw Error('Alert film unavailable')
     group.push(row)
-    size+=text.length+2
+    size+=length
     if(!curated||separate(item))break
    }
    return group

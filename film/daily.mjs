@@ -1,5 +1,5 @@
 import {expanded} from '../x-figures.mjs'
-import {featured,newsLead,middleLine} from '../x-news-copy.mjs'
+import {featured,newsLead,middleLine,reportText} from '../x-news-copy.mjs'
 import {screenText} from './alerts.mjs'
 import {editionClock} from './timing.mjs'
 import {topicTitle} from '../x-impact.mjs'
@@ -100,7 +100,7 @@ export function dailyBrief(sql,end,snapshot,weekly=false){
  for(const row of rows){
   const link=sourceFor(row),r=JSON.parse(row.body)
   if(!(r.score>=70))continue
-  r.text=recapText(r.text)
+  r.text=reportText(recapText(r.text))
   r.key=publicationTopic(r.text,{phase:row.phase,bank:row.subject})||r.key
   if(link)candidates.push({...r,...row,link})
  }

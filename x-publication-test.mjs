@@ -114,7 +114,16 @@ assert.equal(pick([{...a,official:true}]),undefined)
  let card
  await dispatchNews(desk,slot+1800000,d=>{card=d;return renderImage(wasm,d)})
  assert.equal(sent.length,2)
- assert.match(sent[1],/^🚨 BREAKING: DATA BREACHES REPORTED 🚨\n\n🇬🇧 [A-Z ]+\.\n\n🇬🇧 United Kingdom/u);assert.doesNotMatch(sent[1],/Banking roundup|UTC|Untrusted text/)
+ const sections=sent[1].split(/\n\n(?=🚨 BREAKING:)/u)
+ assert.equal(sections.length,3)
+ for(const [i,bank] of ['Spring Bank','River Bank','New Bank'].entries()){
+  const [title,impact,body,url]=sections[i].split('\n\n')
+  assert.equal(title,'🚨 BREAKING: DATA BREACH REPORTED AT '+bank.toUpperCase()+' 🚨')
+  assert.equal(impact,'🇬🇧 MULTIPLE SOURCES REPORT A DATA BREACH.')
+  assert.ok(body.startsWith(bank+' was affected by a data breach'))
+  assert.equal(url,'https://two.example/report/'+bank.replace(' ',''))
+ }
+ assert.doesNotMatch(sent[1],/Banking roundup|UTC|Untrusted text/)
  for(const name of ['New Bank','River Bank','Spring Bank'])assert(sent[1].includes(name))
  assert.equal(sent[1].split('https://').length,4)
  assert.doesNotMatch(JSON.stringify(card),/30[ -]?min|roundup/i)

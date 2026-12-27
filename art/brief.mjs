@@ -11,7 +11,7 @@ function subjectFor(item,body){
  for(const name of [item.org,item.bank]){
   if(typeof name==='string'&&name.length<=54&&body.includes(name)&&supported(name))return name
  }
- const m=body.match(/^([\p{Lu}\d][\p{L}\d’'.& -]{1,52}?) (?=(?:(?:has|is|was|reportedly|may|could|will) )?(?:says?|said|has|was|is|may|faces?|reports?|denies|denied|refutes?|disputed|disclosed|confirmed|restored|resumed|suspended|paused|restricted|warns?|notified|reported|suffered|experienced|halted|investigates?|investigating)\b)/u)
+ const m=body.match(/^([\p{Lu}\d][\p{L}\d’'.& -]{1,52}?) (?=(?:(?:has|is|was|reportedly|may|could|will) )?(?:says?|said|has|was|is|may|faces?|faced|reports?|denies|denied|refutes?|disputed|disclosed|confirmed|restored|resumed|suspended|paused|restricted|warns?|notified|reported|suffered|experienced|halted|investigates?|investigating)\b)/u)
  return m&&supported(m[1])&&!/^(?:A |An |Several |Reports? |According |Authorities|Officials|Police|Customers|Hackers|Attackers)/i.test(m[1])?m[1]:''
 }
 function topic(item,s){

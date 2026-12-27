@@ -106,7 +106,7 @@ assert(!inWindow(now,now))
 const bulletin=roundup([{item:{cc:'CA'},text:'🚨 BREAKING 🇨🇦 Canada\n\nA bank reports a breach.'},{item:{cc:'IN'},text:'🇮🇳 India · A bank reports an outage.'}],now)
 assert.deepEqual(bulletin.art.codes,['CA'])
 assert.equal(bulletin.art.cover.middle,bulletin.text.split('\n\n')[1].replace('🇨🇦 ',''))
-assert.match(bulletin.text,/^🚨 BREAKING: REPORTS OF A DATA BREACH AND A SERVICE DISRUPTION ACROSS 2 COUNTRIES 🚨\n\n🇨🇦 [^\n]+\n\n🇨🇦 Canada\nA bank/u)
+assert.match(bulletin.text,/^🚨 BREAKING: A BANK REPORTS A BREACH 🚨\n\n🇨🇦 [^\n]+\n\nA bank reports a breach\.\n\n🚨 BREAKING: A BANK REPORTS AN OUTAGE 🚨\n\n🇮🇳 /u)
 assert.doesNotMatch(bulletin.text,/UTC|roundup|🏦/i)
 for(const host of ['x.com','mobile.twitter.com','t.co','www.x.com','x.com.']){
  const url='https://'+host+'/account/status/123'
@@ -117,7 +117,7 @@ assert.equal(entry('A report.\n'+article,{source:article}),'A report.\n'+article
 assert.match(entry('A report.',{kind:'verified',customers:12345}),/12,345/)
 const reviewed='Example Bank says a disruption affected mobile transfers while branches continued processing payments.'
 assert.equal(entry('Example Bank disclosed a disruption.',{org:'Example Bank',reviewed}),reviewed)
-assert.equal(bulletin.text.match(/BREAKING/g).length,1)
+assert.equal(bulletin.text.match(/BREAKING/g).length,2)
 const stories=[
  {item:{cc:'CA',kind:'verified'},text:'Maple Bank disclosed a cyberattack.'},
  {item:{cc:'IN',kind:'verified'},text:'River Bank disclosed a ransomware attack.'},
@@ -125,9 +125,10 @@ const stories=[
  {item:{cc:'BR'},text:'Forest Bank has an outage.'}
 ]
 const header=items=>roundup(items,now).text.split('\n')[0]
-assert.equal(header(stories),'🚨 BREAKING: BANKS ACROSS 3 COUNTRIES HIT BY CYBERATTACKS AND SERVICE DISRUPTIONS 🚨')
+assert.equal(header(stories),'🚨 BREAKING: MAPLE BANK DISCLOSED A CYBERATTACK 🚨')
+assert.equal(roundup(stories,now).text.match(/^🚨 BREAKING:/gmu).length,stories.length)
 assert.doesNotMatch(header(stories.slice(2)),/cyber|countries/i)
-assert.doesNotMatch(header([{item:{cc:'IN'},text:'A bank denies a cyberattack.'},stories[2]]),/cyberattack|hit by/i)
+assert.match(header([{item:{cc:'IN'},text:'A bank denies a cyberattack.'},stories[2]]),/denies a cyberattack/i)
 assert.doesNotMatch(header([{item:{cc:'IN'},text:'A bank may have suffered a cyberattack.'},stories[2]]),/hit by/i)
 
 const prompt={phase:'discussion',topic:'Transfer delays',heading:'Who pays when a bank transfer stalls?',text:'Imagine a bank pauses transfers. Should it cover late fees?'}
@@ -135,7 +136,7 @@ assert.equal(headline(prompt,now),prompt.text)
 assert.equal(headline({...prompt,heading:undefined},now),prompt.text)
 assert.equal(headline({...prompt,text:'x'.repeat(255)},now),'x'.repeat(255))
 
-assert.deepEqual(bulletin.text.split('\n\n').slice(2),['🇨🇦 Canada\nA bank reports a breach.','🇮🇳 India\nA bank reports an outage.'])
+assert.deepEqual(bulletin.text.split('\n\n').filter((_,i)=>i%3===2),['A bank reports a breach.','A bank reports an outage.'])
 assert.equal(single({item:prompt}),prompt.text)
 const assessment='A bank should measure how long account recovery actually takes.'
 assert.equal(single({item:{...prompt,plain:assessment}}),assessment)
