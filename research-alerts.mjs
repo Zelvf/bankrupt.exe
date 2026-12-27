@@ -1,3 +1,4 @@
+import {initLossNotices,recordArkeaNotice} from './arkea-notice.mjs'
 import {validPlaces} from './report-places.mjs'
 import {earlyCandidate} from './early-x.mjs'
 import {immediateReport} from './x-priority.mjs'
@@ -22,6 +23,7 @@ const id=s=>typeof s==='string'&&/^[1-9]\d{0,21}$/.test(s)
 const day=86400000
 export function initAlerts(sql){
  initAccess(sql)
+ initLossNotices(sql)
  sql.exec('CREATE TABLE IF NOT EXISTS urgent_copy(post TEXT PRIMARY KEY,gid TEXT,body TEXT,stamp INTEGER)')
  sql.exec('CREATE TABLE IF NOT EXISTS alert_copy(gid TEXT PRIMARY KEY,body TEXT,seen INTEGER)')
  sql.exec('CREATE TABLE IF NOT EXISTS research_alerts(gid TEXT PRIMARY KEY, post TEXT UNIQUE, seen INTEGER, note TEXT)')
@@ -63,6 +65,8 @@ export function queueAlerts(sql,items,now=Date.now(),priorityOnly=false){
    const byline=trusted||(item.byline==='spectatorindex'||item.byline==='DarkWebInformer'?handleOf(item.byline):undefined)
    const original=trusted&&item.original===true||undefined
    const edited=item.edited===true
+   if(edited&&published&&item.lane!=='Check claim'&&(!priorityOnly||original))
+    recordArkeaNotice(sql,text,'https://x.com/i/status/'+item.post,published,now)
    const citation=typeof item.citation==='string'&&item.citation.length<512?item.citation:undefined
    const reportCountries=!market&&!cc&&Array.isArray(item.reportCountries)?validPlaces(item.reportCountries):undefined
    const body=JSON.stringify({label,reason,text,kind:item.kind,lane:item.lane,bank,sector,cc,reportCountries,published,reporter,citation,byline,authorType,original,edited,market,spectator:item.spectator===true,ai:aiClaims.has(item.ai)?item.ai:undefined})

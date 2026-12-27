@@ -308,7 +308,7 @@ assert.ok(variants.some(row=>row.name==='BOI'&&row.cc==='IE'))
  const source='https://www.example.org/arkea-investigation'
  const v={id:alias,org:bank.org,cat:bank.cat,c:['FR'],coverage:'Feed',date:'2026-12-20',
   verified:true,confidence:'Corroborated',reports:[{date:'2026-12-20T10:00:00Z',link:source,source:'Other coverage',title:'Follow-up on the November incident'}]}
- Object.assign(bank,{confidence:'Reported',verified:false,loss:'€100 million',money:['EUR',100000000],relatedX:[]})
+ Object.assign(bank,{confidence:'Reported',verified:false,loss:'€220 million',money:['EUR',220000000],relatedX:[]})
  old.articles=old.articles.filter(p=>p.id!==id||!p.link.includes('marketscreener.com')&&!p.link.includes('cm-arkea.com'))
  old.events.push({...v,reports:undefined})
  old.articles.push({...v.reports[0],id:alias})
@@ -319,9 +319,12 @@ assert.ok(variants.some(row=>row.name==='BOI'&&row.cc==='IE'))
   const [caseRow]=list
   assert.equal(caseRow.id,id)
   assert.equal(caseRow.date,'2026-11-04')
-  assert.equal(ledger(list).reported.EUR,220000000)
+  assert.equal(ledger(list).reported.EUR,100000000)
   assert.equal(ledger(list).stolen.EUR,undefined)
-  assert.match(caseRow.loss,/€220 million.*€100 million/)
+  assert.match(caseRow.loss,/impact on earnings of about €100 million/)
+  assert.doesNotMatch(caseRow.loss+' '+caseRow.impact,/€220/)
+  assert.ok(caseRow.reports.some(p=>p.source===bank.org&&p.date.startsWith('2026-11-18')))
+  assert.ok(caseRow.reports.some(p=>p.source==='Reuters'&&p.title.includes('€220 million')))
   assert.equal(caseRow.reports.filter(p=>p.link===source).length,1)
   assert.ok(caseRow.relatedX.some(link=>link.endsWith('/2137166997523702260')))
   assert.ok(caseRow.reports.some(p=>p.source===bank.org))
@@ -332,7 +335,10 @@ assert.ok(variants.some(row=>row.name==='BOI'&&row.cc==='IE'))
  const original=initial.events.find(e=>e.id===id)
  original.amount={stolen:['EUR',1234]}
  original.loss='Reconciled'
- assert.equal(snapshot([],[],[v],initial).events.find(e=>e.id===id).loss,'Reconciled')
- assert.equal(bank.money[1],100000000)
+ const final=feedRows(snapshot([],[],[v],initial)).find(e=>e.id===id)
+ assert.equal(final.loss,'Reconciled')
+ assert.equal(ledger([final]).reported.EUR,undefined)
+ assert.equal(ledger([final]).stolen.EUR,1234)
+ assert.equal(bank.money[1],220000000)
  console.log('Arkéa reports consolidated. The estimate counts once and later documented losses take precedence.')
 }

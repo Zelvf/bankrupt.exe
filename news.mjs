@@ -1,3 +1,4 @@
+import {initLossNotices,recordArkeaNotice} from './arkea-notice.mjs'
 import {keepEarly} from './early-reports.mjs'
 import {initCoverage,monitorFeeds} from './coverage.mjs'
 import {readPDF} from './direct.mjs'
@@ -9,6 +10,7 @@ const hour=3600000
 const languages={bn:'Bengali',fa:'Persian',sw:'Swahili',ta:'Tamil',ur:'Urdu',ar:'Arabic',de:'German',en:'English',es:'Spanish',fr:'French',hi:'Hindi',id:'Indonesian',it:'Italian',ja:'Japanese',ko:'Korean',nl:'Dutch',pl:'Polish',pt:'Portuguese',ru:'Russian',th:'Thai',tr:'Turkish',vi:'Vietnamese',zh:'Chinese'}
 export function initNews(sql){
  initCoverage(sql)
+ initLossNotices(sql)
  sql.exec(`CREATE TABLE IF NOT EXISTS news_queue(
  id INTEGER PRIMARY KEY AUTOINCREMENT,link TEXT UNIQUE,titlekey TEXT,published INTEGER,added INTEGER,
  state TEXT,body TEXT,tries INTEGER DEFAULT 0,resume INTEGER DEFAULT 0,
@@ -82,6 +84,8 @@ async function edit(sql,ai,row,now){
     else{item.screened=true;item.firsthand=verdict.firsthand===true;item.newDisclosure=verdict.newDisclosure===true}
    }
    const stored=answer&&newsSignal(sql,item,answer,languages[item.lang])
+   if(stored&&item.screened&&item.newDisclosure&&/ark[eé]a/i.test(answer.facts.bank))
+    recordArkeaNotice(sql,item.title+'\n'+(item.summary||''),item.link,Date.parse(item.date),now)
    sql.exec('INSERT OR REPLACE INTO coverage_history VALUES(?,?,?)',item.link,now,(item.pdf?'PDF · ':'')+(stored?'evidence':answer?'evidence gate':'editor hold'))
    sql.exec('UPDATE news_queue SET state=?,body=NULL WHERE id=?',stored?'evidence':'held',row.id)
    return

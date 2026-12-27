@@ -198,6 +198,6 @@ console.log('Kratos to website relay passed: location-free report, repeat, new g
  const site={...incident,org:'Crédit Mutuel Arkéa',sector:'Bank',c:['FR'],scope:'',title:'The police reported arrests in the Arkéa cyberattack.'}
  send(sql,packet(root,site))
  assert.equal(read(sql).events.length,1)
- const record={id:'B_arkea',org:site.org,c:['FR'],cat:'Intrusion',date:'2026-11-04',coverage:'Feed',money:['EUR',220000000],relatedX:['https://x.com/Moontok_ai/status/'+root]}
+ const record={id:'B_arkea',org:site.org,c:['FR'],cat:'Intrusion',date:'2026-11-04',coverage:'Feed',money:['EUR',100000000],relatedX:['https://x.com/Moontok_ai/status/'+root]}
  assert.deepEqual(read(sql,{...base,events:[record]}).events,[record])
 }

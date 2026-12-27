@@ -6,8 +6,9 @@ import {canonical} from './incident.mjs'
 // database can return its original ID again on every scheduled refresh.
 const original=backfill.find(r=>r.id==='B_arkea')
 const duplicate='Vd2a6ad1b28d2434ea834c9ab2065c4c0'
-const statement=original.articles.find(p=>p.source===original.org)
-const estimate=original.articles.find(p=>p.source==='Reuters'&&p.date.startsWith('2026-12-20'))
+const statement=original.articles.find(p=>p.source===original.org&&p.date.startsWith('2026-11-04'))
+const filing=original.articles.find(p=>p.source===original.org&&p.date.startsWith('2026-11-18'))
+const prosecutors=original.articles.find(p=>p.source==='Reuters'&&p.date.startsWith('2026-12-20'))
 const has=(row,p)=>row.reports.some(q=>canonical(q.link)===canonical(p.link))
 export function reviewArkea(all,news,withdrawn){
  const same=r=>r.org===original.org&&r.c?.length===1&&r.c[0]==='FR'&&r.cat==='Intrusion'
@@ -17,7 +18,7 @@ export function reviewArkea(all,news,withdrawn){
  const other=index>=0?all[index]:null
  const unavailable=new Set(withdrawn.map(canonical))
  const reports=new Map(row.reports.map(p=>[canonical(p.link),p]))
- for(const article of [statement,estimate,...other?.reports||[]]){
+ for(const article of [statement,filing,prosecutors,...other?.reports||[]]){
   const link=canonical(article.link)
   if(unavailable.has(link)||reports.has(link))continue
   const attached=news.find(p=>canonical(p.link)===link)
@@ -37,16 +38,18 @@ export function reviewArkea(all,news,withdrawn){
  const disclosed=has(row,statement)
  if(disclosed)Object.assign(row,{verified:true,websiteOnly:true,confidence:'Disclosed',
   title:'Crédit Mutuel Arkéa · Unauthorized transfers',
-  evidence:'Arkéa disclosed the attack on November 4. The incident is confirmed. The amount remains an estimate.'})
- // A later documented total or a different revision must win on every read.
- if(row.amount?.stolen||row.amount?.reported||row.money?.[0]!=='EUR'||![100000000,original.money[1]].includes(row.money[1]))return
- if(has(row,estimate)){
+  evidence:'Arkéa disclosed the attack on November 4. The bank said the transfers came from its own account.'})
+ // Only replace our previous estimates. Keep newer revisions and count a
+ // documented loss once, even when loading an older cached estimate.
+ if(row.amount?.stolen){
+  delete row.money
+  if(row.loss===original.loss)delete row.loss
+  return
+ }
+ if(row.amount?.reported||row.money?.[0]!=='EUR'||![220000000,original.money[1]].includes(row.money[1]))return
+ if(has(row,filing)||row.reports.some(p=>p.source==='Reuters'&&p.date.startsWith('2026-11-05'))){
   row.money=[...original.money]
   row.loss=original.loss
   if(disclosed)row.impact=original.impact
- }else if(unavailable.has(canonical(estimate.link))){
-  row.money=['EUR',100000000]
-  row.loss='The bank initially estimated €100 million. The final loss is unknown.'
-  row.impact='Unauthorized transfers affected the bank’s own account.'
  }
 }

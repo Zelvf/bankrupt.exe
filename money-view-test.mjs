@@ -1,3 +1,4 @@
+import backfill from './backfill.json' with {type:'json'}
 import assert from 'node:assert/strict'
 import {lossRows,lossTotals,lossOverview,lossChart} from './money-view.mjs'
 const cases=[{id:'E842',c:['BD'],date:'2016-02-04'},{id:'E1144',c:['IN'],date:'2018-08-10'},
@@ -18,19 +19,19 @@ for(const list of [[revision,...cases],[...cases,revision]]){
  assert.deepEqual(lossTotals(updated,'USD'),{documented:129500000,estimated:0,total:129500000})
 }
 console.log('Loss totals, country and date, estimate replacement, duplicate and currency isolation passed.')
-const arkea={id:'B_arkea',org:'Crédit Mutuel Arkéa',date:'2026-11-04',c:['FR'],money:['EUR',220000000]}
+const arkea=backfill.find(r=>r.id==='B_arkea')
 const multi=[arkea,...cases,arkea]
-assert.equal(lossOverview(multi).amount,'$180.5M · €220M')
-assert.equal(lossOverview(multi).note,'$94.5M documented · $86M est. · €220M estimated')
-assert.equal(lossOverview([arkea]).amount,'€220M')
-assert.deepEqual(lossTotals(lossRows(multi),'EUR'),{total:220000000,estimated:220000000,documented:0})
+assert.equal(lossOverview(multi).amount,'$180.5M · €100M')
+assert.equal(lossOverview(multi).note,'$94.5M documented · $86M est. · €100M estimated')
+assert.equal(lossOverview([arkea]).amount,'€100M')
+assert.deepEqual(lossTotals(lossRows(multi),'EUR'),{total:100000000,estimated:100000000,documented:0})
 const helpers={geo:c=>c==='FR'?'France':c,esc:String,btn:(id,b)=>id+b,icon:()=>''}
 const home=lossChart(multi,helpers)
-assert.match(home,/data-currency="EUR" aria-pressed="false"><small>EUR<\/small><b>€220M<\/b><em>Estimated/)
+assert.match(home,/data-currency="EUR" aria-pressed="false"><small>EUR<\/small><b>€100M<\/b><em>Estimated/)
 const euro=lossChart(multi,helpers,{currency:'EUR',mode:'estimated'})
 assert.match(euro,/data-currency="EUR" aria-pressed="true"/)
 assert.match(euro,/data-pick="FR"/)
-assert.match(euro,/Crédit Mutuel Arkéa.*France · Reported.*€220,000,000/)
+assert.match(euro,/Crédit Mutuel Arkéa.*France · Reported.*€100,000,000/)
 assert.doesNotMatch(euro,/detail:F_coinbase/)
-assert.doesNotMatch(lossChart(multi,helpers,{currency:'EUR',mode:'documented'}),/€220M|detail:B_arkea/)
+assert.doesNotMatch(lossChart(multi,helpers,{currency:'EUR',mode:'documented'}),/€100M|detail:B_arkea/)
 console.log('Separate dashboard totals and EUR estimate filtering passed.')

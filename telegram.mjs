@@ -1,3 +1,4 @@
+import {nextLossNotice} from './arkea-notice.mjs'
 import {linksSince} from './published-links.mjs'
 import {quoteButton,quoteSection} from './quote-comment.mjs'
 import {initPublishing} from './telegram-publish.mjs'
@@ -130,6 +131,10 @@ function nextMessage(desk,c,now){
  const prefix=c.group?'group:':''
  const verified=enabled(sql)
  const cutover=linksSince(sql)
+ if(!c.group){
+  const notice=nextLossNotice(sql,c.chat,since,now)
+  if(notice)return notice
+ }
  // Automatic X posts stay on X. Keep the cutover so legacy drafts stay closed.
  const news=cutover?null:verified?nextVerified(sql,prefix,since,now)||confirmedReview(desk,prefix,since,now):nextNews(sql,prefix,since,now)
  if(news){
