@@ -1,9 +1,10 @@
 import {makeLandscapeView} from './landscape.js'
 import {makeDailyView} from './daily-view.js'
+import {makeDailyWideView} from './daily-wide.js'
 import {planet} from './earth.js'
 import {classic} from './sequence.mjs'
 const story=window.INPUT
-const wide=story.landscape===true&&!story.daily
+const wide=story.landscape===true&&(!story.daily||(!story.weekly&&story.cover))
 const can=document.querySelector('canvas'),W=wide?1920:1080,H=wide?1080:1350,PI=Math.PI
 can.width=W;can.height=H
 const c=can.getContext('2d',{alpha:false})
@@ -207,7 +208,8 @@ async function init(){
  if(!story.daily&&!wide){images.flag=new Image();images.flag.src='flags/'+story.iso+'.svg';await images.flag.decode()}
  await Promise.all([images.mark.decode(),document.fonts.load('700 80px Space'),document.fonts.load('500 26px Plex')])
  earth=await planet()
- if(story.daily)dailyView=makeDailyView({c,story,earth,badge,images,rect,line,disc,textfit,group,dust,pulse,veil,ease,clamp})
+ if(story.daily&&wide)dailyView=await makeDailyWideView({c,story,earth,badge,rect,line,disc,textfit,setfont,group,dust,pulse,haze,ease,clamp})
+ else if(story.daily)dailyView=makeDailyView({c,story,earth,badge,images,rect,line,disc,textfit,group,dust,pulse,veil,ease,clamp})
  else if(wide)landscapeView=makeLandscapeView({c,story,earth,products:studio(),shots,badge,rect,line,disc,textfit,setfont,group,dust,pulse,haze,lineMeter,ease,clamp})
  else products=studio()
  window.ready=true

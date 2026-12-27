@@ -35,7 +35,7 @@ function pin(cc){
 // The pin and caption move together. Displaced pins get a leader to their
 // real location. Reserve the whole stack, even when the caption is wider.
 const clamp=(v,min,max)=>Math.min(max,Math.max(min,v))
-const left=582,right=1554,top=137,bottom=671
+const defaults={left:582,right:1554,top:137,bottom:671}
 export function mapCountries(codes){
  return [...new Set(Array.isArray(codes)?codes:[])].filter(cc=>typeof cc==='string'&&Object.hasOwn(countries,cc))
 }
@@ -50,7 +50,7 @@ function crosses(p,cx,cy,q){
 }
 // For exceptionally long lists, reduce the whole set uniformly rather
 // than dropping any market if a crowded region has no free position.
-function compact(points){
+function compact(points,{left,right,top,bottom}){
  let scale=0,columns,rows
  for(let n=1;n<=points.length;n++){
   const s=Math.min((right-left)/(104*n),(bottom-top)/(183*Math.ceil(points.length/n)),.47)
@@ -67,16 +67,17 @@ function compact(points){
   return box(p,nearest.cx,nearest.cy,scale,43,51*scale,p.cc)
  })
 }
-export function pinLayout(codes,projection){
+export function pinLayout(codes,projection,bounds=defaults){
+ const {left,right,top,bottom}=bounds
  const valid=mapCountries(codes)
- const scale=valid.length>14?.47:valid.length>8?.62:valid.length>4?.76:valid.length>3?.9:1
+ const scale=valid.length>14?.47:valid.length>8?.62:valid.length>4?.76:valid.length>3?.9:valid.length===1&&bounds.single?bounds.single:1
  const points=valid.map(cc=>{
   const [name,,,lat,lon]=countries[cc], [x,y]=projection([lon,lat])
   const large=['CN','AU','US','BR','IN','CA','RU','AR'].includes(cc)
   const lift=valid.length>4?13:large?28:cc==='JP'?24:cc==='GR'?14:17
   return {cc,name,x,y,ay:y-lift*scale,lift,large}
  })
- if(points.length>40)return compact(points)
+ if(points.length>40)return compact(points,bounds)
  const placed=[]
  for(const p of points){
   const {cc,x,y,ay}=p
@@ -103,13 +104,13 @@ export function pinLayout(codes,projection){
    }
    if(best&&best.score<=(ring+1)*step)break
   }
-  if(!best)return compact(points)
+  if(!best)return compact(points,bounds)
   placed.push(best)
  }
  return placed
 }
-export function flagPins(codes,projection){
- const pins=pinLayout(codes,projection)
+export function flagPins(codes,projection,bounds){
+ const pins=pinLayout(codes,projection,bounds)
  if(!pins.length)return ''
  let under='',over=''
  for(const {cc,name,x,y,cx,cy,scale,label,distance} of pins){

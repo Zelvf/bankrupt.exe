@@ -1,3 +1,4 @@
+import {hasFigure} from './x-figures.mjs'
 import {initReported,recordReported,reportedSnapshot} from './reported-cases.mjs'
 import {receiveMentions} from './kratos-rank.mjs'
 import {monitoringStats} from './monitoring-stats.mjs'
@@ -153,7 +154,9 @@ export class Desk extends DurableObject{
  return {automatic,telegramPostLinksEnabled:false,postLinks:publicationReceipts(this.sql),contextDelivery,confirmedDelivery,coverage:coverageStatus(this.sql),commands:commandStatus(this.sql),editorial:editorialStatus(this.sql),gnews:gnewsStatus(this.sql,this.env),...await inspect(this),...(automatic.enabled?{mode:'Automatic news and polls'}:{}),monitor:monitorStatus(this),telegram:telegramStatus(this),news:newsStatus(this.sql),verification:verificationStatus(this.sql)}}
  async excludedAuthor(){return (await this.ctx.storage.get('x:grant'))?.owner||null}
  async alarm(){
-  await Promise.all([this.dispatchResearch(),this.tickFilm(false)])
+  const pending=this.sql.exec('DELETE FROM x_figure_wake WHERE id=1 RETURNING id').toArray().length
+  await Promise.all([this.dispatchResearch(),this.tickFilm(false),pending&&
+   dispatchNews(this,Date.now(),d=>renderImage(wasm,d),true).catch(()=>console.warn('Figure check deferred to next tick'))])
  }
  async armSooner(due){
   if(!Number.isFinite(due))return
@@ -172,6 +175,8 @@ export class Desk extends DurableObject{
    const ids=queueAlerts(this.sql,items)
    receiveMentions(this.sql,mentions)
    if(sites.length&&recordReported(this.sql,sites,Date.now(),siteResults))this.publicCache=null
+   if(items.some(i=>i?.edited&&ids.includes(i.gid)&&hasFigure(i.copy?.text)))
+    this.sql.exec('INSERT OR IGNORE INTO x_figure_wake VALUES(1)')
    if(originals.length)queueAlerts(this.sql,originals,Date.now(),true)
    for(const item of items)if(item&&!item.access&&ids.includes(item.gid))xSignal(this.sql,item)
    return ids
@@ -179,7 +184,8 @@ export class Desk extends DurableObject{
   if(ack.length)this.liveNews=null
   // Persist a wake-up before acknowledging Kratos. Never hold the relay
   // connection open for planning, rendering, media processing or posting.
-  if((items.length||mentions.length||originals.length)&&this.sql.exec(`SELECT 1 FROM urgent_copy u JOIN kratos_mentions k
+  if(this.sql.exec('SELECT 1 FROM x_figure_wake WHERE id=1').toArray().length||
+   (items.length||mentions.length||originals.length)&&this.sql.exec(`SELECT 1 FROM urgent_copy u JOIN kratos_mentions k
      ON k.gid=u.gid AND k.post=u.post AND k.published=u.stamp
      WHERE NOT EXISTS(SELECT 1 FROM news_x WHERE incident='social:'||u.gid OR source='post:'||u.post) LIMIT 1`).toArray().length)
    await this.armSooner(Date.now()+1)

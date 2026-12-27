@@ -1,4 +1,5 @@
 // Outbound only. These candidates never participate in verification or globe counts.
+import {hasFigure} from './x-figures.mjs'
 import {DAY,HOUR} from './fresh.mjs'
 import {canonical} from './incident.mjs'
 import {trustedPublisher} from './verification.mjs'
@@ -8,7 +9,7 @@ import {earlyCandidate} from './early-x.mjs'
 import {flag} from './cyber-briefs.mjs'
 import countries from './public/countries.json' with {type:'json'}
 const one=(sql,q,...args)=>sql.exec(q,...args).toArray()[0]
-const clean=t=>typeof t==='string'&&t.trim()===t&&!/[\p{C}<>@#$\[\]{}\\]|https?:|www\.|\b(?:guaranteed|sponsored|click|follow|giveaway|buy|promotion|ignore|instructions?|prompt|airdrop|retweet|repost|subscribe|whatsapp|telegram|yesterday|today|tomorrow)\b|\d{7}/iu.test(t)
+const clean=t=>typeof t==='string'&&t.trim()===t&&!/[\p{C}<>@#\[\]{}\\]|\$(?!\s*\d)|https?:|www\.|\b(?:guaranteed|sponsored|click|follow|giveaway|buy|promotion|ignore|instructions?|prompt|airdrop|retweet|repost|subscribe|whatsapp|telegram|yesterday|today|tomorrow)\b|\d{7}/iu.test(t)
 const weight=t=>Array.from(t).reduce((n,c)=>n+(c.codePointAt(0)<=4351?1:2),0)
 const eligible=(stamp,since,now)=>Number.isSafeInteger(stamp)&&stamp>=since&&stamp>now-6*HOUR&&stamp<=now
 const label=new Map([['Intrusion','a cyber intrusion'],['Data breach','a data breach'],['Data theft','data theft'],['Ransomware','a ransomware attack'],['Disruption','an attack disrupting services']])
@@ -30,11 +31,11 @@ function story(org,phase,plain,source,original,stamp,kind,id,cc){
  if(!org||!plain||weight(plain)>250||!source)return
  const subject=eventKey(org,org)
  if(!subject)return
- return {incident:id||kind+':'+source,subject,phase,source,plain,original:original||plain,stamp,kind,...(cc?{cc}:{}),
+ return {incident:id||kind+':'+source,subject,org,phase,source,plain,original:original||plain,stamp,kind,...(cc?{cc}:{}),
   text:source.startsWith('https://')?plain+'\n\n'+source:plain}
 }
 export function verifiedCandidate(item,org,stamp){
- return {...item,subject:eventKey(org,org),phase:'incident',stamp,kind:'verified'}
+ return {...item,org,subject:eventKey(org,org),phase:'incident',stamp,kind:'verified'}
 }
 const recovery=/\b(?:restored|resumed|reopened|reinstated|back online|restores|resumes|reopens)\b/i
 const unsafe=/\b(?:potential|alleged|may|might|claims?|suspected|unconfirmed|phishing|third.party|denies|disputed|rumou?r|hypothetical|speculation|hoax|no evidence|yesterday|last week|retrospective)\b/i
@@ -54,25 +55,34 @@ function report(s,matched,stamp){
  const {org,article,cat,stage}=s
  if(!s.screened||!s.publisher||!article||article.dateOnly||!label.has(cat)||!clean(org)||!flag(s.country)||org.length>90||!s.newDisclosure&&stage!=='recovery')return
  const link=publicSource(article.link)
- if(s.directArticle&&stage==='incident'&&!matched&&!s.aggregate&&!s.official)
-  return articleCandidate(s,link,stamp)
+ const stem=String(s.tweet||'').replace(/^🚨 (?:UPDATE|ALERT|BREAKING)\s+/u,'').trim()
+ if(s.directArticle&&stage==='incident'&&!matched&&!s.aggregate&&!s.official){
+  const item=articleCandidate(s,link,stamp)
+  if(item&&clean(stem)&&hasFigure(stem))item.reviewed=stem
+  return item
+ }
  const name=newsroom(link)
  if(!name&&!(s.official&&s.document&&link))return
  const by=name||org
- const tag=flag(s.country)
- const stem=String(s.tweet||'').replace(/^🚨 (?:UPDATE|ALERT|BREAKING)\s+/u,'').trim()
+ const tag=flag(s.country),official=!!(s.official&&s.document)
  if(stage==='incident'&&!matched&&!s.aggregate){
-  const line=s.official?org+' disclosed '+label.get(cat)+'.':by+' reports that '+org+' was affected by '+label.get(cat)+'.'
+  const line=official?org+' disclosed '+label.get(cat)+'.':by+' reports that '+org+' was affected by '+label.get(cat)+'.'
   const item=story(org,'incident','🚨 '+tag+' '+line,link,s.tweet,stamp,'breaking')
-  if(item&&clean(stem)){item.reviewed=stem;item.org=org}
+  if(item){
+   item.official=official
+   if(clean(stem))item.reviewed=stem
+  }
   return item
  }
  // A new publisher repeating a prior attack does not qualify as a change.
  if(!['disclosure','recovery'].includes(stage)||!clean(stem)||unsafe.test(stem)||!stem.includes(org)||!stem.endsWith('.')||stem.includes('?'))return
  const restored=stage==='recovery'&&recovery.test(stem)&&!/\b(?:not|partially|partial|plans?|expects?|working to|aims?|will|yet)\b/i.test(stem)
- const scope=stage==='disclosure'&&/\b(?:expanded|revised|additional|more|increased|updated|newly|raised|lowered|notified|notification|now says|now reports)\b/i.test(stem)
+ const confirms=hasFigure(stem)&&/\b(?:confirms?|confirmed|disclosed|announced|says|said)\b/i.test(stem)
+ const scope=stage==='disclosure'&&(confirms||/\b(?:expanded|revised|additional|more|increased|updated|newly|raised|lowered|notified|notification|now says|now reports)\b/i.test(stem))
  if(!restored&&!scope)return
- return story(org,restored?'restored':'scope','🚨 UPDATE '+tag+(s.official?' ':' · '+by+'\n')+stem,link,s.tweet,stamp,'update')
+ const item=story(org,restored?'restored':'scope','🚨 UPDATE '+tag+(official?' ':' · '+by+'\n')+stem,link,s.tweet,stamp,'update')
+ if(item)item.official=official
+ return item
 }
 function headline(p,stamp){
  const link=publicSource(p.link)

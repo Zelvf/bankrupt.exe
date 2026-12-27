@@ -1,3 +1,4 @@
+import {figureAlert} from './x-figures.mjs'
 import {gptModel} from './gpt-client.mjs'
 import {base,rankCoverage} from './kratos-rank.mjs'
 import {HOUR,DAY,resurfaced} from './fresh.mjs'
@@ -93,12 +94,16 @@ export async function rankNews({sql,env},items,now){
     large.test(facts)&&!doubt.test(facts)&&(security.test(facts)||/outage|disrupted services|offline|service disruption/i.test(facts))
  }
  const superseded=rankCoverage(sql,items,now,gap)
- for(const item of items)if(item.kind==='social'){
-  item.urgentVideo=immediateReport(item,now)&&!superseded.has(item.source)
-  item.urgent=item.urgentVideo
+ for(const item of items){
+  item.urgentFigure=!superseded.has(item.source)&&figureAlert(item,now)
+  if(item.kind==='social'){
+   item.urgentVideo=immediateReport(item,now)&&!superseded.has(item.source)
+   item.urgent=item.urgentVideo
+  }
+  if(item.urgentFigure)item.urgent=true
  }
  const priority=i=>i.urgent?0:i.phase==='discussion'?1:i.score>=70?2:['restored','scope'].includes(i.phase)?3:4
- return items.filter(i=>i.score>=thresholds.at(-1)).sort((a,b)=>priority(a)-priority(b)||
+ return items.filter(i=>i.urgentFigure||i.score>=thresholds.at(-1)).sort((a,b)=>priority(a)-priority(b)||
   b.rating-a.rating||b.score-a.score||Number(a.kind==='social')-Number(b.kind==='social')||
   Number(!!b.official)-Number(!!a.official)||b.stamp-a.stamp)
 }

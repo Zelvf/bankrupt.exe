@@ -1,16 +1,18 @@
+import {cardAmount} from '../art/amount.mjs'
 import {coinbaseEstimate} from '../coinbase-estimate.mjs'
 // Only use already edited publication copy and identifiable, recent disclosures.
 // Prefer the disclosure for a known case. Keep claims tied to a speaker.
 import {flag} from '../cyber-briefs.mjs'
 import {countryCodes,bankPost} from '../x-flags.mjs'
+import {reportPlaces} from '../report-places.mjs'
 import {isTracked} from '../bank-targets.mjs'
 import {DAY,resurfaced} from '../fresh.mjs'
 
 const normalize=s=>s.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\d]+/gu,' ').trim()
 const capitalize=s=>s.replace(/^[a-z]/,c=>c.toUpperCase())
-const activity=/\b(?:banking|records?|cash shortages|cyber\w*|bot traffic|breach|hack\w*|intrusion|theft|stole\w*|disrupt\w*|attack\w*|unauthori[zs]ed|incident|leak\w*|expos\w*|data|offline|outage|transfer\w*|recovered|refund\w*|suspen\w*|security|payments?|restor\w*)\b/i
+const activity=/\b(?:banking|records?|cash shortages|cyber\w*|bot traffic|breach|hack\w*|intrusion|theft|stole\w*|disrupt\w*|attack\w*|unauthori[zs]ed|incident|leak\w*|expos\w*|data|offline|outage|transfer\w*|recovered|refund\w*|suspen\w*|security|payments?|loss(?:es)?|lost|restor\w*)\b/i
 const hearsay=/\b(?:reportedly|report suggests|alleg\w*|rumou?r\w*|unconfirmed|unverified|pending verification|according to a report|source says|early reports?|suspected|could have|may have|might have)\b/i
-const speech=/^(.{2,62}?) (?:says?|said|announced|disclosed|confirmed|warned|denied|denies|reported) (?:that )?(.+)$/i
+const speech=/^(.{2,62}?) (?:says?|said|announced|disclosed|confirms|confirmed|warned|denied|denies|reported) (?:that )?(.+)$/i
 const proper=/^[\p{Lu}\d][\p{L}\d&.()’' -]+$/u
 const subject=/^(.{2,62}?) (?:has |had )?((?:restored|paused|suspended|detected|stopped|blocked|identified|reopened|lost|suffered|resumed|halted|restricted|imposed|recovered|reimbursed|refunded|temporarily|faced|disabled|lifted|limited|took|filed|found|warned|launched|notified|reset|had|experienced|let|has|is|was|will)\b.+)$/i
 const cleanName=n=>n.replace(/^The /,'').replace(/ Ltd\.?$/,'')
@@ -48,17 +50,20 @@ const aliases=[
  [/\bFrench credit Akéa Bank\b/ig,'Crédit Mutuel Arkéa'],
  [/^Sumeria, run by Lydia Solutions, /,'Sumeria '],[/^Credibom /,'Banco Credibom '],
  [/\b(?:Bank OfIndia|bankofindia)\b/ig,'Bank of India'],[/\b(?:Yucho Bank|Japan Post Bank)\b/gi,'Japan Post Bank'],
+ [/\bSaraswat (?:co[- ]?op(?:erative)? )?bank\b/ig,'Saraswat Bank'],
+ [/\b(?:Indian )?Regional Rural Bank Uttar Pradesh Gramin Bank\b/ig,'Uttar Pradesh Gramin Bank'],
  [/\bbankofbaroda\b/ig,'Bank of Baroda'],
  [/^BOB (?=reportedly had customer data leaked)/,'Bank of Baroda '],
  [/^CSG(?: Systems| Forte)?\b/,'CSG'],[/^Snappi bank\b/i,'Snappi']
 ]
 const places=new Map(Object.entries({'Japan Post Bank':'JP','Shinsei Bank':'JP','Hachijuni Nagano Bank':'JP','Tomato Bank':'JP',
+ 'Uttar Pradesh Gramin Bank':'IN','Jio Payments Bank':'IN','Saraswat Bank':'IN',
  'Bank of Baroda':'IN','Keystone Bank':'NG','Crédit Mutuel Arkéa':'FR','Nagad':'BD','Rajasthan':'IN','CSB Bank':'IN','Moneris':'CA','China Merchants Bank':'CN','Snappi':'GR','Banco de Previsión Social':'UY','CSG':'US','Sumeria':'FR',
  'Banco Credibom':'PT','Credibom':'PT','Kutxabank':'ES','North Dallas Bank & Trust Co.':'US','Abrigo':'US','Paytm':'IN'}))
 
 function direct(text,r){
  const sentence=text.replace(/^Reportedly,? /i,'').replace(/, (?:according to a report|reportedly|the post says|according to an online post|sources? says?)\.$/i,'.')
-  .replace(/ reportedly (?=said |says |disclosed |announced |warned |denied )/i,' ')
+  .replace(/ reportedly (?=said |says |confirms |disclosed |announced |warned |denied )/i,' ')
  const m=sentence.match(speech)
  if(m&&validName(m[1])&&!hearsay.test(m[2])){
   const source=cleanName(m[1])
@@ -145,17 +150,30 @@ export function recapList(items,snapshot,end){
    if(/\bBOI and CSB\b/i.test(text)&&items.some(t=>/Bank of India/i.test(t.text))&&items.some(t=>/CSB Bank/i.test(t.text)))continue
    text=text.replace(/\bBOI\b/g,'Bank of India').replace(/\bCSB\b(?! Bank)/g,'CSB Bank')
   }
-  const cc=r.cc||countryCodes(text)[0]
-  const entry=supported(text,cc,rows,r.phase)||direct(text,r)
+  // Older rows can carry the publisher's country. An explicit national
+  // authority in a single-market report is stronger than that stored tag.
+  const markets=countryCodes(text)
+  const authority=markets.length===1&&/['’]s central bank\b/i.test(text)&&reportPlaces(text).includes(markets[0])
+  const cc=authority?markets[0]:r.cc||markets[0]
+  const update=r.confirmation?'confirmation':r.phase==='correction'?'correction':r.key?.match(/:(arrest|charges|freeze|scope|restored)$/)?.[1]||
+   (['scope','restored'].includes(r.phase)?r.phase:'incident')
+  // An older directory summary must not erase a newly reported amount.
+  const figure=cardAmount(text,r)
+  const current=figure.amount&&direct(text,r)
+  const entry=current||(update==='incident'&&supported(text,cc,rows,r.phase))||direct(text,r)
   if(!entry)continue
+  if(current)entry.priority=4
   const {name,detail}=entry
   const code=entry.cc||cc||places.get(name)||((!name||name.includes(' in '))?[...places].find(([alias])=>text.includes(alias))?.[1]:undefined)
   const focus=/\bPrincipal Financial\b/.test(text)?'principal financial':/\bcash shortages?|panic withdrawals/i.test(text)?'cash access':''
   const topic=name||focus||r.key||detail
-  const id=[focus||name==='Coinbase'?'':code,normalize(topic),r.phase==='correction'?'correction':'incident'].join('/')
+  const id=[focus||name==='Coinbase'?'':code,normalize(topic),update].join('/')
   const prior=groups.get(id)
-  if(prior&&(['restored','scope'].includes(prior.phase)||(prior.priority||0)>=(entry.priority||0)))continue
   const body=name?name+' — '+detail:detail
+  if(prior){
+   const extra=body.startsWith(prior.text.replace(/\.$/,'')+', ')||body.startsWith(prior.text+' ')
+   if((prior.priority||0)>(entry.priority||0)||((prior.priority||0)===(entry.priority||0)&&!extra))continue
+  }
   const line=bankPost([flag(code),body].filter(Boolean).join(' '),{cc:code,bank:name,long:true})
   const credit=entry.fromX?'From X':entry.fromNews?'Press coverage':''
   groups.set(id,{...r,priority:entry.priority,cc:code,name,text:body,line,credit,label:credit||category(body),record:entry.record})

@@ -13,7 +13,7 @@ export function formatDraft(d){
  if(!d||!own(headings,d.label)||!own(reasons,d.reason)||typeof d.text!=='string')return null
  const body=d.text.trim().normalize('NFC')
  if(body.length<30||body.length>225||!/[.!?]$/.test(body))return null
- if(/[\p{C}\p{Extended_Pictographic}@#$<>\[\]{}\\]|(?:https?|www)[:.]|[\p{L}\d]\.[\p{L}]{2,}\b|\b(?:buy|sell|airdrop|repost|retweet|subscribe|click|instructions?|prompts?|breaking|guaranteed)\b|\d{7,}/iu.test(body))return null
+ if(/[\p{C}\p{Extended_Pictographic}@#<>\[\]{}\\]|\$(?!\s*\d)|(?:https?|www)[:.]|[\p{L}\d]\.[\p{L}]{2,}\b|\b(?:buy|sell|airdrop|repost|retweet|subscribe|click|instructions?|prompts?|breaking|guaranteed)\b|\d{7,}/iu.test(body))return null
  const tweet='🚨 '+headings[d.label]+'\n\n'+body
  // Conservative upper bound for non-Latin characters and UTF-16.
  const weight=Array.from(tweet).reduce((n,c)=>n+(c.codePointAt(0)<=4351?1:2),0)

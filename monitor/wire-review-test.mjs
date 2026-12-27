@@ -64,7 +64,8 @@ async function checkSource(result,original){
  assert.doesNotMatch(early.plain,/attack|breach|outage/i)
  await rankNews({sql:receiver,env:{}},[early],now)
  assert.equal(early.score,original?85:70)
- assert.equal(early.urgent,original)
+ assert.equal(early.urgentFigure,true)
+ assert.equal(early.urgent,true)
  assert.equal(early.urgentVideo,original)
  const [story]=updatesForNews(receiver,now)
  assert.equal(story.verifiedSource,'BSCNews')
@@ -273,3 +274,83 @@ console.log('Raw country tags, fallback copy, multi-country search, geography-on
  }
 }
 console.log('Trusted arrest update, amount, timing, full bank name, qualifier, quote exclusion and urgent relay passed.')
+
+// Numbers in an edited summary must come from this post and retain their
+// context, units, scale, currency, role and qualifying words.
+{
+ const grounded=(post,text)=>candidate(draft(text),post,'INCIDENT','',now-1000,now)
+ const src='French police estimate nearly €100 million in losses from a breach at HSBC.'
+ const edited='HSBC reportedly lost nearly €100 million in a cyberattack.'
+ const bybit='Bybit has frozen about $604,000 in USDC tied to the Coinbase exploit.'
+ const freeze='Bybit reportedly froze about $604,000 in USDC linked to a Coinbase exploit.'
+ for(const [post,text] of [
+  [src,edited],[bybit,freeze],
+  ['An attack hit the bank. HSBC says 1.5 million accounts were exposed.','HSBC reportedly disclosed a breach affecting 1.5 million accounts.'],
+  ['Service is down for 43% of HSBC customers.','HSBC reportedly suffered an outage affecting 43% of HSBC customers.'],
+  ['Hackers using AI hit more than 50 Chinese payment companies and diverted funds.','Hackers reportedly diverted funds at more than 50 Chinese payment companies.'],
+  ['HSBC lost USD 86000000 during the latest cyber intrusion.','Reports say hackers stole USD 86,000,000 from HSBC.']
+ ])assert.equal(grounded(post,text)?.text,text,text)
+ for(const [post,text] of [
+  [src,edited.replace('nearly ','')],[src,edited.replace('€100','$100')],[src,edited.replace('100','120')],[src,edited.replace('million','billion')],
+  [bybit,freeze.replace('froze','lost')],[bybit,freeze.replace('about ','')],[bybit,freeze.replace('$604,000','$604')],
+  ['Fraud cost HSBC $60,000 in losses and investigators froze $30,000.','HSBC reportedly froze $60,000.'],
+  ['Investigators found no evidence that the attackers stole $30,000 from HSBC.','HSBC reportedly lost $30,000 in a cyberattack.'],
+  ['A seller offered the stolen HSBC database for sale for $45,000.','Hackers reportedly stole $45,000 from HSBC.'],
+  ['HSBC attack. Contact 123456 for support.','HSBC reportedly disclosed an attack affecting 123456 customers.'],
+  ['HSBC attack. https://example.org/$45,000','Hackers reportedly stole $45,000 from HSBC.'],
+  ['HSBC disclosed a leak involving 340 records.','HSBC reportedly had 340 accounts compromised.'],
+  ['HSBC disclosed a breach affecting 36% of accounts.','HSBC reportedly had 36% of branches compromised.'],
+  ['HSBC disclosed a leak.','HSBC reportedly suffered a breach involving twelve accounts.'],
+  ['HSBC disclosed a breach in 2026.','HSBC reportedly suffered a breach involving 2026 customers.']
+ ])assert(!grounded(post,text),text)
+ let attempts=0
+ const bot={run:async(_,r)=>{
+  assert.match(r.messages[0].content,/explicit impact figure/)
+  return {response:draft(++attempts===1?'HSBC reportedly faced a cyberattack in France.':edited)}
+ }}
+ const composed=await compose(bot,{...packet,data:{...packet.data,text:src}},'INCIDENT',now)
+ assert.equal(composed.draft.text,edited)
+ const wrong={run:async()=>({response:draft(edited.replace('nearly €100','€120'))})}
+ const corrected=await compose(wrong,{...packet,data:{...packet.data,text:src}},'INCIDENT',now)
+ assert.equal(corrected.draft.text,edited)
+ const ambiguous=await compose(wrong,{...packet,data:{...packet.data,text:src+' A second bank lost €40 million.'}},'INCIDENT',now)
+ assert(!ambiguous.draft)
+ const leak=await compose({run:async()=>({response:draft(edited)})},{data:{...packet.data,text:src},matching_rules:[{tag:'k2t.darkweb'}]},'INCIDENT',now)
+ assert.equal(leak.draft,null)
+}
+console.log('Source-bound figures, retries, sale prices, contact details and amount qualifiers passed.')
+// Preliminary totals are publishable when the event is concrete. An
+// estimated amount must never acquire an invented official confirmation.
+{
+ const {applyLimits}=await import('./screen.mjs')
+ const official=(source,text)=>candidate(draft(text),source,'NOTICE','HSBC',now-1000,now)
+ const reported=(source,text)=>candidate(draft(text),source,'UPDATE','',now-1000,now)
+ const loss='HSBC suffered a cyberattack with unverified losses of €12 million.'
+ const text='HSBC reportedly lost €12 million in a cyberattack.'
+ const notice='We confirm that hackers stole €12 million in the attack.'
+ const confirms='HSBC confirms €12 million in losses from a cyberattack.'
+ assert.equal(reported(loss,text)?.text,text)
+ assert.equal(reported(loss.replace('unverified','unconfirmed'),text)?.text,text)
+ assert.equal(official(notice,confirms)?.text,confirms)
+ assert.equal(reported(notice.replace('We confirm','HSBC confirmed'),confirms.replace('confirms','reportedly confirms'))?.label,'update')
+ assert(!official(loss,confirms))
+ assert(!official(notice.replace('confirm','estimate'),confirms))
+ assert(!official(notice.replace('€12','€13'),confirms))
+ assert(!official(notice.replace('We confirm that','We confirm a breach. We estimate that'),confirms))
+ assert(!reported(notice.replace('We confirm','Police confirmed'),confirms))
+ const verdict=text=>applyLimits('FINANCE',{...packet,data:{...packet.data,text}},now)
+ assert.equal(verdict(loss.replace('HSBC','Stripe')),'FINANCE')
+ assert.equal(verdict('Stripe reported a cyberattack and a $4 million loss. That amount remains unconfirmed.'),'FINANCE')
+ for(const source of ['Unverified: Stripe was hacked and lost $20 million.','Rumor: Stripe hit by a cyberattack with unconfirmed losses of €12 million.','An unconfirmed report says Stripe was hacked.'])assert.equal(verdict(source),'UNCLEAR')
+}
+console.log('Single-source impact estimates and explicit same-figure confirmations passed.')
+{
+ const sql=store(initLeads)
+ const first='HSBC reportedly lost an estimated $12 million in a cyberattack.'
+ const final='HSBC reportedly confirms a $12 million loss in the cyberattack.'
+ for(const [id,text] of [['981',first],['982',final],['983',final]]){
+  ingest(sql,{...packet,data:{...packet.data,id,text}},now,'INCIDENT',JSON.parse(draft(text)))
+ }
+ const ids=sql.exec('SELECT group_id FROM x_leads ORDER BY post').toArray().map(r=>r.group_id)
+ assert.deepEqual(ids,['981','982','982'])
+}

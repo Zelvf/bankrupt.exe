@@ -1,0 +1,99 @@
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {singleReport,roundup} from './x-roundup.mjs'
+import {flag} from './cyber-briefs.mjs'
+import {hasFigure,figureAlert} from './x-figures.mjs'
+import {storyArt} from './art/story.mjs'
+import {renderImage} from './art/render.mjs'
+import {leadCard} from './art/lead-card.mjs'
+import {formatDraft} from './draft-format.mjs'
+import {rankNews} from './x-priority.mjs'
+import {initPublication} from './x-publication.mjs'
+import {DatabaseSync} from 'node:sqlite'
+const now=Date.parse('2026-12-27T11:45Z')
+const story=(cc,org,plain,score=85)=>({
+ item:{cc,org,plain,score,phase:'incident',stamp:now-3000,source:'post:123'},
+ text:'🚨 BREAKING '+flag(cc)+'\n\n'+plain
+})
+const french=story('FR','Crédit Mutuel Arkéa',"French police estimate nearly €100 million in losses at Crédit Mutuel Arkéa. Hackers targeted the bank's own accounts. Police reported multiple intrusions between July and December. The bank says customer funds were unaffected.")
+const cy=story('CY','Bank of Cyprus','Reports say Bank of Cyprus suspended web banking, the Joey app and insurance apps after a suspected cyberattack.')
+const low=story('DE','Example Bank','Example Bank lost €12 million in a cyberattack. It says customer deposits were unaffected.')
+const {text,cover}=singleReport(french)
+assert.match(text,/^🚨 BREAKING: FRENCH POLICE ESTIMATE NEARLY €100 MILLION.* 🚨\n\n🇫🇷 HACKERS TARGETED THE BANK'S OWN ACCOUNTS\.\n\nPolice reported/)
+assert.equal(cover.amount,'€100M')
+assert.equal(cover.qualifier,'NEARLY')
+assert.equal(cover.institution,'Crédit Mutuel Arkéa')
+const grouped=roundup([low,cy,french],now)
+assert.deepEqual(grouped.art.cover,cover)
+assert.deepEqual(grouped.art.codes,['FR'])
+assert.ok(grouped.text.includes('Example Bank lost €12 million')&&grouped.text.includes('Bank of Cyprus')&&grouped.text.includes(cover.middle))
+const noAmount=singleReport(cy)
+assert.equal(noAmount.cover.amount,'')
+assert.equal(noAmount.cover.event,'WEB BANKING SUSPENDED')
+assert.match(noAmount.text,/OVER SUSPECTED CYBERATTACK 🚨\n\n🇨🇾 JOEY AND INSURANCE APPS ALSO SUSPENDED\./)
+const wasm=await WebAssembly.compile(readFileSync('node_modules/@resvg/resvg-wasm/index_bg.wasm'))
+for(const input of [cy,french,low]){
+ const {text,cover}=singleReport(input)
+ const graphic=storyArt(input.item,text,cover)
+ const svg=leadCard(cover,graphic.stamp)
+ assert.doesNotMatch(svg,/undefined|NaN|FINANCIAL REPORT|30 MINUTES|UNCONFIRMED/)
+ const image=Buffer.from(await renderImage(wasm,graphic))
+ assert.deepEqual([image.readUInt32BE(16),image.readUInt32BE(20)],[1600,800])
+}
+for(const sample of ['€100 million','USD 86,000,000','₹13.96 crore','604,000 USDC','80%','12,456 customers','50 Chinese payment companies','13 branches','379 senders and 360 recipients'])assert.ok(hasFigure(sample),sample)
+for(const sample of ['12:30 UTC · 2026-12-27','Dec 27','ID 435457','Bank 3','https://example.org/100accounts','Transfer delays reported.'])assert.equal(hasFigure(sample),false,sample)
+assert.ok(formatDraft({label:'alert',reason:'summary',text:'The bank reported a loss of $12 million in the cyberattack.'}))
+assert.equal(formatDraft({label:'alert',reason:'summary',text:'The bank mentioned $TOKEN in its report on the incident.'}),null)
+assert.equal(figureAlert({...french.item,stamp:now-3600000},now),false)
+assert.equal(figureAlert({...low.item,kind:'verified',loss:'EUR 86,000,000'},now),true)
+assert.equal(figureAlert({...cy.item,kind:'verified',customers:2200},now),true)
+assert.equal(figureAlert({...low.item,plain:'The bank denied the claim of a €12M loss.'},now),false)
+const db=new DatabaseSync(':memory:')
+const sql={exec(q,...args){if(q.includes(';'))return db.exec(q);const rows=db.prepare(q).all(...args);return {toArray:()=>rows}}}
+initPublication(sql)
+const web={...low.item,kind:'verified',incident:'case:test',source:'https://example.org/link',loss:'EUR 12,000,000'}
+const [ranked]=await rankNews({sql,env:{AI:{run:async()=>({response:'[35]'})}}},[web],now)
+assert.equal(ranked.score,35)
+assert.equal(ranked.urgent,true)
+assert.equal(ranked.urgentFigure,true)
+db.close()
+console.log('Wide news artwork, selected story, linked lead, formatted captions and immediate figure eligibility passed.')
+
+// Scope and principal must match. Never link to a source/status input,
+// a failed or uncertain attempt, or the latest repeat of an estimate.
+{
+ const {figureFacts,estimateFor,storeEstimate}=await import('./x-estimates.mjs')
+ const receipts=new DatabaseSync(':memory:')
+ const sql={exec(q,...args){if(q.includes(';'))return receipts.exec(q);const rows=receipts.prepare(q).all(...args);return {toArray:()=>rows}}}
+ initPublication(sql)
+ const loss='Crédit Mutuel Arkéa reportedly lost nearly €100 million in a cyberattack.'
+ const final='Crédit Mutuel Arkéa confirms a €98 million loss in the cyberattack.'
+ const follow={phase:'scope',incident:'new',source:'post:125',stamp:now}
+ const find=copy=>estimateFor(sql,figureFacts(follow,copy),follow,now)
+ const save=(id,stamp,remote,state,body=loss)=>{
+  const item={phase:'incident',source:'post:'+id,incident:'social:'+id,stamp}
+  sql.exec('INSERT INTO news_x(incident,source,state,remote,attempted) VALUES(?,?,?,?,?)',item.incident,item.source,state,remote,stamp)
+  storeEstimate(sql,figureFacts(item,body),item)
+ }
+ save('1',now-30000,'10','uncertain')
+ save('2',now-20000,null,'sent')
+ save('3',now-19000,'https://example.org','sent')
+ assert.equal(find(final),undefined)
+ save('4',now-18000,'9001','sent')
+ save('5',now-14000,'9002','sent')
+ assert.equal(find(final).remote,'9001')
+ assert.equal(find(final.replace('98','100')).remote,'9001')
+ for(const other of [final.replace('€','£'),final.replace('Crédit Mutuel Arkéa','Saraswat Bank'),final.replace('the cyberattack','a separate cyberattack'),loss,final.replace('confirms','estimates'),final.replace('confirms','denies'),final.replace('loss','refund')])assert.equal(find(other),undefined,other)
+ const revised='Saraswat Bank confirms the data breach affected 12,652 customers.'
+ save('6',now-28000,'9010','sent','Saraswat Bank estimates the data breach affected about 12,000 customers.')
+ assert.equal(find(revised).remote,'9010')
+ assert.equal(find(revised.replace('customers','records')),undefined)
+ const link='https://example.org/news/revised-scope'
+ const input=story('IN','Saraswat Bank',revised)
+ const confirmed=singleReport({...input,item:{...input.item,source:link,estimateRemote:'9010'}})
+ assert.ok(confirmed.text.includes(link))
+ assert.ok(confirmed.text.endsWith('https://x.com/Bankruptexe/status/9010'))
+ assert.equal(confirmed.cover.source,'example.org')
+ receipts.close()
+}
+console.log('First sent receipt, currency and metric matching, failed receipts and source preservation passed.')

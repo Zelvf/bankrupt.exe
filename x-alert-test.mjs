@@ -24,7 +24,7 @@ const mp4=new Uint8Array(520000)
 mp4.set(new TextEncoder().encode('ftyp'),4)
 const realFetch=globalThis.fetch,realNow=Date.now
 
-async function exercise(overrides,check,{failures=0,uncertain=false,earlierLead=false,rollback=false,priorTopic}={}){
+async function exercise(overrides,check,{failures=0,uncertain=false,earlierLead=false,rollback=false,figures=false,priorTopic}={}){
  const db=new DatabaseSync(':memory:'),data=new Map()
  const one=(q,...args)=>db.prepare(q).get(...args)
  const sql={exec(q,...args){
@@ -63,6 +63,9 @@ async function exercise(overrides,check,{failures=0,uncertain=false,earlierLead=
    case 'https://api.x.com/2/oauth2/token':
     return Response.json({access_token:'test',refresh_token:'test',expires_in:86400,scope:'tweet.read tweet.write users.read media offline.access'})
    case 'https://api.x.com/2/users/me':return Response.json({data:{id:'1234',username:'Bankruptexe'}})
+   case 'https://api.x.com/2/media/upload':
+    assert.ok(figures)
+    return Response.json({data:{id:'785'}})
    case 'https://api.x.com/2/media/upload/initialize':
     uploads.push(JSON.parse(options.body))
     return Response.json({data:{id:'784'}})
@@ -85,6 +88,7 @@ async function exercise(overrides,check,{failures=0,uncertain=false,earlierLead=
   assert(await complete(desk,data.get('x:pending').state,'mock'))
   assert((await controlPublication(desk,true,enabled)).enabled)
   clock=now
+  if(figures)sql.exec('UPDATE wire_health SET started=?',enabled)
   // The normal calendar, one-hour film limit and even the one-minute spacing are closed.
   for(const [id,age] of [['film1',2*hour],['film2',hour/2],['standard',5000]]){
    sql.exec("INSERT INTO news_x(incident,source,digest,attempted,state,remote) VALUES(?,?,?,?,'sent',?)",id,id,id,now-age,id)
@@ -111,7 +115,9 @@ async function exercise(overrides,check,{failures=0,uncertain=false,earlierLead=
   const top=frontPage(desk.snapshotData(),updatesForNews(sql,now),now)
   assert.equal(top.length,5)
   assert(!top.some(row=>[row,...row.also||[]].some(source=>source.link.endsWith('/'+post))))
-  const dispatch=()=>dispatchNews(desk,clock)
+  const graphics=[]
+  const render=async d=>{graphics.push(d);return new Uint8Array([137,80,78,71])}
+  const dispatch=()=>dispatchNews(desk,clock,figures?render:undefined,figures)
   const mockPlan=async()=>({motion:[],usage:[1,1]})
   const tick=async()=>{
    clock+=60000
@@ -138,9 +144,9 @@ async function exercise(overrides,check,{failures=0,uncertain=false,earlierLead=
    db.exec('ROLLBACK TO partial; RELEASE partial')
   }
   await Promise.all([dispatch(),dispatch()])
-  assert.deepEqual(sent,[],'No text or image post may precede the video')
-  assert.equal(one("SELECT count(*) n FROM news_x WHERE incident LIKE 'social:%'").n,movie()?1:0)
-  await check({one,starts,sent,uploads,dispatch,deliver,withdraw,tick,movie,receipt,wire})
+  if(!figures)assert.deepEqual(sent,[],'No text or image post may precede the video')
+  assert.equal(one("SELECT count(*) n FROM news_x WHERE incident LIKE 'social:%'").n,movie()||figures?1:0)
+  await check({one,graphics,starts,sent,uploads,dispatch,deliver,withdraw,tick,movie,receipt,wire})
   assert.deepEqual(unexpected,[])
  }finally{
   globalThis.fetch=realFetch
@@ -207,7 +213,7 @@ await exercise({byline:'BSCNews',bank:'Central Bank of India',sector:undefined,l
  const {starts,sent,tick}=test
  await tick();await tick()
  assertVideo(test)
- assert.equal(sent[0].body.text,'🚨 BREAKING: ARRESTS REPORTED IN INDIA\n\n🇮🇳 '+arrests)
+ assert.equal(sent[0].body.text,'🚨 BREAKING: ARRESTS REPORTED IN INDIA 🚨\n\n🇮🇳 FIVE MORE ARRESTS REPORTED.\n\n'+arrests)
  const {landscape,scenes,iso}=starts[0].body
  assert.equal(iso,'IN')
  assert.equal(landscape,true)
@@ -331,3 +337,57 @@ for(const override of [{reporter:'MyMaybank'},{bank:'Maybank',authorType:'busine
  await exercise({...notice,...override},async test=>assert.equal(test.movie(),undefined))
 }
 console.log('Urgent video alerts passed with offline SQLite, Studio and X mocks.')
+
+// A reviewed figure gets its own card even with a full slot and a post five
+// seconds ago. The same-second arrival of a second story is independent.
+const numeric={byline:'BSCNews',original:false,copy:{label:'alert',reason:'attribution',
+ text:'A French payment firm reportedly lost nearly €100 million in a cyberattack.'}}
+await exercise(numeric,async({sent,starts,graphics,one,deliver,dispatch})=>{
+ assert.equal(starts.length,0)
+ assert.equal(sent.length,1)
+ assert.equal(graphics[0].cover.amount,'€100M')
+ assert.equal(graphics[0].cover.qualifier,'NEARLY')
+ assert.deepEqual(sent[0].body.media,{media_ids:['785']})
+ assert.equal(one('SELECT count(*) n FROM x_extras').n,1)
+ for(const [id,text] of [
+  ['771','A Brazilian payment processor reportedly suffered a data breach affecting 12,456 customers.'],
+  ['772','An Indian bank reportedly cut its daily transfer limit by 80%.']]){
+  deliver({...original,...numeric,gid:id,post:id,copy:{...numeric.copy,text}})
+ }
+ await dispatch()
+ await dispatch()
+ assert.equal(sent.length,3)
+ assert.equal(graphics.length,3)
+ assert.equal(one('SELECT count(*) n FROM x_extras').n,3)
+ for(const post of sent)assert.match(post.body.text,/^🚨 BREAKING: [^\n]+ 🚨\n\n[^\n]+\n\n/)
+},{figures:true})
+console.log('Immediate figure cards, full slots, concurrent checks and duplicate suppression passed.')
+
+// Use the public receipt of the first estimate, even when the final number
+// changes, and even when the confirmation goes through the video outbox.
+const estimate={...numeric,copy:{...numeric.copy,text:'Crédit Mutuel Arkéa reportedly lost nearly €100 million in a cyberattack.'}}
+for(const video of [false,true]){
+ await exercise(estimate,async({sent,deliver,dispatch,tick,one,graphics})=>{
+  assert.equal(sent.length,1)
+  assert.doesNotMatch(sent[0].body.text,/https:\/\/x\.com/)
+  const follow={...original,...numeric,gid:'779',post:'779',published:now-1000,seen:now,original:video,
+   copy:{label:'update',reason:'change',text:'Crédit Mutuel Arkéa reportedly confirms losses of €98 million in the cyberattack.'}}
+  deliver(follow)
+  await dispatch()
+  if(video){await tick();await tick()}
+  assert.equal(sent.length,2)
+  const {text,media}=sent[1].body
+  assert.match(text,/Earlier estimate ↓\nhttps:\/\/x\.com\/Bankruptexe\/status\/901$/)
+  assert.match(text,/€98 million/i)
+  assert.doesNotMatch(text,/100 million|2136852555804348517/)
+  assert.ok(Array.from(text.replace(/https?:\/\/\S+/g,'x'.repeat(23))).reduce((n,c)=>n+(c.codePointAt(0)<=4351?1:2),0)<=280)
+  assert.equal(media.media_ids[0],video?'784':'785')
+  if(!video)assert.equal(graphics[1].cover.amount,'€98M')
+  assert.equal(one('SELECT confirmation FROM x_estimates WHERE incident=?',incident).confirmation,'social:779')
+  deliver({...follow,gid:'780',post:'780',copy:{...follow.copy,text:'Crédit Mutuel Arkéa confirms it lost €98 million in the cyberattack, according to a report.'}})
+  await dispatch()
+  if(video){await tick();await tick()}
+  assert.equal(sent.length,2)
+ },{figures:true})
+}
+console.log('First estimate backlinks passed for both image and video confirmations.')

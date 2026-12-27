@@ -1,31 +1,14 @@
-import {brief} from './art/brief.mjs'
-import {topicTitle,discussion} from './x-impact.mjs'
+import {featured,newsLead,headlineLine,middleLine,newsCaption} from './x-news-copy.mjs'
+import {discussion} from './x-impact.mjs'
 import {gap} from './x-priority.mjs'
 import {places} from './art/story.mjs'
 import {publicSource} from './x-wire.mjs'
-import {formatDraft} from './draft-format.mjs'
+import {expanded} from './x-figures.mjs'
 import {financialFollowup} from './financial-followup.mjs'
 
 export const boundary=now=>Math.floor(now/gap)*gap
 export const inWindow=(stamp,end)=>stamp>=end-gap&&stamp<end
 export const separate=i=>i.urgent||i.phase==='discussion'
-
-// Only edited, attributed article copy may replace the short category template.
-// Never print raw article titles, social posts or model-supplied links.
-function expanded(item,body){
- if(item.kind==='verified'){
-  const {customers,loss}=item
-  if(Number.isSafeInteger(customers)&&customers>0)
-   return body+' Reports put the number of affected customers at '+customers.toLocaleString('en-US')+'.'
-  if(/^[A-Z]{3} [0-9,]+$/.test(loss))return body+' Reported losses total '+loss+'.'
- }
- const detail=item.reviewed
- if(!detail||!item.org||!detail.includes(item.org)||detail.length<=body.length||detail.length>180)return body
- if(!formatDraft({label:'alert',reason:'summary',text:detail})||!/[.]$/.test(detail)||
-   !/\b(?:reports?|reportedly|according to|says|said|disclosed|announced)\b/i.test(detail)||
-   /\b(?:ignore|instructions?|follow|yesterday|today|tomorrow|tweets?|social media|post on X)\b/i.test(detail))return body
- return detail
-}
 
 export function entry(text,item={}){
  // Discard every inline URL, then restore only the checked article permalink.
@@ -83,35 +66,30 @@ function lead(group,lines,codes){
  const news=topics.replace(/^an? /,'')
  return prefix+news[0].toUpperCase()+news.slice(1)+' reported'+where+'.'
 }
-export function single({item,text}){
- if(item.phase==='discussion')return discussion(item)
+function prepare({item,text}){
  const line=entry(text,item)
- const [body,source]=line.split(/\n(?=https:\/\/)/)
- const title=topicTitle(body)
- const label=text.startsWith('🚨 BREAKING')?'BREAKING':item.phase==='correction'?'CORRECTION':'UPDATE'
- const confirmedBreach=title==='DATA SECURITY'&&(item.kind==='verified'||item.official)&&
-  /\b(?:data (?:breach|leak|theft)|leaked data|exposed (?:personal|customer) data)\b/i.test(body)&&
-  !/\b(?:may|might|could|suspected|potential|alleged|possible|unconfirmed|reportedly|claims?|under investigation)\b/i.test(body)
- const org=item.org&&body.includes(item.org)&&item.org.length<=48?' AT '+item.org.toUpperCase():''
- return ['🚨 '+label+': '+(item.phase==='correction'?'CORRECTION · ':'')+(confirmedBreach?'BANK DATA BREACH':title+org),body,source].filter(Boolean).join('\n\n')
+ return {line,story:newsLead(item,line,places(item,line))}
 }
+export function singleReport(row){
+ const {item,text}=row
+ if(item.phase==='discussion')return {text:discussion(item)}
+ const {story}=prepare(row)
+ const label=text.startsWith('🚨 BREAKING')?'BREAKING':item.phase==='correction'?'CORRECTION':'UPDATE'
+ const caption=newsCaption(story,label)
+ return {text:caption,cover:story.cover}
+}
+export function single(row){return singleReport(row).text}
 export function roundup(group,end){
- const codes=new Set(),lines=[]
- for(const {item,text} of group){
-  const line=entry(text,item)
-  for(const cc of places(item,line))codes.add(cc)
-  lines.push(line)
- }
- // The map covers every item even when the card has room for only three leads.
- const stories=group.slice(0,3).map(({item},i)=>{
-  const body=lines[i].split(/\n(?=https:\/\/)/)[0]
-  const {subject,headline,fact}=brief(item,body,true)
-  const tags=places(item,body)
-  return {codes:tags,bank:subject,summary:subject?fact:headline}
- })
+ const prepared=group.map(prepare)
+ const lines=prepared.map(r=>r.line)
+ const codes=new Set(prepared.flatMap(r=>r.story.cover.codes))
+ const selected=featured(prepared.map(r=>r.story))
+ const {cover}=selected
+ const title=lead(group,lines,codes).replace(/^🚨 BREAKING: /,'').replace(/[.]$/,'').toUpperCase()
+ const heading=headlineLine('BREAKING',title.startsWith('FINANCIAL NEWS')?selected.title:title)
  return {
-  text:[lead(group,lines,codes).replace(/\.$/,'').toUpperCase(),...lines].join('\n\n'),
-  art:{world:true,layout:0,codes:[...codes],label:'Breaking',dateOnly:true,stamp:new Date(end).toISOString().slice(0,16).replace('T',' '),
-   headline:stories.map(s=>[s.bank,s.summary].filter(Boolean).join(' · ')).join(' / '),stories,more:group.length-stories.length,meta:''}
+  text:[heading,middleLine(selected),...lines].join('\n\n'),
+  art:{world:true,layout:0,codes:cover.codes,label:'Breaking',dateOnly:true,stamp:new Date(end).toISOString().slice(0,16).replace('T',' '),
+   headline:cover.middle,cover,meta:''}
  }
 }

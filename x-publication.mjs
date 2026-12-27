@@ -1,5 +1,7 @@
+import {figureFacts,initEstimates,estimateFor,storeEstimate} from './x-estimates.mjs'
+import {hasFigure} from './x-figures.mjs'
 import {initKratos,kratosStatus} from './kratos-rank.mjs'
-import {boundary,inWindow,roundup,single,separate} from './x-roundup.mjs'
+import {boundary,inWindow,entry,roundup,singleReport,separate} from './x-roundup.mjs'
 import {selective,available,rankNews,headline,gap,thresholds} from './x-priority.mjs'
 import {storyArt} from './art/story.mjs'
 import {initDiscussions,discussionStatus,discussionCandidates,quietPollCandidates,quietPollReady,quietPollSent} from './discussions.mjs'
@@ -21,6 +23,7 @@ const one=(sql,q,...args)=>sql.exec(q,...args).toArray()[0]
 const attemptLimit=env=>env?.X_PUBLICATION_ONGOING==='Bankruptexe:ongoing'?null:100
 const labels=new Map([['Intrusion','a cyber intrusion'],['Data breach','a data breach'],['Data theft','data theft'],['Ransomware','a ransomware attack'],['Disruption','a cyberattack that disrupted services']])
 export function initPublication(sql){
+ initEstimates(sql)
  initKratos(sql)
  initFilm(sql)
  initDiscussions(sql)
@@ -28,6 +31,7 @@ export function initPublication(sql){
   incident TEXT PRIMARY KEY, source TEXT UNIQUE, digest TEXT UNIQUE,
   plain TEXT, original TEXT, attempted INTEGER, state TEXT, remote TEXT);
   CREATE INDEX IF NOT EXISTS news_x_time ON news_x(attempted);
+  CREATE TABLE IF NOT EXISTS x_figure_wake(id INTEGER PRIMARY KEY CHECK(id=1));
   CREATE TABLE IF NOT EXISTS x_extras(incident TEXT PRIMARY KEY);
   CREATE TABLE IF NOT EXISTS x_members(incident TEXT PRIMARY KEY,lead TEXT);
   CREATE INDEX IF NOT EXISTS x_member_lead ON x_members(lead);
@@ -64,7 +68,7 @@ export function publicationStatus(sql,env){
  const exhausted=maxAttempts!==null&&stats.attempts-polls>=maxAttempts
  const earlyArticles=one(sql,`SELECT count(*) attempted,coalesce(sum(state='sent'),0) sent
   FROM news_x WHERE incident LIKE 'article:%'`)
- return {policy:selective(env)?{ranking,immediate:{trustedOriginals:true,spacingMinutes:0,minimumScore:null,videoOnly:true,format:"16:9"},kratos:kratosStatus(sql),roundupFormat:"global-breaking",impactQuestions:false,newsSlots:["00","30"],dailyUsesSlot:true,extrasUseSlot:false,roundupMinutes:30,quietMinimum:thresholds.at(-1),quietThresholds:thresholds,quietArchive:false,quietDiscussion:false,quietFallback:"skip",pollAfterEmptySlots:2,recapMinimum:85,images:"world-map",spacingMinutes:0,fixedSlots:true,incidentVideos:2,recaps:1,ai:!!env.AI}:null,discussions:discussionStatus(sql,env,!!s?.enabled&&!exhausted),check,slot,byKind,earlyArticles,daily:dailyStatus(sql,env||{}),movies:movieStatus(sql,env),unlimited:maxAttempts===null,enabled:!!s?.enabled&&!exhausted,since:s?.since||null,reason:exhausted?'Existing credit allowance reached':s?.reason||null,...stats,polls,limit:maxAttempts,last:last||null}
+ return {policy:selective(env)?{ranking,figureAlerts:{estimateLinks:true,minimumScore:null,spacingMinutes:0,usesSlot:false},immediate:{trustedOriginals:true,spacingMinutes:0,minimumScore:null,videoOnly:true,format:"16:9"},kratos:kratosStatus(sql),roundupFormat:"headline-impact-details",impactQuestions:false,newsSlots:["00","30"],dailyUsesSlot:true,extrasUseSlot:false,roundupMinutes:30,quietMinimum:thresholds.at(-1),quietThresholds:thresholds,quietArchive:false,quietDiscussion:false,quietFallback:"skip",pollAfterEmptySlots:2,recapMinimum:85,images:"lead-story-wide-v4",spacingMinutes:0,fixedSlots:true,incidentVideos:2,recaps:1,ai:!!env.AI}:null,discussions:discussionStatus(sql,env,!!s?.enabled&&!exhausted),check,slot,byKind,earlyArticles,daily:dailyStatus(sql,env||{}),movies:movieStatus(sql,env),unlimited:maxAttempts===null,enabled:!!s?.enabled&&!exhausted,since:s?.since||null,reason:exhausted?'Existing credit allowance reached':s?.reason||null,...stats,polls,limit:maxAttempts,last:last||null}
 }
 export async function controlPublication(desk,enable,now=Date.now()){
  const {sql}=desk
@@ -141,7 +145,7 @@ function publisherClaim(desk,config,now,curated,index){
    const ready=[]
    for(const item of candidates){
     if(item.phase==='history'||(item.phase==='discussion'&&!item.poll))continue
-    if(curated&&!item.urgentVideo&&item.score<thresholds[0]&&item.phase!=='discussion'){
+    if(curated&&!item.urgentVideo&&!item.urgentFigure&&item.score<thresholds[0]&&item.phase!=='discussion'){
      if((!external(item.source)&&!item.official)||!['incident','service','scope','restored'].includes(item.phase))continue
      item.quiet=true
     }
@@ -150,12 +154,21 @@ function publisherClaim(desk,config,now,curated,index){
      // while the source is still fresh. Normal windows never backfill.
      if(item.stamp<now-HOUR||!inWindow(item.stamp,end-gap)||!quietPollSent(sql,end-gap))continue
     }
-    if(curated&&!item.poll&&!item.urgentVideo&&item.phase!=='outlook'&&!available(sql,now,item.urgent))continue
+    if(curated&&!item.poll&&!item.urgentVideo&&!item.urgentFigure&&item.phase!=='outlook'&&!available(sql,now,item.urgent))continue
     const interval=curated&&!item.urgent?gap:60000
     if(postReference.test(item.plain)||resurfaced(item.plain,now))continue
     const text=bankPost(curated?headline(item,now):item.text,{cc:item.cc||item.art?.codes?.[0],bank:item.bank,index})
     if(!item.urgentVideo&&Array.from(text.replace(/https?:\/\/\S+/g,'x'.repeat(23))).reduce((n,c)=>n+(c.codePointAt(0)<=4351?1:2),0)>280)continue
-    const topic=publicationTopic(item.plain,{bank:item.bank||item.subject,phase:item.phase})
+    let topic=publicationTopic(item.plain,{bank:item.bank||item.subject,phase:item.phase})
+    const facts=curated&&(item.urgentFigure||item.urgentVideo)?figureFacts(item,entry(text,item)):null
+    const original=estimateFor(sql,facts,item,now)
+    if(original?.used)continue
+    if(original){
+     // A first confirmation is a separate development. Repeats have
+     // the same receipt key even if the reporter or wording changes.
+     item.estimateRemote=original.remote
+     topic=item.subject=facts.org+':confirmation-'+original.remote+'-'+original.units.join('-')
+    }
     // Separate legal and asset-recovery developments even when an earlier
     // update used the same institution and phase. Repeats keep one topic.
     if(/:(?:arrest|charges|freeze)$/.test(topic))item.subject=topic
@@ -172,7 +185,7 @@ function publisherClaim(desk,config,now,curated,index){
      if(core&&headlines.has(core))continue
     }
     if(covered(sql,topic,now))continue
-    ready.push({item,text,interval,tokens,window,topic})
+    ready.push({item,text,interval,tokens,window,topic,facts,original})
    }
    // Compute every digest before the transaction. Claims and topic records are synchronous.
    await Promise.all(ready.map(async row=>{
@@ -197,8 +210,16 @@ function publisherClaim(desk,config,now,curated,index){
     if(item.emptyEnd!==undefined&&!quietPollReady(sql,config.since,item.emptyEnd))continue
     if(item.urgentVideo){
      if(!currentOriginal(sql,item))continue
-    }else if(!group.length&&curated&&!item.poll&&item.phase!=='outlook'&&!available(sql,now,item.urgent))continue
+    }else if(item.urgentFigure&&item.kind==='social'){
+     // A correction or withdrawal may have arrived during the awaits above.
+     if(one(sql,'SELECT 1 FROM kratos_mentions WHERE (root=? OR post=?) AND (post<>? OR published=0 OR gid<>?)',
+      item.source.slice(5),item.source.slice(5),item.source.slice(5),item.kratosGroup))continue
+    }else if(!item.urgentFigure&&!group.length&&curated&&!item.poll&&item.phase!=='outlook'&&!available(sql,now,item.urgent))continue
     if(covered(sql,topic,now))continue
+    if(row.original){
+     const current=estimateFor(sql,row.facts,item,now)
+     if(!current||current.used||current.remote!==row.original.remote)continue
+    }
     const claim=one(sql,`INSERT OR IGNORE INTO news_x
      SELECT ?,?,?,?,?,?,'uncertain',NULL WHERE EXISTS(SELECT 1 FROM news_x_setting WHERE enabled=1 AND owner=? AND since=?)
      AND (? IS NULL OR (SELECT count(*) FROM news_x WHERE incident NOT IN (SELECT incident FROM x_members) AND coalesce(source,'') NOT LIKE 'discussion:poll:%')<?)
@@ -212,6 +233,7 @@ function publisherClaim(desk,config,now,curated,index){
     if(item.urgent&&!item.urgentVideo)sql.exec('INSERT INTO x_extras VALUES(?)',item.incident)
     recordStory(sql,'event:'+item.incident,topic,now)
     remember(sql,item,now)
+    storeEstimate(sql,row.facts,item,row.original)
     if(group.length)sql.exec('INSERT INTO x_members VALUES(?,?)',item.incident,group[0].item.incident)
     // A mandatory video and its receipt are a single durable claim. Roll
     // both back on failure, never allow the image/text path to take it.
@@ -259,12 +281,13 @@ export async function dispatchImmediate(desk,now=Date.now()){
   return queued
  }finally{desk.claimingAlerts=false}
 }
-export async function dispatchNews(desk,now=Date.now(),render){
- if(!configured(desk.env)||desk.postingNews)return
+export async function dispatchNews(desk,now=Date.now(),render,figuresOnly=false){
+ const lock=figuresOnly?'postingFigures':'postingNews'
+ if(!configured(desk.env)||desk[lock]||figuresOnly&&!selective(desk.env))return
  const {sql}=desk,curated=selective(desk.env)
  const config=settings(sql)
  if(!config?.enabled||!config.owner)return
- desk.postingNews=true
+ desk[lock]=true
  try{
   checkLegacyRequest(sql)
   const start=one(sql,'UPDATE wire_health SET started=CASE WHEN started=0 THEN ? ELSE started END WHERE id=1 RETURNING started',now).started
@@ -276,7 +299,7 @@ export async function dispatchNews(desk,now=Date.now(),render){
   if(curated)try{await dispatchImmediate(desk,now)}catch{console.warn('Priority video claim deferred')}
   if(!curated&&total.last>now-60000)return mark('Spacing posts')
   await resolveAuthors(desk,now)
-  const pending=sql.exec(`SELECT c.* FROM v_cases c WHERE c.created>=? AND c.notice IS NOT NULL
+  const pending=figuresOnly?[]:sql.exec(`SELECT c.* FROM v_cases c WHERE c.created>=? AND c.notice IS NOT NULL
    AND NOT EXISTS(SELECT 1 FROM news_x x WHERE x.incident=c.id) ORDER BY c.created`,Math.max(config.since,now-DAY)).toArray()
   const events=new Map((desk.snapshotData()?.events||[]).map(r=>[r.id,r]))
   const choices=[]
@@ -289,9 +312,11 @@ export async function dispatchNews(desk,now=Date.now(),render){
      org:event.org,customers:event.customers,loss:event.loss,reviewed:signal?.tweet?.replace(/^🚨 (?:BREAKING|ALERT|UPDATE)\s+/u,''),evidence:signal?.article?.title?.slice(0,200)})
    }
   }
-  choices.push(...moreCandidates(sql,config.since,now,Math.max(config.since,start)))
+  const more=moreCandidates(sql,config.since,now,Math.max(config.since,start))
+  choices.push(...(figuresOnly?more.filter(i=>i.kind==='social'&&hasFigure(i.plain)):more))
+  if(figuresOnly&&!choices.length)return
   count=choices.length
-  const menu=choices.length?videoMenu(desk,now):null
+  const menu=!figuresOnly&&choices.length?videoMenu(desk,now):null
   if(menu?.length)prioritizeFilms(choices,menu)
   // If both sources are waiting, give the original article the slot
   // of the social lead. Do not delay social reporting to wait for news.
@@ -312,12 +337,13 @@ export async function dispatchNews(desk,now=Date.now(),render){
    const {item,hashes}=group[0]
    const discussion=item.phase==='discussion'
    const digest=group.length>1?roundup(group,end):null
-   const text=digest?.text||(curated?single(group[0]):group[0].text)
+   const report=digest||(curated?singleReport(group[0]):group[0])
+   const text=report.text
    const kind=digest?'roundup ('+group.length+')':(item.quiet?'quiet ':'')+item.kind
    // Cached prompts from earlier deployments can still contain a heading or artwork.
    // Never send them through either media path, even on restart.
    if(curated&&!discussion){
-    item.art=digest?.art||storyArt(item,text)
+    item.art=digest?.art||storyArt(item,text,report.cover)
     item.caption=text
    }
    if(!discussion&&!digest&&(!curated||(!item.urgent&&item.score>=85&&['incident','service'].includes(item.phase)))&&reserveFilm(desk,item,menu,now,config.since))return mark('Video queued')
@@ -363,6 +389,14 @@ export async function dispatchNews(desk,now=Date.now(),render){
     if(poll.length){await send(poll);extra=true}
    }catch{console.warn('Poll unavailable. News publishing continues.')}
   }
+  // A burst can carry multiple unrelated stories. Each gets its own
+  // atomic receipt and attachment, without waiting for the next cron tick.
+  if(curated)for(const item of ranked){
+   if(!item.urgentFigure||item.urgentVideo)continue
+   const immediate=await claim([item])
+   if(immediate.length){await send(immediate);extra=true}
+  }
+  if(figuresOnly)return
   await tryPoll(discussionCandidates)
   if(!curated){
    const group=await claim(ranked)
@@ -372,7 +406,7 @@ export async function dispatchNews(desk,now=Date.now(),render){
   }
   // Mandatory originals can only use the immediate video handler. Send
   // independent editorial material separately, even at a report boundary.
-  const standard=ranked.filter(i=>!i.urgentVideo&&i.phase!=='discussion')
+  const standard=ranked.filter(i=>!i.urgentFigure&&!i.urgentVideo&&i.phase!=='discussion')
   for(const item of standard.filter(i=>i.urgent||i.phase==='outlook')){
    const separatePost=await claim([item])
    if(separatePost.length){await send(separatePost);extra=true;break}
@@ -390,5 +424,5 @@ export async function dispatchNews(desk,now=Date.now(),render){
   // Only adjacent empty checks can trigger a poll. No monitoring updates.
   if(complete&&available(sql,now))await tryPoll(quietPollCandidates)
   if(!extra)mark(complete?'No qualifying news · skipped':'Waiting for next report slot')
- }finally{desk.postingNews=false}
+ }finally{desk[lock]=false}
 }

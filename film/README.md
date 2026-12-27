@@ -4,6 +4,10 @@ The private Kratos relay wakes the Desk immediately for fresh, reviewed original
 
 A single active studio render finishes before another starts. Priority videos go first among waiting jobs. The Desk polls every three seconds while priority work is pending, and the minute cron provides recovery. Each report gets up to three preparation attempts. The publisher rechecks the source, original publication time and owner immediately before posting. Withdrawal or a superseding edit cancels the stale job. An uncertain X submission stays locked. Check the latest priority job under automatic.movies.urgent.
 
+Reviewed stories carrying a financial amount, percentage or impact count can run immediately with a wide map card. Trusted originals that qualify for video keep the priority video path. Estimates remain attributed. Within the 14-day story window, a matching first confirmation links to the original Bankruptexe receipt. Only a sent post with a recorded X ID can supply that link. Source posts and pending submissions never supply it.
+
+The daily brief opens in 1920 × 1080 with the chosen story's map, impact line and amount where available. The remaining eligible reports play in sequence.
+
 Regular standalone incident videos require a score of 85 or higher and a place among the first five grouped home-page stories. They use up to two slots per Lagos calendar day, at least an hour apart. Videos replace their corresponding posts. The website feed is independent.
 
 Regular X posts have one slot per half hour, starting at :00 and :30 UTC. For videos, the reservation time determines the slot. Multiple stories can share a map and a single X receipt. Source and topic deduplication apply to each story. News and recaps use factual captions without engagement questions. One five-day poll runs at 09:15 Lagos time. An additional five-day poll runs after each pair of consecutive empty half-hours. Empty checks generate no news posts or images. Polls, urgent alerts and weekly recaps have their own slots.

@@ -1,3 +1,5 @@
+import {expanded} from '../x-figures.mjs'
+import {featured,newsLead,middleLine} from '../x-news-copy.mjs'
 import {screenText} from './alerts.mjs'
 import {editionClock} from './timing.mjs'
 import {topicTitle} from '../x-impact.mjs'
@@ -27,12 +29,13 @@ export function initDaily(sql){
 export function remember(sql,item,now){
  if(!item||!['verified','update','article','breaking','social'].includes(item.kind)||item.phase==='outlook')return
  const early=item.kind==='social'||item.plain.includes('EARLY REPORT')
- const text=item.plain.replace(/^🚨 UPDATE [^\n]*\n/,'').replace(/^🚨\s*(?:EARLY REPORT|BREAKING|UPDATE|ALERT)?\s*/,'')
+ const base=item.plain.replace(/^🚨 UPDATE [^\n]*\n/,'').replace(/^🚨\s*(?:EARLY REPORT|BREAKING|UPDATE|ALERT)?\s*/,'')
    .replace(/\p{Regional_Indicator}/gu,'').replace(/\s+/g,' ').trim()
+ const text=expanded(item,base)
  if(!text||text.length>300||postReference.test(text)||/https?:|@|[<>]/i.test(text))return
  const cc=Object.keys(countries).find(k=>flag(k)&&item.plain.includes(flag(k)))||item.cc||countryCodes(text,item.art?.codes?.[0])[0]
  const key=publicationTopic(text,{bank:item.bank||item.subject,phase:item.phase})||item.subject+':'+item.phase
- sql.exec('INSERT OR IGNORE INTO daily_copy VALUES(?,?,?)',item.incident,now,JSON.stringify({text,cc,early,key,score:item.score}))
+ sql.exec('INSERT OR IGNORE INTO daily_copy VALUES(?,?,?)',item.incident,now,JSON.stringify({text,cc,early,key,score:item.score,confirmation:item.estimateRemote?true:undefined}))
 }
 function bootstrap(sql,now){
  const start=midnight(now)
@@ -51,7 +54,7 @@ export function dailyStatus(sql,env,now=Date.now()){
  const recent=one(sql,`SELECT n.incident,n.state,n.remote,m.progress,m.reason FROM news_x n
   LEFT JOIN hourly_movies m USING(incident) WHERE n.incident LIKE 'recap:%' AND n.incident NOT LIKE 'recap:week:%' ORDER BY n.attempted DESC LIMIT 1`)
  return {enabled:!!(allowed(env)&&gate?.enabled&&start),started:start?.stamp,zone:'Africa/Lagos',
-  format:'institution-list',reviewMinimum:70,archiveFallback:false,nextWindow:midnight(now)+DAY+120000,dynamicSeconds:[19,120],
+  format:'daily-wide-v4',reviewMinimum:70,archiveFallback:false,nextWindow:midnight(now)+DAY+120000,dynamicSeconds:[19,120],
   weekly:{nextWindow:monday(now)+8*HOUR+(now>=monday(now)+8*HOUR?7*DAY:0),
    last:one(sql,"SELECT incident,state,remote FROM news_x WHERE incident LIKE 'recap:week:%' ORDER BY attempted DESC LIMIT 1")||null},
   reports:one(sql,"SELECT count(*) n FROM daily_copy c JOIN news_x n USING(incident) WHERE n.state='sent' AND json_extract(c.body,'$.score')>=85 AND n.attempted>=?",midnight(now)).n,
@@ -70,6 +73,18 @@ export function recapArt(ranked,dateLabel,places,review=false,weekly=false){
  const stories=cards.length
  return {daily:true,adaptive:true,weekly,heading,dateLabel,stories,places,cards,
   iso:ranked.find(r=>countries[r.cc])?.cc||'',seconds:editionClock(stories).duration}
+}
+// Select only after the daily score cutoff, attribution and duplicate
+// checks. Every frame and the caption refer to the same edited disclosure.
+function dailyLead(r){
+ const line=r.text.replace(' — ',' ')
+ const lead=newsLead(r,line,r.cc?[r.cc]:[])
+ if(r.credit&&lead.cover.amount&&!lead.cover.qualifier)lead.cover.qualifier='REPORTED'
+ if(r.credit&&!/\b(?:reports?|reported|reportedly|says?|said|discloses?|disclosed|claims?)\b/i.test(lead.middle)){
+  lead.middle='REPORTS SAY '+lead.middle
+  lead.cover.middle='REPORTS SAY '+lead.cover.middle
+ }
+ return {...lead,entry:r}
 }
 export function dailyBrief(sql,end,snapshot,weekly=false){
  const days=weekly?7:1
@@ -111,13 +126,23 @@ export function dailyBrief(sql,end,snapshot,weekly=false){
  const ranked=[...items].sort((a,b)=>b.score-a.score||Number(!!b.record)-Number(!!a.record)||Number(!!a.credit)-Number(!!b.credit)||Number(a.early)-Number(b.early)||b.attempted-a.attempted)
  const topics=[...new Set(ranked.map(r=>topicTitle(r.line)))]
  const headline=topics.length>2?(review?'BANKING UPDATES':'MAJOR BANKING STORIES'):topics.join(' & ')
+ const lead=weekly?null:featured(ranked.map(dailyLead))
+ if(lead)ranked.unshift(...ranked.splice(ranked.indexOf(lead.entry),1))
  const art=recapArt(ranked,dateLabel,places,review,weekly)
  const text=[(review?'🏦 ':'🚨 ')+art.heading+': '+headline+' · '+dateLabel]
+ if(lead){
+  art.landscape=true
+  art.cover=lead.cover
+  const subject=lead.cover.institution
+  const title=subject&&!lead.cover.event.includes(subject.toUpperCase())?subject.toUpperCase()+' · '+lead.cover.event:lead.title
+  text[0]=(review?'🏦 ':'🚨 ')+art.heading+': '+title+' · '+dateLabel+(review?'':' 🚨')
+  text.push(middleLine(lead))
+ }
  const ids=new Set(items.map(r=>r.record).filter(Boolean))
  const evidence=(snapshot?.articles||[]).filter(p=>ids.has(p.id)&&Date.parse(p.date)<end&&/^https:\/\//.test(p.link)&&!/(^|\.)x\.com$/.test(new URL(p.link).hostname)).map(p=>({source:p.link,outlet:p.source}))
  const names=sourceNames([...items,...evidence])
  const footer=names?'Sources · '+names:''
- let used=text[0].length+(footer?footer.length+2:0)
+ let used=text.join('\n\n').length+(footer?footer.length+2:0)
  let section=''
  for(const {line,credit} of items){
   if(used+line.length+2+(credit!==section?credit.length+2:0)>22000)break
@@ -131,7 +156,7 @@ export function dailyBrief(sql,end,snapshot,weekly=false){
 export function previewDaily(desk,current=false,now=Date.now(),weekly=false){
  const end=weekly?monday(now)+(current?7*DAY:0):midnight(now)+(current?DAY:0)
  const brief=dailyBrief(desk.sql,end,desk.snapshotData?.(),weekly)
- return {seconds:brief?.art.seconds,heading:brief?.art.heading,date:iso(end-DAY).slice(0,10),caption:brief?.caption||'',stories:brief?.art.stories||0}
+ return {seconds:brief?.art.seconds,heading:brief?.art.heading,cover:brief?.art.cover,landscape:brief?.art.landscape,date:iso(end-DAY).slice(0,10),caption:brief?.caption||'',stories:brief?.art.stories||0}
 }
 // Only the daily edition reserves a regular slot. A failed preparation has
 // a receipt but no publication, so available() can admit a replacement story.

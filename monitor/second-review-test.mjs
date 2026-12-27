@@ -173,3 +173,32 @@ assert.equal(classify(subject).source,'Public report')
 assert.equal(bankAuthor(subject),undefined)
 assert.equal(classify(packet(720,'HSBC suffered a cyberattack. Please advise @SaraswatBank','reader')).bank,'HSBC')
 console.log('A bank named in a disclosure stays separate from a regulator and from the account that wrote the report.')
+
+// An independent repair can rescue the source's impact figure when a valid
+// primary draft missed it. A mismatch must leave the original wording intact.
+first='FINANCE_UPDATE'
+editor={label:'update',reason:'attribution',company:'Bybit',text:'Bybit reportedly froze USDC linked to the Coinbase exploit.'}
+second={kind:'FINANCE_UPDATE',anchor:'tied to the Coinbase exploit',target:'Bybit',text:'Bybit reportedly froze about $604,000 in USDC linked to a Coinbase exploit.'}
+assert.equal((await review(725,freeze,'BSCNews')).route,'repaired')
+assert.match(get(monitor,"SELECT body FROM x_leads WHERE post='725'")[0].body,/about \$604,000/)
+for(const [id,text] of [[726,second.text.replace('604,000','804,000')],[727,second.text.replace('froze','lost')],[728,second.text.replace('about ','')]]){
+ second={...second,text}
+ assert.equal((await review(id,freeze,'BSCNews')).route,'unchanged')
+ assert.doesNotMatch(get(monitor,'SELECT body FROM x_leads WHERE post=?',String(id))[0].body,/reportedly (?:froze|lost) (?:about )?\$/)
+}
+console.log('Independent source-grounded impact figures and rejection of mismatched amounts passed.')
+
+first='INCIDENT'
+editor=null
+second={kind:'INCIDENT',anchor:'an online banking cyberattack',target:'HSBC',text:'HSBC reportedly lost €12 million in a cyberattack on its online banking service.'}
+const preliminary='HSBC disclosed an online banking cyberattack with unconfirmed losses of €12 million.'
+assert.equal((await review(729,preliminary,'BSCNews')).route,'repaired')
+assert.match(urgent(729).body,/reportedly lost €12 million/)
+first='OTHER'
+assert.equal((await review(730,'Unverified: '+preliminary,'BSCNews')).route,'review')
+assert(!urgent(730))
+first='UPDATE'
+second={kind:'UPDATE',anchor:'attackers stole €11 million',target:'HSBC',text:'HSBC reportedly confirms €11 million in losses from an online banking cyberattack.'}
+assert.equal((await review(731,'HSBC confirmed attackers stole €11 million after gaining access to online banking.','BSCNews')).route,'repaired')
+assert.match(urgent(731).body,/reportedly confirms €11 million/)
+console.log('Second review preserved reported figures, held event rumors and retained named confirmations.')

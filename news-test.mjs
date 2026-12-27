@@ -134,3 +134,40 @@ assert.equal(sec.checks.length,filings.length)
 globalThis.fetch=async()=>Response.json({cik:0})
 await assert.rejects(readSEC(filings[0],sec))
 assert.equal(sec.checks.at(-1).ok,false)
+
+// A screened estimate remains attributed even before a second article appears.
+// A subsequent statement confirming the loss has its own scope update.
+{
+ const {moreCandidates}=await import('./x-wire.mjs')
+ const {expanded,figureAlert}=await import('./x-figures.mjs')
+ const text='Police estimate Banco Nube lost nearly €100 million in the cyberattack.'
+ const source={...item,lang:'en',title:'Banco Nube cyberattack',summary:text}
+ const first=review(answer({text}),source)
+ assert.ok(first)
+ for(const change of ['€100 billion','$100 million','€101 million','100 million customers']){
+  assert.equal(review(answer({text:text.replace('€100 million',change)}),source),null)
+ }
+ assert.equal(review(answer({text:text.replace('nearly ','')}),source),null)
+ assert.equal(review(answer({text:text.replace('estimate','confirm')}),source),null)
+ const update='Banco Nube confirms it lost €98 million in the cyberattack.'
+ const confirmation=review(answer({text:update,stage:'disclosure'}),{...source,summary:text+' '+update})
+ assert.ok(confirmation)
+ const put=(link,copy,official=false,screened=true)=>{
+  const row={org:'Banco Nube',country:'ES',cat:'Intrusion',publisher:new URL(link).hostname,article:{link,date},tweet:copy.text,
+   screened,newDisclosure:true,directArticle:true,stage:copy.stage,official,document:official}
+  sql.exec('INSERT INTO v_signals VALUES(?,?,?,?,NULL)',link,'nube',now-50,JSON.stringify(row))
+ }
+ db.exec('SAVEPOINT figures')
+ put('https://example.org/first',first)
+ put('https://bank.example.org/update',confirmation,true)
+ put('https://example.org/unchecked',first,false,false)
+ const reports=moreCandidates(sql,now-100,now).filter(i=>i.org==='Banco Nube')
+ assert.equal(reports.length,2)
+ const initial=reports.find(i=>i.kind==='article'),follow=reports.find(i=>i.phase==='scope')
+ assert.equal(expanded(initial,initial.plain),text)
+ assert.ok(figureAlert(initial,now))
+ assert.equal(follow.official,true)
+ assert.ok(follow.plain.includes(update))
+ assert.ok(figureAlert(follow,now))
+ db.exec('ROLLBACK TO figures; RELEASE figures')
+}

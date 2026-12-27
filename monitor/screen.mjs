@@ -19,6 +19,7 @@ UPDATE — concrete new findings, disclosures, arrests or an official correction
 INCIDENT — a report naming a bank or credit union as the target of a specific recent cyberattack or breach, including facts such as impact on services, scope of loss or timing. Attribution to a source in the post counts. No link, translation, outside confirmation or familiar bank name is required. This is a lead, not proof.
 An attempted cyberattack causing a named bank to suspend transfers qualifies even when theft is unconfirmed. A concrete recent attack on banks in an explicit country qualifies as INCIDENT even without a bank name. For payment firms or other financial services in a specified country use FINANCE even if individual firms are unnamed. Require a specific incident and an affected market. General risk, threat actor nationality or an outlet location alone never qualifies. Keep each bank’s impact separate. A specific security-related cut to a named bank’s online transfer limit qualifies for review as a service restriction even without proof of an attack on that bank. A routine transfer pause or an individual transaction dispute alone does not qualify.
 SITE — a specific recent cyberattack, breach or theft against banks or other financial services with neither an identified institution nor an affected market. Require concrete facts such as the number of firms targeted, accounts affected, or a specific service disrupted by the attack. Never infer a location. Exclude threats, predictions, precautionary measures, unsubstantiated or disputed claims, ordinary outages, history and follow-ups.
+An explicit preliminary or unverified figure in an otherwise concrete report is not grounds to downgrade the incident. Keep a rumor about the event itself UNCLEAR.
 UNCLEAR — rumors, ordinary disruptions, unsourced general claims or insufficient detail.
 Interpret each language directly. Select the most specific matching code.`
 export const decisions=new Set(['ACCESS','MARKET','NATIONAL','INCIDENT','NOTICE','UPDATE','FINANCE','FINANCE_UPDATE','SITE','OTHER','OPINION','UNCLEAR'])
@@ -38,6 +39,18 @@ export function initScreen(sql){
 export function stats(sql){
  return sql.exec("SELECT count(*) reviewed, coalesce(sum(decision IN ('ACCESS','INCIDENT','UPDATE','NOTICE','FINANCE','FINANCE_UPDATE','NATIONAL','MARKET','SITE')),0) selected, coalesce(sum(decision IN ('OTHER','OPINION','UNCLEAR')),0) held, coalesce(sum(decision='UNAVAILABLE'),0) failures, coalesce(sum(decision='PENDING'),0) pending,coalesce(sum(input),0) inputs,coalesce(sum(output),0) outputs FROM screening").toArray()[0]
 }
+// An uncertain loss estimate does not make the incident itself a rumor.
+// Only excuse uncertainty directly attached to an impact figure.
+export function uncertainIncident(post){
+ const clean=post.replace(/https?:\/\/\S+|@\w+|#\w+/gi,' ')
+ if(!/\b(?:unconfirmed|unverified|rumou?rs?)\b/i.test(clean))return false
+ if(!/\d/.test(clean))return true
+ const event=clean
+  .replace(/\b(?:unconfirmed|unverified)\s+(?:(?:estimated|preliminary|reported|total)\s+)?(?:loss(?:es)?|estimates?|figures?|amounts?|counts?)\b/gi,' ')
+  .replace(/\b(?:amount|estimate|figures?|loss(?:es)?|count|tally|total)\s+(?:(?:is|are|was|were|remain[s]?|still|independently)\s+){0,3}(?:unconfirmed|unverified)\b/gi,' ')
+  .replace(/\b(?:unconfirmed|unverified)\s+(?=(?:[€$£¥₹₦]|USD|EUR|GBP|INR)\s*\d[\d,.]*\s*(?:[KMB]|million|billion|thousand|crore)?\s*(?:in )?(?:loss(?:es)?|stolen|taken|missing)\b)/gi,' ')
+ return /\b(?:unconfirmed|unverified|rumou?rs?)\b/i.test(event)
+}
 // Both independent reviewers obey the same limits on what may be published.
 export function applyLimits(result,packet,now){
  const post=packet.data.note_tweet?.text||packet.data.text
@@ -55,7 +68,7 @@ export function applyLimits(result,packet,now){
   if(national&&worthy(result))result='NATIONAL'
   // A named financial target deserves a second look. An explicit rumor never
   // becomes a publishable finance story, even if the model gets it wrong.
-  if(financeTarget(post)?.key&&/\b(?:rumou?rs?|unconfirmed|unverified)\b/i.test(post)&&
+  if(financeTarget(post)?.key&&uncertainIncident(post)&&
      /\b(?:cyber[ -]?attacks?|hacked|ransomware|data (?:breach|leak)|security incident)\b/i.test(post)&&
      !/\b(?:den(?:y|ies|ied)|debunked|refuted|false|hoax|no evidence|correction)\b/i.test(post)&&
      !['OPINION','OTHER'].includes(result))result='UNCLEAR'

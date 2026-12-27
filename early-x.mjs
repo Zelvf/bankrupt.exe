@@ -58,7 +58,7 @@ function subjectOf(d){
 }
 // Remove descriptions of chains of posts before building copy, cards or films.
 // Keep meaningful attribution (e.g. a bank statement) and the level of certainty.
-const attribution=/\b(?:report(?:edly|ed|s)?|according to|says?|said|warned|disclosed|announced|denies|denied)\b/i
+const attribution=/\b(?:report(?:edly|ed|s)?|according to|says?|said|warned|disclosed|announced|confirms?|denies|denied)\b/i
 const wrapper=String.raw`according to (?:a|an|the) (?:social media |X |Twitter )?(?:post|tweet)(?: on (?:X|Twitter))?(?: (?:linking to|linked to|quoting|citing|that links to|that cites|that quotes) (?:another|a|an|the|original|the original) (?:X |Twitter )?(?:post|tweet)(?: on (?:X|Twitter))?)?`
 const intro=new RegExp('^'+wrapper+'[, ]+','i')
 const aside=new RegExp('[, ]+\\b'+wrapper+'(?=[,.!]|$)','gi')
@@ -87,7 +87,7 @@ const development=/\b(?:attack\w*|cyber\w*|security|hack\w*|ddos|ransomware|comp
 function relevant(text,d){
  if(d.cc&&d.spectator&&d.kind==='Sector context')return true
  const dataSale=/\b(?:records?|credentials|data|account details)\b.{0,60}\b(?:for sale|offered|listed|sold)\b/i.test(text)
- if(!development.test(text)&&!dataSale)return false
+ if(!development.test(text)&&!dataSale&&!(/\b(?:losses|lost|loss)\b/i.test(text)&&/\b(?:confirms?|disclosed|estimated?|estimates)\b/i.test(text)&&/\d/.test(text)))return false
  if(/\b(?:an? (?:unnamed |unidentified )?bank|the bank) (?:was |has been |reportedly )?(?:hit by |faced |suffered )?(?:a )?cyber[ -]?(?:attack|incident)\b/i.test(text)&&
     !d.bank&&!publicationPlaces(text,d.reportCountries).length&&!/\b(?:customers?|transfers?|payments?|accounts?|records?|services?|money|funds)\b|\d/i.test(text))return false
  return financial.test(text)||!!bankCountry(text)||!!financeTarget(text)||

@@ -22,8 +22,11 @@ const themes=[
  [/cyber|attack|intrusion|hack|malware/i,'shield','Cybersecurity'],
  [/login|access|identity|fraud|scam|account/i,'lock','Account security']
 ]
-export function storyArt(item,text){
+export function storyArt(item,text,cover){
  if(item.poll||item.phase==='discussion')return
+ if(cover)return {world:true,layout:0,codes:cover.codes,cover,
+  label:text.startsWith('🚨 BREAKING')?'Breaking':'Update',headline:cover.middle,meta:'',
+  stamp:new Date(item.stamp).toISOString().slice(0,10)}
  const [,symbol,topic]=themes.find(([re])=>re.test(item.plain))||[null,null,'Financial news']
  const copy=item.plain.split(/\n\nhttps?:/)[0].replace(/^🚨 (?:EARLY REPORT|BREAKING|UPDATE)[^\n]*\n+/u,'').replace(/\p{Regional_Indicator}|🚨/gu,'').trim()
  const edited=/^🚨 (?:BREAKING|UPDATE|CORRECTION):/.test(text)?text.split('\n\n')[1]:null

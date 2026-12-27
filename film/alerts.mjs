@@ -1,6 +1,6 @@
 import {countryCodes} from '../x-flags.mjs'
 import {financialFollowup,followupTitles} from '../financial-followup.mjs'
-import {flag} from '../cyber-briefs.mjs'
+import {newsLead,newsCaption} from '../x-news-copy.mjs'
 import countries from '../public/countries.json' with {type:'json'}
 
 // Use the screened copy directly. The live feed is independently grouped and
@@ -22,7 +22,7 @@ const topics=[
 // currency and amount in the caption and spell out INR on screen.
 export const screenText=text=>text.replace(/₹[ \t]*/g,'INR ')
 export const reportTime=date=>['Report time',date.toISOString().slice(11,16),'UTC',date.toUTCString().slice(5,16).toUpperCase(),'']
-const weight=s=>Array.from(s).reduce((n,c)=>n+(c.codePointAt(0)<=4351?1:2),0)
+const weight=s=>Array.from(s.replace(/https?:\/\/\S+/g,'x'.repeat(23))).reduce((n,c)=>n+(c.codePointAt(0)<=4351?1:2),0)
 function divide(s){
  if(s.length<=118)return [s,'']
  const cuts=Array.from(s.matchAll(/ /g),m=>m.index).filter(i=>i>=s.length*.33&&i<=s.length*.67)
@@ -48,11 +48,8 @@ export function alertFilm(item){
   [place,...title,lead,''],
   detail?['Report details','What was','reported',detail,'']:context,
   reportTime(date)]
- const intro='🚨 BREAKING: '+title.join(' ').toUpperCase()+(iso!=='XX'&&place.length<=24?' IN '+place.toUpperCase():'')
- const body=(flag(iso)?flag(iso)+' ':'')+summary
- const candidates=[intro+'\n\n'+body,'🚨 BREAKING: '+title.join(' ').toUpperCase()+'\n\n'+summary,'🚨 BREAKING\n\n'+summary]
- const caption=candidates.find(s=>weight(s)<=280)
- if(!caption)throw Error('Alert exceeds post length')
+ const caption=newsCaption(newsLead(item,summary,codes),'BREAKING')
+ if(weight(caption)>280)throw Error('Alert exceeds post length')
  return {caption,category,videoOnly:true,art:{landscape:true,urgent:true,source:'',iso,place,numeric,
   location:[lon,lat],early:!item.official,chip:iso==='XX'?'ALERT':iso,scenes,
   dateLabel:date.toUTCString().slice(5,16).toUpperCase(),

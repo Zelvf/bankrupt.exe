@@ -125,6 +125,10 @@ function groupsTogether(a,b){
  if(a.review==='MARKET'||b.review==='MARKET')return a.review===b.review&&a.market?.issuer===b.market?.issuer&&a.market?.year===b.market?.year
  if(a.review==='NATIONAL'||b.review==='NATIONAL')return a.review===b.review&&a.cc===b.cc
  if(a.disclosure||b.disclosure)return false
+ // A verified confirmation is a new development even if the amount and
+ // the review lane are unchanged. A repeat of either still shares its ID.
+ const confirmsFigure=x=>!x.backup&&/\bconfirms\b/i.test(x.copy?.text)&&/\d/.test(x.copy?.text)
+ if(confirmsFigure(a)!==confirmsFigure(b))return false
  if(a.sector||b.sector)return !!(a.sector&&b.sector&&a.firm&&a.firm===b.firm&&a.review===b.review&&a.money===b.money&&a.event?.change===b.event?.change)
  if(worthy(a.review)!==worthy(b.review))return false
  if(['Context','Check claim'].includes(a.lane)||['Context','Check claim'].includes(b.lane))return false

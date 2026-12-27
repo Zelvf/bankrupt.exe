@@ -1,3 +1,4 @@
+import {leadCard} from './lead-card.mjs'
 import {flagPins,mapCountries} from './pins.mjs'
 import {layoutFor} from './layout.mjs'
 // All illustrations are local. Headline text can never create SVG links, fonts or markup.
@@ -75,6 +76,7 @@ function storyList(d){
 // Full-world projection keeps every affected region visible, including in multi-country stories.
 let atlasLayer
 function worldCard(d){
+ if(d.cover)return leadCard(d.cover,d.stamp)
  const projection=geoNaturalEarth1().fitExtent([[585,130],[1560,680]],{type:'Sphere'})
  const path=geoPath(projection).digits(1)
  if(!atlasLayer){
