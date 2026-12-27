@@ -11,7 +11,7 @@ import {fallback} from './editor.mjs'
 import {formatDraft} from '../draft-format.mjs'
 import {worthy,limitRestriction} from './screen.mjs'
 import {banks} from '../signals.mjs'
-import {bankAccounts} from './x-rules.mjs'
+import {bankAccounts,bankAuthor} from './x-rules.mjs'
 import {exactByline,authorOf,verifiedSource} from '../source-identity.mjs'
 const norm=value=>String(value||'').normalize('NFKD').toLowerCase().replace(/(\p{Script=Latin})\p{M}+/gu,'$1').normalize('NFC').replace(/\p{Cf}/gu,'').replace(/[αа]/g,'a').replace(/[^\p{L}\p{N}]+/gu,' ').trim()
 const aliases=[...banks,...researchBanks,['Crédit Mutuel Arkéa','FR','Arkéa'],['Maybank','MY','Maybank2u'],['Commonwealth Bank','AU','CommBank'],['Westpac','AU'],['Nationwide','GB','Nationwide Building Society']]
@@ -43,7 +43,7 @@ export function classify(item){
  if(typeof text!=='string')return null
  const s=norm(text.slice(0,12000).replace(/https?:\/\/\S+/g,' '))
  const tags=(item.matching_rules||[]).map(x=>x.tag||'')
- const handle=tags.find(t=>t.startsWith('k2t.notice.'))?.slice(11)
+ const handle=bankAuthor(item)
  const sender=bankAccounts.get(handle)
  // A payment network is not the Peruvian bank named Interbank.
  const bank=sender||identify(s.replace(/\binterbank (?=payments?|network|transfers?|system)/g,''))||''
@@ -85,7 +85,7 @@ export function initLeads(sql){
 }
 // Preserve a sorted set of institutions. Longest names consume their spans
 // first so State Bank of India never becomes a second Bank of India hit.
-function names(text,bank){
+export function names(text,bank){
  let rest=' '+norm(text.replace(/https?:\/\/\S+/g,' '))+' '
  const found=new Set()
  for(const [alias,canonical] of aliases){
@@ -161,7 +161,7 @@ export function ingest(sql,item,now,decision,copy){
  }
 
  if(!lead&&decision){
-  const sender=(item.matching_rules||[]).map(t=>bankAccounts.get(t.tag?.slice(11))).find(Boolean)
+  const sender=bankAccounts.get(bankAuthor(item))
   lead={bank:sender||'',country:'',kind:!worthy(decision)?'For review':decision==='NOTICE'?'Service notice':'Cyber incident',lane:decision==='UPDATE'?'Possible update':decision==='NOTICE'?'Service notice':'Unverified lead',source:sender?'Bank account':'Public report',ai:'No AI mention',money:'',draft:''}
  }
  if(lead&&decision){
@@ -195,10 +195,10 @@ export function ingest(sql,item,now,decision,copy){
    // Metadata from the matching stream rule only. Never take a byline
    // from a mention in the post, a quoted account, or generated text.
    const tags=item.matching_rules?.map(x=>x.tag)||[]
-   const sender=tags.find(t=>t.startsWith('k2t.notice.'))?.slice(11)
+   const sender=bankAuthor(item)
    const author=authorOf(item)
-   const handle=item.includes?.users?.find(u=>u.id===d.author_id)?.username
-   const byline=exactByline(tags)||verifiedSource(handle)||(bankAccounts.has(handle)?handle:undefined)||author?.name|| (tags.includes('k2t.darkweb')?'DarkWebInformer':undefined)|| (bankAccounts.has(sender)?sender:lead.spectator?'spectatorindex':undefined)
+   const handle=d.author_id&&item.includes?.users?.find(u=>u.id===d.author_id)?.username
+   const byline=exactByline(tags)||verifiedSource(handle)||sender||author?.name|| (tags.includes('k2t.darkweb')?'DarkWebInformer':undefined)|| (bankAccounts.has(sender)?sender:lead.spectator?'spectatorindex':undefined)
    if(byline)lead.byline=byline
    if(author&&byline?.toLowerCase()===author.name.toLowerCase())lead.authorType=author.type
    if((lead.authorType||verifiedSource(byline)||bankAccounts.has(byline))&&!d.referenced_tweets?.length)lead.original=true

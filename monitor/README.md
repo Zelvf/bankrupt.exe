@@ -6,6 +6,14 @@ Live subscriptions and recent search use the same exclusions. A second guard che
 
 The owner dashboard shows search state, queue size, skipped deliveries, and review totals. Related reports share one notification while distinct organizations, corrections, material updates and bank disclosures remain separate. This is best-effort coverage. Filtered out, unindexed, deleted or private posts and long or high-volume outages can leave gaps.
 
+## Independent review
+
+When either the stream or recovery claims a new eligible post, GPT-5.4 mini and GPT-6.2 Sol review the same evidence independently through a private service binding. The extra assessment consumes model tokens without a second X read. It uses the existing server credential. The listener holds no model key. A failed second request leaves the primary path running. A classification alone cannot authorize publication or confirm an incident. Recovered candidates pass through the same source checks, editor, deduplication and publication rules.
+
+The authenticated owner dashboard and `GET /status` show the past 24 hours of second reviews, token counts, unavailable reviews, recovered leads, draft repairs and cases needing attention. The private `GET /trace?post=<numeric ID>` route links the two decisions to website intake and any available publication receipt. Review records and site acknowledgements are retained for seven days and omit raw post text. The second reviewer does not publish or send a second copy of the notification.
+
+## Source coverage
+
 The independent stream also covers selected @spectatorindex headlines. A national cyber alert is eligible only when its wording, source and screening support it. The receiver dispatches published X links to both paired chats with one SQL claim per chat and retries known rate limits. News shows unverified topic labels and links for the past 24 hours. Links sharing a subject are grouped for reading, without changing the verified incident totals. The public feed excludes Telegram copy, raw post text, private review notes and destination details. The new filter gets one recent search page within the same recovery and overall read budgets.
 
 The access rule starts with the live stream and uses the same recovery queue for connection gaps. An English report of widespread account access problems requires a recognized bank, a collective impact and a positive AI review. These reports expire from Latest reports after 24 hours. They carry the original X link and stay outside attack verification and automatic publishing. The authenticated owner route GET /trace?post=<numeric ID> checks retained screening, grouping and forwarding metadata for a specific post. An empty result cannot distinguish an unmatched post from an upstream delivery gap or expired records.

@@ -1,11 +1,14 @@
 import archive from './archive-facts.json' with {type:'json'}
-import {first,actor,byDate,ledger,caseAmounts} from './research.mjs'
+import {first,actor,ledger,caseAmounts} from './research.mjs'
 import {feedRows} from './services.mjs'
 import {weeklySummary} from './weekly.mjs'
 import {social} from './context.mjs'
 
 const clean=s=>String(s||'').toLowerCase().normalize('NFKD').replace(/\p{M}/gu,'')
 const isDay=s=>/^\d{4}-\d\d-\d\d$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s
+// Some website backfills have a documented incident day, distinct from
+// the later publication. Preserve month-only archive date handling.
+const dateFor=r=>r.coverage==='Feed'&&r.websiteOnly&&r.backfill&&isDay(r.period)?r.period:first(r)
 const valid=url=>{try{const u=new URL(url);return ['https:','http:'].includes(u.protocol)&&!u.username&&!u.password}catch{return false}}
 function record(r,origin){
  const site=origin+'/#',id=encodeURIComponent(r.id)
@@ -42,11 +45,11 @@ export function researchResponse(intel,url){
  since&&!isDay(since)||until&&!isDay(until)||since&&until&&until<since||
  !Number.isSafeInteger(offset)||offset<0||!Number.isInteger(limit)||limit<1||limit>500)return json({error:'Invalid filter. Use ISO dates, country codes, a limit of 1–500 and a nonnegative offset.'},400)
  const filtered=[...new Map([...archive,...feed].map(r=>[r.id,r])).values()].filter(r=>{
-  const d=first(r)?.slice(0,10)
+  const d=dateFor(r)?.slice(0,10)
   return (!id||id===r.id)&&(coverage==='all'||clean(r.coverage)===coverage)&&(!country||r.c.includes(country.toUpperCase()))&&
    (!since||d&&d>=since)&&(!until||d&&d<=until)&&(!category||clean(category)===clean(r.cat))&&
    (!group||clean(actor(r))===clean(group))&&(!bank||[r.org,...(r.aliases||[])].some(s=>clean(s).includes(clean(bank))))
- }).sort((a,b)=>byDate(a,b)||a.id.localeCompare(b.id))
+ }).sort((a,b)=>(dateFor(b)||'').localeCompare(dateFor(a)||'')||a.id.localeCompare(b.id))
  const incidents=filtered.slice(offset,offset+limit).map(r=>record(r,url.origin))
  const next=offset+incidents.length<filtered.length?offset+limit:null
  if(format==='csv')return new Response(csv(incidents),{headers:{...headers,'Content-Type':'text/csv; charset=utf-8','Content-Disposition':'attachment; filename="Bankrupt.exe-incidents.csv"','X-Total-Count':String(filtered.length)}})

@@ -4,7 +4,7 @@ const names=new Map([
  ['MyMaybank',['Maybank','MY']],['AskCiti',['Citibank','US']],['BankofAmerica',['Bank of America','US']],
  ['HSBC_UK',['HSBC','GB']],['BarclaysUKHelp',['Barclays','GB']],['AskNationwide',['Nationwide','GB']],
  ['CommBank',['Commonwealth Bank','AU']],['Westpac',['Westpac','AU']],['HDFCBank_Cares',['HDFC Bank','IN']],
- ['TheOfficialSBI',['State Bank of India','IN']],['ZenithBank',['Zenith Bank','NG']]
+ ['TheOfficialSBI',['State Bank of India','IN']],['ZenithBank',['Zenith Bank','NG']],['SaraswatBank',['Saraswat Bank','IN']]
 ])
 export function issuer(handle){return names.get(handle)}
 export function disclosure(packet,decision,prefix,now=Date.now()){

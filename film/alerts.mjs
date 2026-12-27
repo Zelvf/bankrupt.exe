@@ -1,4 +1,5 @@
 import {countryCodes} from '../x-flags.mjs'
+import {financialFollowup,followupTitles} from '../financial-followup.mjs'
 import {flag} from '../cyber-briefs.mjs'
 import countries from '../public/countries.json' with {type:'json'}
 
@@ -35,7 +36,8 @@ export function alertFilm(item){
  const iso=codes.length===1&&countries[codes[0]]?codes[0]:'XX'
  const [place,,numeric,lat,lon]=countries[iso]||['Global',null,0,15,0]
  const date=new Date(item.stamp)
- const [,category,a,b]=topics.find(([re])=>re.test(summary))
+ const action=financialFollowup(summary)
+ const [,category,a,b]=action?[null,'Investigation',...followupTitles[action].split(' ')]:topics.find(([re])=>re.test(summary))
  const ai=/\b(?:AI(?:[- ](?:assisted|powered|driven|enabled))? (?:cyber.?attacks?|attacks?)|(?:hackers?|attackers?) .{0,25}(?:used|using|deployed) (?:AI|artificial intelligence))\b/i.test(summary)
  const title=ai&&(a==='Theft'||a==='Cyberattack')?['AI-assisted','cyberattack']:[a,b]
  const [lead,detail]=divide(screenText(summary))

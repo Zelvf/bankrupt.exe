@@ -12,6 +12,53 @@ const facts=/\b(?:settlement accounts?|fraudulent (?:transfers?|orders?)|unautho
 const labels={'Data breach':'Data breach',Intrusion:'Cyberattack',Theft:'Theft',Disruption:'Service disruption',Ransomware:'Ransomware attack'}
 const targets={Bank:'a bank','Payment processor':'a payment firm',Fintech:'a fintech','Investment platform':'an investment platform','Wealth management':'a wealth manager','Financial services':'a financial institution'}
 
+// A confirmed service action can be counted without confirming the cause.
+// Require both the reported disruption and its security context. Never
+// classify maintenance, a warning or a future pause as a current incident.
+const security=/\b(?:cyber[ -]?(?:security[ -]?)?(?:attacks?|incidents?|events?)|security (?:incidents?|events?)|unauthori[sz]ed (?:access|payments?)|breach)\b/i
+const service=/\b(?:access|logins?|services?|channels?|payments?|transfers?|app|website|site|gateway|platform|banking|operations|atms?|online|offline)\b/i
+const disrupted=/\b(?:put on hold|offline|shut(?: down)?|paus(?:ed|es)|restrict(?:s|ed|ions?)|suspend(?:s|ed)|disabled|unavailable|halt(?:s|ed)|disrupt(?:s|ed))\b/i
+const vendor=/\b(?:vendor|supplier|third[ -]party|service provider|outsourc\w+)\b/i
+const notice=/\b(?:notif(?:ied|ies|ying|ication)|inform(?:s|ed|ing)|announc(?:es|ed)|writ(?:es|ing) to|disclos(?:es|ed|ure)|said|says|notice|filing)\b/i
+const exposure=/\b(?:possible|potential|(?:may|might|could) have (?:been )?(?:limited )?)(?:\s*(?:unauthori[sz]ed access|expos\w*|leak\w*|disclos\w*|accessed))\b/i
+const data=/\b(?:personal|customer|client|account|sensitive|payment) (?:data|information|details|records?)\b/i
+
+function qualifiedImpact(s){
+ const suspension=service.test(s)&&disrupted.test(s)&&security.test(s)
+ const possibleVendorExposure=vendor.test(s)&&notice.test(s)&&exposure.test(s)&&data.test(s)&&
+  /\b(?:data breach|cyber[ -]?attack|security incident)\b/i.test(s)
+ if(!suspension&&!possibleVendorExposure)return
+ let facts=s
+ if(suspension)facts=facts.replace(/\b(?:as a (?:matter of )?precaution|precautionary|suspected (?=(?:cyber|security))|no (?:customer )?accounts? (?:is |are |were )?(?:impacted|affected)|no confirmed data breach(?: was disclosed)?)\b/gi,' ')
+ if(possibleVendorExposure)facts=facts.replace(exposure,' ').replace(/\b(?:does|did) not (?:name|identify) (?:the|its) (?:vendor|company|firm)\b/gi,' ')
+ // A report that includes the initial restriction may also note recovery.
+ const restored=suspension&&/\b(?:services?|payments?|operations?) (?:were |have been |are )?(?:restored|resumed)\b/i.test(facts)
+ if(restored)facts=facts.replace(/\b(?:restored|resumed)\b/gi,' ')
+ if(exclude.test(facts))return
+ return {suspension,possibleVendorExposure,restored}
+}
+
+// Do not turn an industry recap into a new event at the first named bank.
+// A single campaign hitting many markets can still qualify.
+function roundup(text,places){
+ if(/\b(?:round[ -]?up|in other news|this week(?:'s| in) cyber|series of (?:AI )?cyberattacks?|wave of cybersecurity incidents|(?:several|multiple|\d+) (?:other )?(?:\w+ )?banks .{0,35}(?:cyber )?incidents|incidents (?:were )?reported (?:at|across) \d+|cyberattacks? hit .{0,60}\d+ other (?:\w+ )?banks)\b/i.test(text))return true
+ if(/\b(?:cyberattacks?|incidents)\b/i.test(text)&&/\b(?:ddos|ransomware)\b/i.test(text)&&/\b(?:credential theft|fraud)\b/i.test(text)&&/\b\d+ (?:\w+ )?banks\b/i.test(text))return true
+ return places.length>1&&(/(?:•[^•]{1,100}){2}/u.test(text)||/\b\p{Lu}\p{L}+: .{1,220}\b\p{Lu}\p{L}+: /u.test(text)||
+  /\b(?:government agencies|other agencies|this week|multiple incidents|unrelated attacks)\b/i.test(text))
+}
+
+// A name outside the catalog must occur in both the approved summary and
+// source. Never recover an institution from a hashtag or a location alone.
+function reviewedBank(lead,text){
+ if(lead.backup!==false||!lead.copy?.text)return ''
+ const names=lead.copy.text.match(/(?:\b[\p{Lu}][\p{L}\d’'-]* ){1,4}(?:Bank|Credit Union)(?: of [\p{Lu}][\p{L}’'-]*)?\b|\bBank of [\p{Lu}][\p{L}’'-]*\b/gu)||[]
+ const source=' '+text.replace(/#[\p{L}\d_]+/gu,' ').toLowerCase().replace(/[^\p{L}\d]+/gu,' ')+' '
+ const found=names.map(x=>x.replace(/^(?:The|A|An|Reportedly|At|For|From|In) /,'')).filter(x=>
+  x!=='Bank'&&!/^(?:Unnamed|Unknown|Major|Local|Large|Another|Central|National|Leading) Bank$/i.test(x)&&
+  source.includes(' '+x.toLowerCase().replace(/[^\p{L}\d]+/gu,' ')+' '))
+ return new Set(found).size===1?found[0]:''
+}
+
 function category(s){
  if(/\b(?:stole|stolen|theft|drained|diverted|fraudulent transfers?|unauthori[sz]ed transfers?)\b/i.test(s)&&!/\b(?:data|records?|information|credentials?)\b/i.test(s))return 'Theft'
  if(/\b(?:data breach(?:es)?|data leaks?|(?:data|records?|credentials?) (?:was |were )?(?:exposed|leaked)|(?:exposed|leaked) .{0,40}(?:data|records?|information|credentials?)|stolen records?|stole (?:customer |client )?data)\b/i.test(s))return 'Data breach'
@@ -55,16 +102,19 @@ export function siteObservation(item,lead,now){
     d.referenced_tweets?.length||['Check claim','Possible update'].includes(lead.lane))return
  const text=(d.note_tweet?.text||d.text||'').slice(0,12000).normalize('NFKC').replace(/https?:\/\/\S+|@\w+/gi,' ').replace(/\s+/g,' ').trim()
  // A disclosure can explicitly rule out theft without disputing the breach.
- const factsOnly=text.replace(/\b(?:no (?:customer )?(?:funds?|money|assets?|data) (?:have been |were |was )?(?:stolen|lost|taken|exposed)|(?:funds?|money|assets?) (?:were|was) not (?:stolen|lost|taken)|no (?:financial )?loss(?:es)?)\b/gi,' ')
- if(!factsOnly||/^RT\s/i.test(text)||exclude.test(factsOnly)||limitRestriction(text))return
- const cat=category(factsOnly)||lead.disclosure?.cat
+ const factsOnly=text.replace(/\b(?:no (?:customer )?(?:funds?|money|assets?|data) (?:have been |were |was )?(?:stolen|lost|taken|exposed)|(?:funds?|money|assets?) (?:were|was) not (?:stolen|lost|taken)|no (?:financial )?loss(?:es)?|no (?:reported )?theft|(?:theft|losses) (?:was |were )?(?:ruled out|denied))\b/gi,' ')
+ if(!factsOnly||/^RT\s/i.test(text)||limitRestriction(text))return
+ const c=lead.reportCountries||reportPlaces(text)
+ if(roundup(text,c)||roundup(lead.copy?.text||'',c))return
+ const impact=qualifiedImpact(factsOnly)
+ if(!impact&&exclude.test(factsOnly))return
+ const cat=impact?.possibleVendorExposure?'Intrusion':impact?.suspension?'Disruption':category(factsOnly)||lead.disclosure?.cat
  if(!cat)return
  const sector=lead.sector||(lead.bank?'Bank':(payment.test(text)||/\bsettlement accounts?\b/i.test(text))?'Payment processor':banking.test(text)?'Bank':/\bfinancial (?:services|institutions?)\b/i.test(text)?'Financial services':'')
  if(!sector)return
- const c=lead.reportCountries||reportPlaces(text)
  const {scope='',amount,unit}=extent(text)
- const org=lead.bank||firmName(lead,text)
- if(!org&&!scope&&!facts.test(factsOnly)&&!lead.money)return
+ const org=lead.bank||firmName(lead,text)||(sector==='Bank'?reviewedBank(lead,text):'')
+ if(!org&&!scope&&!facts.test(factsOnly)&&!lead.money&&!impact)return
  const ai=cat==='Intrusion'&&/\b(?:(?:used?|using|with) (?:ai|artificial intelligence)|ai[ -](?:powered|driven|assisted|enabled))\b/i.test(text)
  const what=ai?'AI-assisted attack':labels[cat]
  const target=org||(/\b(?:firms|companies|banks|providers|platforms|processors|institutions)\b/i.test(text)?
@@ -75,6 +125,9 @@ export function siteObservation(item,lead,now){
  }else if(unit)title=what+' at '+target+' reportedly '+(/\btarget(?:ed|s)?\b/i.test(text)?'targeted ':'affected ')+amount+' '+unit
  else if(!org&&/\bsettlement accounts?\b/i.test(text))title=what+' reported against settlement accounts'
  if(org&&lead.backup===false&&lead.copy?.text)title=lead.copy.text
+ if(impact?.possibleVendorExposure)title='Vendor incident reported for '+target+' with possible exposure of personal data'
+ else if(impact?.suspension&&(!org||!lead.copy?.text||lead.backup!==false||/\bsuspected\b/i.test(text)))
+  title='Service restriction reported at '+target+' following a security concern'+(impact.restored?'. Service was restored':'')
  const handle=d.author_id&&item.includes?.users?.find(u=>u.id===d.author_id)?.username
  return {published,c,org,sector,cat,title,sig:signature(text),scope,citation:lead.citation||citation(d),
   byline:handleOf(lead.byline)||exactByline(item.matching_rules?.map(t=>t.tag)||[])||handleOf(handle)||''}

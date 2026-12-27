@@ -24,7 +24,7 @@ const mp4=new Uint8Array(520000)
 mp4.set(new TextEncoder().encode('ftyp'),4)
 const realFetch=globalThis.fetch,realNow=Date.now
 
-async function exercise(overrides,check,{failures=0,uncertain=false,earlierLead=false,rollback=false}={}){
+async function exercise(overrides,check,{failures=0,uncertain=false,earlierLead=false,rollback=false,priorTopic}={}){
  const db=new DatabaseSync(':memory:'),data=new Map()
  const one=(q,...args)=>db.prepare(q).get(...args)
  const sql={exec(q,...args){
@@ -92,6 +92,7 @@ async function exercise(overrides,check,{failures=0,uncertain=false,earlierLead=
   }
   assert(!available(sql,now)&&!available(sql,now,true)&&!filmRoom(sql,now))
   const lead={...original,...overrides}
+  if(priorTopic)sql.exec("INSERT INTO posted_topics VALUES('event:prior',?,?)",priorTopic,now-hour)
   if(earlierLead){
    const prior={...lead,post:'707',original:false,edited:false,published:now-30000,seen:now-29000}
    queueAlerts(sql,[prior],now)
@@ -299,4 +300,34 @@ await exercise({copy:{label:'alert',reason:'attribution',text:'A Chinese payment
   assert.match(sent[0].body.text,/denies/i)
   assert.doesNotMatch(sent[0].body.text,/^🚨 BREAKING: (?:CYBERATTACK|DATA BREACH)/i)
  })
+// A prior story must not absorb a subsequent legal or asset-recovery step.
+// Its own repeats are still subject to the cross-channel topic ledger.
+for(const [org,action,title,text] of [
+ ['creditmutuelarkea','charges','CHARGES REPORTED','Reports say nine people face charges in France over the Crédit Mutuel Arkéa hack, with five held in custody.'],
+ ['coinbase','freeze','FUNDS FROZEN','Bybit reportedly froze 604,000 USDC linked to the Coinbase exploit.']
+]){
+ const report={byline:'BSCNews',copy:{label:'update',reason:'change',text}}
+ await exercise(report,async test=>{
+  assert.equal(test.wire().subject,org+':'+action)
+  await test.tick();await test.tick()
+  assertVideo(test)
+  assert.ok(test.sent[0].body.text.startsWith('🚨 BREAKING: '+title))
+ },{priorTopic:org+':incident'})
+ await exercise(report,async test=>{
+  assert.equal(test.movie(),undefined)
+  assert.equal(test.receipt(),undefined)
+ },{priorTopic:org+':'+action})
+}
+const notice={byline:'SaraswatBank',bank:'Saraswat Bank',reporter:'SaraswatBank',kind:'Service notice',
+ lane:'Service notice',sector:undefined,copy:{label:'alert',reason:'notice',
+ text:'Saraswat Bank says it has put digital channels on hold after a cyber incident. Customer accounts are unaffected.'}}
+await exercise(notice,async test=>{
+ await test.tick();await test.tick()
+ assertVideo(test)
+ assert.equal(test.starts[0].body.iso,'IN')
+ assert.match(test.sent[0].body.text,/Saraswat Bank/)
+})
+for(const override of [{reporter:'MyMaybank'},{bank:'Maybank',authorType:'business'},{original:false}]){
+ await exercise({...notice,...override},async test=>assert.equal(test.movie(),undefined))
+}
 console.log('Urgent video alerts passed with offline SQLite, Studio and X mocks.')

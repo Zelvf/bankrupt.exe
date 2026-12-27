@@ -16,7 +16,10 @@ function completion(data){
  return {response,usage:{prompt_tokens:count(data.usage?.input_tokens),completion_tokens:count(data.usage?.output_tokens)}}
 }
 
-export function reviewClient(key){
+export const secondModel='gpt-6.2-sol'
+export function reviewClient(key){return client(key,false)}
+export function secondClient(key){return client(key,true)}
+function client(key,second){
  if(typeof key!=='string'||!key.trim()||/\s/.test(key.trim()))return
  return {async run(_model,request){
   const {messages,max_tokens,stream,timeoutMs=36000}=request||{}
@@ -26,9 +29,9 @@ export function reviewClient(key){
      !Number.isInteger(max_tokens)||max_tokens<16||max_tokens>2048||
      !Number.isInteger(timeoutMs)||timeoutMs<1000||timeoutMs>60000)
    throw Error('Invalid GPT request')
-  const body=JSON.stringify({model:gptModel,store:false,service_tier:'default',
+  const body=JSON.stringify({model:second?secondModel:gptModel,store:false,service_tier:'default',
    instructions:messages[0].content,input:messages[1].content,
-   reasoning:{effort:'none'},max_output_tokens:max_tokens})
+   reasoning:{effort:second?'low':'none'},max_output_tokens:max_tokens})
   // No automatic retries, redirects, raw provider errors or second credential.
   let res,data
   try{

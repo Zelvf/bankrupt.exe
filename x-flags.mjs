@@ -1,25 +1,30 @@
 import countries from './public/countries.json' with {type:'json'}
 import {flag} from './cyber-briefs.mjs'
 import {bankCountry,directory} from './story-topic.mjs'
-
-// Prefer report metadata. Never use a URL, outlet handle or the word "us".
-const keys=new Map(Object.entries(countries).filter(([cc])=>!['GE','JO','TD','TR','TO'].includes(cc)).map(([cc,[name]])=>[name.toLowerCase(),cc]))
-for(const [cc,list] of Object.entries({
- GB:'british|britain|uk|u.k', US:'united states of america|u.s|u.s.a|usa',
- IN:'indian',GR:'greek',CN:'chinese',KH:'cambodian',JP:'japanese',KR:'south korean',TW:'taiwanese',CA:'canadian',
- SG:'singaporean',MY:'malaysian',NG:'nigerian',BD:'bangladeshi',DE:'german',FR:'french',IT:'italian',ES:'spanish',
- AU:'australian',UA:'ukrainian',RU:'russian',PK:'pakistani',PH:'philippine',BR:'brazilian',NL:'dutch',
- IR:'iranian',IL:'israeli',EG:'egyptian',AR:'argentine|argentinian',ID:'indonesian',HK:'hong kong',MX:'mexican',ZA:'south african',NZ:'new zealand',SE:'swedish',IE:'irish',PL:'polish',KE:'kenyan',TH:'thai',BE:'belgian',AE:'uae',CH:'swiss',AT:'austrian',PT:'portuguese',TR:'turkish',VN:'vietnamese',SA:'saudi'
-}))for(const name of list.split('|'))keys.set(name,cc)
-const matchPlaces=new RegExp('(?<![\\p{L}\\p{N}_])(?:'+[...keys.keys()].sort((a,b)=>b.length-a.length).map(s=>s.replace(/[.*+?^$\x7b\x7d()|[\]\\]/g,'\\$&')).join('|')+')(?![\\p{L}\\p{N}_])','giu')
+import {reportPlaces,validPlaces} from './report-places.mjs'
 const indicators=/\p{Regional_Indicator}{2}/gu
+// A publisher's nationality or language does not identify a victim. Use the
+// edited facts before considering the often much longer source post.
+function locationText(copy){
+ return copy.replace(/https?:\/\/\S+|www\.\S+|@\w+|\nFrom \w+ on X\s*$|\b(?:Bank of America Merrill Lynch|South China Morning Post|Times of India|China Daily|India Today|France 24)\b/gi,' ')
+  .replace(/\b(?:[A-Z][a-z]+(?:[ -][A-Z][a-z]+)?|U\.?[SK]\.?)\s*(?:(?:-language|language)\s+)?(?:newspapers?|broadcasters?|news (?:agenc(?:y|ies)|outlets?|sites?|channels?)|media|publications?|journalists?)\b/g,' ')
+  .replace(/\b(?:translated (?:from|into)|written in|published in|reported in) [A-Z][a-z]+(?= (?:by|language|media|newspaper)|[,:])/g,' ')
+}
+export function publicationPlaces(copy,reported=[]){
+ const text=typeof copy==='string'?locationText(copy):''
+ const explicit=reportPlaces(text)
+ if(explicit.length)return explicit
+ const bank=bankCountry(text)
+ if(bank)return [bank]
+ // The short edit can omit all locations. Retain the original's explicit
+ // markets unless the only place names in the summary were excluded above.
+ return copy&&text!==copy?[]:validPlaces(reported)
+}
 export function countryCodes(copy,cc){
  if(typeof copy!=='string')return []
- const text=copy.replace(/https?:\/\/\S+|@\w+|\nFrom \w+ on X\s*$|\b(?:France 24|Times of India|India Today|China Daily|South China Morning Post|Bank of America Merrill Lynch)\b/gi,' ')
+ const text=locationText(copy)
  const result=new Set(flag(cc)?[cc]:[])
- for(const m of text.matchAll(matchPlaces))result.add(keys.get(m[0].toLowerCase()))
- if(/\bUS\b/.test(text))result.add('US')
- for(const [code,re] of [['TR',/\bTurkey\b/],['JO',/\b(?:Jordanian|(?:in|of|across) Jordan|Jordan’s banks)\b/],['TD',/\b(?:in|of|across) Chad\b/],['GE',/\b(?:Georgia’s|Georgian|Bank of Georgia)\b/],['TO',/\bTonga\b/]])if(re.test(text))result.add(code)
+ for(const c of reportPlaces(text))result.add(c)
  if(!result.size&&!text.match(indicators))result.add(bankCountry(text))
  return [...result].filter(c=>flag(c))
 }

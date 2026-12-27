@@ -11,7 +11,13 @@ const ids=new Set(reviewed.map(r=>r.id)),links=new Set()
 assert.equal(ids.size,reviewed.length)
 for(const r of reviewed){
  assert.ok(countries[r.c[0]])
- assert.ok(r.confidence==='Disclosed'||r.publishers>=2)
+ // Kuensel and its social post are a single report quoting the bank.
+ if(r.id==='B_bhutan_20261215'){
+  assert.equal(r.confidence,'Reported')
+  assert.equal(r.verified,false)
+  assert.ok(r.websiteOnly&&r.backfill)
+  assert.deepEqual(r.reports.map(p=>new URL(p.link).hostname),['kuenselonline.com'])
+ }else assert.ok(r.confidence==='Disclosed'||r.publishers>=2)
  assert.equal(r.date,r.reports.at(-1).date.slice(0,10))
  for(const p of r.reports){
   const url=canonical(p.link)
@@ -228,4 +234,67 @@ assert.ok(variants.some(row=>row.name==='BOI'&&row.cc==='IE'))
  assert.equal(groups[0].also.length,5)
  assert.equal(socialReports(live).length,1)
  console.log('China payment incident passed. One country case, five related posts, no invented loss or bank, no outgoing post.')
+}
+
+// Backfill a previous site snapshot, then replay the same source IDs in the
+// read-time overlay. A social citation never makes a second case.
+{
+ const {DatabaseSync}=await import('node:sqlite')
+ const {initReported,recordReported,reportedSnapshot}=await import('./reported-cases.mjs')
+ const {researchResponse}=await import('./library.mjs')
+ const {caseAmounts}=await import('./research.mjs')
+ const batch=new Set([
+  'B_tn_cybertech_20261226','B_saraswat_20261227','B_ibt_20261226','B_td_vendor_20261223','F_konfipay_20261223',
+  'B_raj_coop_20261226','B_karur_20261226','F_nexi_20261221','F_praemium_20261224',
+  'B_europabank_20261224','F_paycenter_20261223','F_jaccs_20261207','B_bhutan_20261215',
+  'B_khyber_20261207','F_hargreaves_20261209','B_herring_20261118'
+ ])
+ const before={...repeat,events:repeat.events.filter(e=>!batch.has(e.id)),articles:repeat.articles.filter(a=>!batch.has(a.id))}
+ const upgrade=snapshot([],[],[],before)
+ const added=feedRows(upgrade).filter(e=>batch.has(e.id))
+ assert.equal(added.length,batch.size)
+ assert.equal(feedRows(upgrade).length,feedRows(before).length+batch.size)
+ const at=Date.parse('2026-12-27T07:15Z')
+ assert.deepEqual(compareFeed(before,upgrade,at),[])
+ assert(!frontPage(upgrade,[],at).some(r=>batch.has(r.id)))
+ const db=new DatabaseSync(':memory:')
+ const sql={exec(q,...args){
+  if(!args.length&&q.includes(';'))return db.exec(q)
+  const rows=db.prepare(q).all(...args)
+  return {toArray:()=>rows}
+ }}
+ initReported(sql)
+ const posts=[]
+ const response=async (data,q)=>researchResponse(data,new URL('https://example.org/api/v2/incidents?'+q)).json()
+ for(const r of added){
+  assert.ok(r.websiteOnly&&r.backfill&&isTracked(r))
+  assert.equal(isBank(r),r.id.startsWith('B_'))
+  assert.deepEqual(caseAmounts(r),{})
+  assert.equal(r.verified,!['F_konfipay_20261223','B_bhutan_20261215'].includes(r.id))
+  const refs=social(r)
+  assert.ok(refs.length)
+  for(const ref of refs){
+   assert.equal(ref.context,r.id!=='B_saraswat_20261227')
+   const post=ref.id
+   // Disjoint labels and times ensure suppression depends on the exact source.
+   posts.push({root:post,post,gid:post,report:{published:at-1000,title:'Payments disrupted',org:'',sector:'Bank',cat:'Disruption',c:[],sig:[posts.length+1]}})
+  }
+  const day=r.id.slice(-8).replace(/(....)(..)(..)/,'$1-$2-$3')
+  const {incidents}=await response(upgrade,'id='+r.id+'&since='+day+'&until='+day)
+  assert.equal(incidents.length,1,r.id)
+  assert.equal(incidents[0].date,day)
+  assert.equal(incidents[0].related_x.length,refs.length)
+  if(r.period)assert.equal((await response(upgrade,'id='+r.id+'&since='+r.date)).total,0)
+ }
+ const konfipay=added.find(r=>r.id==='F_konfipay_20261223')
+ for(const change of [{org:'Other'},{verified:true},{websiteOnly:false},{c:['US']}])
+  assert.equal(isTracked({...konfipay,...change}),false)
+ assert.equal(added.find(r=>r.id==='F_jaccs_20261207').recordCount,32622)
+ assert.equal(added.find(r=>r.id==='F_nexi_20261221').recordCount,undefined)
+ assert.equal(added.find(r=>r.id==='B_td_vendor_20261223').customers,undefined)
+ recordReported(sql,posts,at)
+ assert.equal(feedRows(reportedSnapshot(sql,before)).length,feedRows(before).length+posts.length)
+ assert.deepEqual(feedRows(reportedSnapshot(sql,upgrade)),feedRows(upgrade))
+ db.close()
+ console.log('December website review passed. Sixteen cases, original dates, no extra losses or outbound candidates, no repeated social sources.')
 }

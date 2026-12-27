@@ -99,6 +99,58 @@ const china=store()
 const story={...chinaPayments,coverage:'Feed',cat:'Theft',c:['CN'],date:'2026-12-26',confidence:'Reported',verified:false,aggregate:true,backfill:true,websiteOnly:true}
 send(china,packet([...chinaPaymentPosts][0]),packet('70',{...incident,c:['CN'],scope:'50 firms',sig:signature('Payment providers hit in China')}))
 assert.deepEqual(read(china,{...base,events:[story]}).events,[story])
+const verdicts=[],ledger=store()
+assert.equal(recordReported(ledger,[packet('11'),packet('11'),packet('13',{...incident,sig:[]}),packet('11',null,'12'),null],now,verdicts),true)
+assert.deepEqual(verdicts.map(r=>r.status),['accepted','unchanged','invalid','withdrawn','invalid'])
+assert.deepEqual(verdicts[3],{root:'11',post:'12',status:'withdrawn'})
+assert.equal(read(ledger).events.length,0)
+
+// One campaign, reported as both payments and fintech. Another count or
+// market remains distinct, even in a story with the same publication date.
+const activities=store(),chinaReport={...incident,c:['CN'],sector:'Fintech',scope:'50 firms',title:'AI-assisted attack reported against more than 50 firms'}
+send(activities,packet('71',chinaReport),packet('72',{...chinaReport,c:['BR']}),packet('73',{...chinaReport,scope:'51 firms'}))
+assert.deepEqual(read(activities,{...base,events:[story]}).events.map(r=>r.id),['R_73','R_72',story.id])
+const histories=store()
+const bank={...incident,org:'International Bank of Tajikistan',c:['TJ'],scope:'',sector:'Bank',title:'International Bank of Tajikistan hit by cyberattacks',sig:[1]}
+send(histories,packet('74',bank),packet('75',{...bank,cat:'Disruption',sig:[2],title:'International Bank of Tajikistan restricted services after a cyberattack.'}))
+assert.equal(read(histories).events.length,1)
+const namedDisruption={...bank,cat:'Disruption',title:'Bank temporarily offline after cyberattack.'}
+send(histories,packet('76',{...namedDisruption,cat:'Data breach'},'76','74'))
+assert.equal(read(histories).events.length,2,'different category must not merge on group ID alone')
+const older={...library.events[0],org:bank.org,c:['TJ'],date:'2026-12-23',cat:'Disruption'}
+assert.deepEqual(read(histories,{...base,events:[older]}).events.map(r=>r.id),['R_76',older.id])
+const distinct=store()
+send(distinct,packet('80',named),packet('81',{...named,org:'Other Bank'}))
+assert.equal(read(distinct).events.length,2,'a shared link cannot merge different targets')
+
+// Simulate rows already stored by the previous version. A read is enough
+// to repair the count, and retraction of a source still removes its data.
+const past=store()
+function previous(id,body){
+ const {published,...data}=body
+ past.exec('INSERT INTO site_sources VALUES(?,?,?,?,?,?)',id,id,id,'R_'+id,published,JSON.stringify(data))
+}
+const parent='2137043169510564096',subsidiary='2137074211193802829'
+const jio={...bank,c:[],sector:'Financial services',org:'Jio Financial Services',cat:'Theft',title:'Jio Financial Services said a software compromise led to unauthorized transfers at Jio Payments Bank.'}
+const lender={...jio,org:'Jio Payments Bank',c:['IN'],cat:'Intrusion',title:'Jio Payments Bank lost funds after a third-party software compromise.'}
+previous(parent,jio)
+previous(subsidiary,lender)
+previous('2136979991065661535',{...jio,org:'Coinbase',title:'Coinbase theft',c:['IN','SE','FR']})
+previous('2137080389705531802',{...incident,scope:'7 banks',c:['IN']})
+past.exec('INSERT INTO site_revision VALUES(1,?)',now)
+assert.equal(read(past).events.length,1)
+const [vendor]=read(past).events
+assert.equal(vendor.id,'R_'+parent)
+assert.equal(vendor.org,'Jio Payments Bank')
+assert.deepEqual(vendor.c,['IN'])
+assert.equal(read(past).articles.length,2)
+send(past,packet('82',lender))
+assert.equal(read(past).events.length,1,'next matching report must join the repaired case')
+send(past,packet('83',{...jio,title:'A theft of equipment was reported at Jio Financial Services.'}))
+assert.equal(read(past).events.length,2,'the parent is independent outside the vendor incident')
+send(past,packet('82',null,'84'),packet(subsidiary,null,String(BigInt(subsidiary)+1n)))
+assert.deepEqual(read(past).events.find(e=>e.id===vendor.id).c,[])
+assert.equal(past.exec('SELECT COUNT(*) n FROM site_sources').toArray()[0].n,6)
 console.log('Reported cases passed: no location, scope matching, edits, replays, APIs and reconciliation.')
 
 

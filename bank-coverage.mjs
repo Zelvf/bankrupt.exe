@@ -4,6 +4,7 @@ export const bankSources=['BSCNews','AimInvestments']
 // Long names must be in the shared intake and receiver directories. Otherwise
 // the shorter "Bank of India" alias wins before the story matcher sees them.
 export const researchBanks=[
+ ['TN CyberTech Bank','ZW'],
  ['Central Bank of India','IN'],['Union Bank of India','IN'],['Reserve Bank of India','IN'],
  ['CIMB Niaga','ID'],['CIMB Thai','TH'],['CIMB Philippines','PH'],['CIMB Singapore','SG'],['CIMB','MY'],
  ['CSB Bank','IN','Catholic Syrian Bank'],['China Merchants Bank','CN','招商银行','招商銀行']]

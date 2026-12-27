@@ -1,7 +1,8 @@
 import {chinaPayments} from './china-payments.mjs'
 import {coinbaseUSD,coinbaseEstimate} from './coinbase-estimate.mjs'
-// Editorial review of bank disclosures and reporting from 23 Nov through
-// 26 Dec 2026. Store the publication time, never the time of this import.
+import {decemberReviews} from './december-reviews.mjs'
+// Editorial review of bank disclosures and reporting. Store the publication
+// time, never the time of this import.
 // Midnight UTC denotes a date-only document. Keep translated titles concise.
 const source=(date,lang,source,link,title)=>({
  date:new Date(date.length===10?date+'T00:00:00Z':date).toISOString(),
@@ -16,7 +17,7 @@ function entry(id,org,c,cat,confidence,impact,reports,fields={}){
   evidence:confidence==='Disclosed'?'Reviewed bank or regulator disclosure. Dates follow the linked publications.':'Reviewed coverage from multiple publishers. Dates follow the linked publications.',
   ...fields}
 }
-export const reviewVersion='2026-12-26.5'
+export const reviewVersion='2026-12-27.2'
 export const reviewed=[
  entry('indian_bank','Indian Bank','IN','Disruption','Corroborated',
   'Indian Bank took internet banking offline after a surge of malicious bot traffic. It restored access on December 23. Mobile banking remained available.',[
@@ -215,7 +216,8 @@ export const reviewed=[
   evidence:'Caixin cited multiple industry sources. Odaily summarized the same reporting. The affected companies were not named, and the reporting does not establish a breach of bank systems.',
   ai:'Industry sources told Caixin the attackers used AI tools. No specific model was identified.',
   loss:'Several million yuan reportedly stolen from one company. Total losses unknown.',
-  aliases:['China payment providers','Chinese payment companies','Chinese settlement accounts','银企直连','第三方支付机构']})
+  aliases:['China payment providers','Chinese payment companies','Chinese settlement accounts','银企直连','第三方支付机构']}),
+ ...decemberReviews(entry,source)
 ]
 
 // Target a known old estimate. Never replace a later company disclosure.

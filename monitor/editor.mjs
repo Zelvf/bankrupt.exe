@@ -1,7 +1,8 @@
+import {reportPlaces} from '../report-places.mjs'
 import {financialDecision,companyKey,financeTarget} from '../finance-coverage.mjs'
 import {model,worthy,limitRestriction} from './screen.mjs'
 import {formatDraft} from '../draft-format.mjs'
-import {bankAccounts} from './x-rules.mjs'
+import {bankAccounts,bankAuthor} from './x-rules.mjs'
 import {banks} from '../signals.mjs'
 import {researchBanks} from '../bank-coverage.mjs'
 import {exactByline,verifiedSource} from '../source-identity.mjs'
@@ -59,6 +60,15 @@ function supportedCounts(text,post,facts){
  const units=text.match(/\b\d{1,6}(?:,\d{3})? (?:branches|customers|clients|users|accounts|ATMs|records|locations)\b/gi)||[]
  return units.length+percent===numbers.length&&!/\d[.,]\d{1,2}\b/.test(text)
 }
+// An affected market is not a company. Preserve a concrete multi-firm
+// incident only if the source and draft independently name the same market.
+export function paymentCampaign(post,text){
+ const scope=/\bpayment(?:s)? (?:firms|companies|institutions|providers|processors)\b/i
+ const harm=/\b(?:cyber[ -]?attacks?|hackers?|hack(?:ed|ing)|breach(?:ed)?|theft|stole|stolen|diverted|unauthori[sz]ed transfers)\b/i
+ if(![post,text].every(s=>typeof s==='string'&&scope.test(s)&&harm.test(s)))return
+ const place=reportPlaces(post),draft=reportPlaces(text)
+ if(place.length===1&&draft.length===1&&place[0]===draft[0])return 'payments:'+place[0]
+}
 export function candidate(raw,post,decision,official,created,now){
  if(typeof raw!=='string'||!worthy(decision))return
  let d
@@ -84,7 +94,7 @@ export function candidate(raw,post,decision,official,created,now){
  if(decision==='NATIONAL'&&(!/alert|threat level/i.test(text)||/\b(?:banks?|banking|breach|theft|fraud|hacked|customers?)\b/i.test(text)))return
  if(financialDecision(decision)){
   if(/\b(?:the bank|a bank|banking institution)\b/i.test(text))return
-  const firm=companyKey(d.company,text,post)||companyKey(financeTarget(text)?.key,text,post)
+  const firm=companyKey(financeTarget(text)?.key,text,post)||paymentCampaign(post,text)||companyKey(d.company,text,post)
   if(!firm)return
   result.firm=firm
   result.reason='attribution'
@@ -94,8 +104,7 @@ export function candidate(raw,post,decision,official,created,now){
 export async function compose(ai,packet,decision,now=Date.now()){
  if(!worthy(decision))return
  const post=packet.data.note_tweet?.text||packet.data.text
- const tag=packet.matching_rules?.find(t=>t.tag?.startsWith('k2t.notice.'))?.tag
- const official=financialDecision(decision)?'':bankAccounts.get(tag?.slice(11))||''
+ const official=financialDecision(decision)?'':bankAccounts.get(bankAuthor(packet))||''
  const leakReport=packet.matching_rules?.some(t=>t.tag==='k2t.darkweb')
  const restriction=limitRestriction(post)&&!official&&!financialDecision(decision)
  const facts=!official&&!leakReport&&['UPDATE','INCIDENT'].includes(decision)&&arrestFacts(post)
@@ -105,7 +114,7 @@ export async function compose(ai,packet,decision,now=Date.now()){
  const prompt=facts?instructions.replace('Keep exact operational counts only when they appear in the source. Avoid dates, loss figures,',
   'Keep the arrest count, including any “more” qualifier, the full bank name and the heist amount in rupees. Omit any dollar conversion. Describe the arrest as a new development in the earlier heist. Avoid dates,'):
   financialDecision(decision)?instructions.replace('label, reason and text','label, reason, text and company'):instructions
- const style=restriction?'Keep the bank name, default qualifier and the exact transfer limit cut as a percentage when given. Say reportedly. A precaution does not imply the bank was attacked. Do not infer an outage or a breach.':decision==='NATIONAL'?'A national cyber threat alert. State the country and alert change with explicit attribution. No bank, fraud, monetary, AI causation or breach claims.':financialDecision(decision)?'For this nonbank financial services report, also return company as a fourth string field. Use the exact company name from the source in both company and text. Use reportedly, state only the reported development and never call the company a bank. Never infer loss, exposure or customer impact.':official?'This is the bank’s own statement. Start text with "'+official+' says".':'This is third-party reporting. Include the word "reportedly" in text. Never speak as the bank.'
+ const style=restriction?'Keep the bank name, default qualifier and the exact transfer limit cut as a percentage when given. Say reportedly. A precaution does not imply the bank was attacked. Do not infer an outage or a breach.':decision==='NATIONAL'?'A national cyber threat alert. State the country and alert change with explicit attribution. No bank, fraud, monetary, AI causation or breach claims.':financialDecision(decision)?'For this nonbank financial services report, also return company as a fourth string field. Use the exact company name from the source in both company and text. If the report names only a country and multiple payment firms, preserve the country and the words payment firms in the summary and leave company empty. Use reportedly, state only the reported development and never call the company a bank. Never infer loss, exposure or customer impact.':official?'This is the bank’s own statement. Start text with "'+official+' says".':'This is third-party reporting. Include the word "reportedly" in text. Never speak as the bank.'
  let input=0,output=0
  for(let attempt=0;attempt<2;attempt++){
   if(attempt&&fallbackCopy)break

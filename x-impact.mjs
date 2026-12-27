@@ -1,3 +1,4 @@
+import {financialFollowup,followupTitles} from './financial-followup.mjs'
 // Select a heading from the published facts only. News never requests
 // or appends an engagement question, including previously cached copy.
 const themes=[
@@ -12,6 +13,8 @@ const themes=[
 ]
 export function topicTitle(text){
  const facts=text.replace(/https?:\/\/\S+/g,'').trim()
+ const action=financialFollowup(facts)
+ if(action)return followupTitles[action].toUpperCase()
  return (themes.find(([re])=>re.test(facts))||themes.at(-1))[1]
 }
 export function discussion(item){

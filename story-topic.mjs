@@ -3,10 +3,12 @@
 import {banks} from './signals.mjs'
 import {researchBanks} from './bank-coverage.mjs'
 import {financeTarget} from './finance-coverage.mjs'
+import {financialFollowup} from './financial-followup.mjs'
 const normal=s=>String(s||'').normalize('NFKD').toLowerCase().replace(/(\p{Script=Latin})\p{M}+/gu,'$1').normalize('NFC').replace(/[^\p{L}\p{N}\p{M}]+/gu,' ').trim()
 const key=name=>normal(name).replaceAll(' ','')
 export const directory=[...banks,...researchBanks,['Maybank','MY','Maybank2u','Malayan Banking'],
- ['Indian Bank','IN'],
+ ['Indian Bank','IN'],['Saraswat Bank','IN'],['Grameen Bank','BD'],['Snappi','GR'],['Europabank','BE'],
+ ['Karur Vysya Bank','IN','Karur Vysya'],['CSG Forte','US'],
  ['Reserve Bank of India','IN','RBI'],['Central Bank of India','IN'],
  ['Union Bank of India','IN'],['Bank of Ireland','IE'],['State Bank of India','IN','SBI'],['Tomato Bank','JP'],['SBI NeoBanking','JP','SBI Neo Banking'],['Moneris','CA'],
  ['Bank of India','IN','BOI'],['Commonwealth Bank','AU','CommBank']]
@@ -42,6 +44,7 @@ function publicationTarget(text,t,bank){
  if(/インド銀行/.test(t))return 'bankofindia'
  if(/\bbank of baroda\b/.test(t)||(/\b(?:BOB|BoB)\b/.test(text)&&/\b(?:leak\w*|breach\w*|expos\w*|data|accounts?|banking|cyber\w*)\b/.test(t)))return 'bankofbaroda'
  if(/\b(?:credit mutuel arkea|arkea|credit akea bank)\b/.test(t))return 'creditmutuelarkea'
+ if(/\bcoinbase\b/.test(t)&&/\b(?:hack\w*|exploit\w*|breach|theft|stolen)\b/.test(t))return 'coinbase'
  if(/\b(?:p and s|p s|psb) bank\b/.test(t)&&/\b(?:punjab|sind|kotak|india|indian)\b/.test(t))return 'punjabsindbank'
  if(/\b(?:third|another|unnamed|an|major|large) indian bank\b/.test(t)&&!t.includes('indian bank ltd'))return 'sectorin'
  const name=institution(t,bank)
@@ -54,6 +57,7 @@ function publicationTarget(text,t,bank){
  if(/\b(?:indian banks|banks (?:in|across) india|india s banks|india s banking (?:sector|system))\b/.test(t)&&
    !/\b(?:[A-Z][a-z]+ ){1,3}Bank\b/.test(text))return 'sectorin'
  if(/\b(?:asian banks|banks (?:in|across) asia)\b/.test(t))return 'sectorasia'
+ if(/\b(?:china|chinese)\b/.test(t)&&/\bpayments? (?:companies|firms|institutions|processors|providers)\b/.test(t))return 'paymentscn'
  if(/\b(?:bangladeshi banks|banks in bangladesh)\b/.test(t))return 'sectorbd'
  // Preserve unfamiliar names when a financial firm leads the sentence.
  // Require an explicit reporting verb. Do not key on a generic noun or an outlet.
@@ -82,7 +86,8 @@ export function storyFact(text,org,{phase,lane,kind,allowNames=false}={}){
  const topic=fact=>org+':'+fact
  if(lane==='Check claim'||phase==='correction'||denied.test(t))return topic('response')
  if((phase==='restored'||resumed.test(t))&&!/\b(?:not|being restored|being resumed|currently restoring|partial\w*|plan\w*|yet|expect\w*|working to|will|aims? to|hopes? to)\b/.test(t))return topic('restored')
- if(/\b(?:arrested|arrests|indicted|charged with)\b/.test(t))return topic('arrest')
+ const followup=financialFollowup(t)
+ if(followup)return topic(followup)
  if(/\b(?:expanded|revised|additional|increased|newly|raised|lowered)\b/.test(t)&&/\b(?:customers?|records?|accounts?|victims?|clients?|losses)\b/.test(t)&&/\d|additional (?:customers|victims|records)|revised (?:toll|estimate|losses)/.test(t))return topic('scope')
  if(channel.test(t)&&(paused.test(t)||/\b(?:security measures|service notice)\b/.test(t)))return topic('restriction')
  if(/\bransomware\b/.test(t))return topic('ransomware')

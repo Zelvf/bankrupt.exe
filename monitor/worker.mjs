@@ -1,27 +1,17 @@
 import {monitorEnvironment,gptModel} from '../gpt-client.mjs'
 import {summary,initRecovery} from './recovery.mjs'
-import {compose} from './editor.mjs'
+import {reviewPacket,initAudit,auditStatus} from './second-review.mjs'
 import {initRelay,flush} from './relay.mjs'
 import {DurableObject} from 'cloudflare:workers'
 import {monitorStatus,tick,recoverGaps} from './x-monitor.mjs'
-import {initScreen,screen,stats,worthy} from './screen.mjs'
-import {initLeads,purge,ingest} from './x-leads.mjs'
+import {initScreen,stats} from './screen.mjs'
+import {initLeads,purge} from './x-leads.mjs'
 import {settings} from './x-rules.mjs'
 import {preview} from './x-preview.mjs'
 
 export class Reader extends DurableObject{
- constructor(ctx,env){super(ctx,monitorEnvironment(env));this.sql=ctx.storage.sql;initLeads(this.sql);initRelay(this.sql);initScreen(this.sql);initRecovery(this.sql);this.recoveryEnabled=true}
- async review(packet,now){
-  const decision=await screen(this,packet,now)
-  if(!decision)return
-  let result
-  if(worthy(decision)&&decision!=='MARKET'&&decision!=='ACCESS'){
-   result=await compose(this.env.AI,packet,decision,now)
-   this.sql.exec('UPDATE screening SET input=input+?,output=output+? WHERE post=?',result.input,result.output,packet.data.id)
-  }
-  ingest(this.sql,packet,now,decision,result?.draft)
-  if(worthy(decision)||decision==='SITE'||packet.data.edit_history_tweet_ids?.length>1)await this.relay()
- }
+ constructor(ctx,env){super(ctx,monitorEnvironment(env));this.sql=ctx.storage.sql;initLeads(this.sql);initRelay(this.sql);initScreen(this.sql);initAudit(this.sql);initRecovery(this.sql);this.recoveryEnabled=true}
+ async review(packet,now){return reviewPacket(this,packet,now)}
  async relay(){await flush(this)}
  async poll(){
   this.ctx.waitUntil(flush(this))
@@ -46,18 +36,24 @@ export class Reader extends DurableObject{
   return true
  }
  async alarm(){await this.poll()}
- trace(post){
+ async trace(post){
   const result=this.sql.exec(`SELECT s.seen,s.decision,l.group_id AS gid,f.stamp AS forwarded,
    json_extract(l.body,'$.bank') AS bank,json_extract(l.body,'$.lane') AS lane,
    json_extract(l.body,'$.original') AS original,json_extract(l.body,'$.byline') AS byline,
    CASE json_extract(l.body,'$.backup') WHEN 1 THEN 'held' WHEN 0 THEN 'reviewed' END AS copyStatus
    FROM screening s LEFT JOIN x_leads l ON l.post=s.post LEFT JOIN forwarded f ON f.gid=l.group_id
    WHERE s.post=?`,post).toArray()[0]
-  return result||{decision:null}
+  if(!result)return {decision:null}
+  const review=this.sql.exec('SELECT first_code,second_code,route FROM review_audit WHERE post=?',post).toArray()[0]
+  const site=this.sql.exec('SELECT status FROM site_results WHERE post=?',post).toArray()[0]
+  let receipt
+  try{receipt=await this.env.ALERTS.receipt(post,result.gid)}catch{receipt={state:'unavailable'}}
+  return {...result,review,site:site?.status,receipt}
+
  }
- status(){const m=monitorStatus(this);return {...m,reviewEngine:{model:gptModel,effort:'none',
+ status(){const m=monitorStatus(this);return {...m,secondReview:auditStatus(this.sql),reviewEngine:{model:gptModel,effort:'none',
   lastMeteredReview:this.sql.exec('SELECT max(seen) AS t FROM screening WHERE input>0 AND output>0').toArray()[0]?.t},recovery:summary(this.sql,m.unlimited?Infinity:m.cap),ownerGuard:!!this.owner,screening:stats(this.sql),marketWatch:this.sql.exec("SELECT count(*) selected,max(seen) latest FROM screening WHERE decision='MARKET'").one(),...this.sql.exec('SELECT count(*) classified,count(DISTINCT group_id) leads FROM x_leads').one(),finance:this.sql.exec("SELECT count(*) selected,count(DISTINCT group_id) groups FROM x_leads WHERE json_extract(body,'$.review') IN ('FINANCE','FINANCE_UPDATE')").one(),originalsAndQuotes:this.verifiedFilters||0,verifiedAt:this.verifiedAt||null,relay:this.relayState||null,forwarded:this.sql.exec("SELECT count(*) n FROM forwarded").one().n,heartbeat:this.heartbeat||null,reason:this.reason||null}}
- clean(){purge(this.sql);this.sql.exec('DELETE FROM screening WHERE seen<?',Date.now()-7*86400000);this.sql.exec('DELETE FROM forwarded WHERE stamp<?',Date.now()-7*86400000)}
+ clean(){purge(this.sql);this.sql.exec('DELETE FROM review_audit WHERE seen<?',Date.now()-7*86400000);this.sql.exec('DELETE FROM site_results WHERE stamp<?',Date.now()-7*86400000);this.sql.exec('DELETE FROM screening WHERE seen<?',Date.now()-7*86400000);this.sql.exec('DELETE FROM forwarded WHERE stamp<?',Date.now()-7*86400000)}
 }
 const reader=e=>e.DB.get(e.DB.idFromName('single-pilot'))
 const meta={'Cache-Control':'no-store','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'none';style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none';form-action 'none'",'X-Content-Type-Options':'nosniff'}

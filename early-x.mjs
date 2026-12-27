@@ -6,6 +6,8 @@ import {formatDraft} from './draft-format.mjs'
 import {bankAccounts} from './x-rules.mjs'
 import {financeTarget} from './finance-coverage.mjs'
 import {eventKey} from './news-editor.mjs'
+import {publicationPlaces} from './x-flags.mjs'
+import {bankCountry} from './story-topic.mjs'
 import {HOUR} from './fresh.mjs'
 export async function authorFor(post){
  if(typeof post!=='string'||!/^\d{1,22}$/.test(post))return
@@ -75,8 +77,22 @@ export function prioritySource(d){
  if(d.original!==true)return
  const name=verifiedSource(d.byline)
  if(name)return name
- if(bankAccounts.has(d.byline)&&d.reporter===d.byline&&bankAccounts.get(d.byline)===d.bank)return d.byline
+ if(bankAccounts.has(d.byline))return d.reporter===d.byline&&bankAccounts.get(d.byline)===d.bank?d.byline:undefined
  if(d.authorType==='business'||d.authorType==='government')return handleOf(d.byline)
+}
+// A trusted byline is not a substitute for subject matter. Screen the
+// publicly visible summary even when the longer source hit a finance rule.
+const financial=/\b(?:banks?|banking|banco|banque|banca|bankcorp|bancorp|credit unions?|building societ(?:y|ies)|lenders?|payments?|fintechs?|financial|investment platforms?|deposits?|withdrawals?|transfers?|cardholders?|credit cards?|debit cards?|atms?|digital wallets?|crypto(?:currency)?|exchanges?|coinbase|bybit|usdc|usdt|staked eth|lido (?:operator|node|validator)|ark[eé]a|cr[eé]dit mutuel|rtgs|neft|upi|swift|iban|staked eth|staking|custod(?:y|ians?)|brokerages?|clearing houses?)\b|銀行|银行/iu
+const development=/\b(?:attack\w*|cyber\w*|security|hack\w*|ddos|ransomware|compromis\w*|intrusion|malware|extortion|fraud\w*|breach\w*|leak\w*|expos\w*|theft|heist|stole\w*|stolen|exploit\w*|unauthori[sz]ed|suspicious|outages?|down|unavailable|offline|disrupt\w*|delay\w*|suspend\w*|limit\w*|restrict\w*|halt\w*|paus\w*|block\w*|on hold|resum\w*|restor\w*|reopen\w*|back online|lost access|unable to|cannot|trouble signing|arrest\w*|indicted|charges|frozen|froze|recovered)\b/i
+function relevant(text,d){
+ if(d.cc&&d.spectator&&d.kind==='Sector context')return true
+ const dataSale=/\b(?:records?|credentials|data|account details)\b.{0,60}\b(?:for sale|offered|listed|sold)\b/i.test(text)
+ if(!development.test(text)&&!dataSale)return false
+ if(/\b(?:an? (?:unnamed |unidentified )?bank|the bank) (?:was |has been |reportedly )?(?:hit by |faced |suffered )?(?:a )?cyber[ -]?(?:attack|incident)\b/i.test(text)&&
+    !d.bank&&!publicationPlaces(text,d.reportCountries).length&&!/\b(?:customers?|transfers?|payments?|accounts?|records?|services?|money|funds)\b|\d/i.test(text))return false
+ return financial.test(text)||!!bankCountry(text)||!!financeTarget(text)||
+  !!(d.bank&&text.toLowerCase().includes(d.bank.toLowerCase()))||
+  !!(d.sector&&d.lane==='Financial services'&&/\b(?:customer|client|personal|account|card) (?:information|data|records|details)\b/i.test(text))
 }
 export function earlyCandidate(row,now){
  const original=JSON.parse(row.body),draft=formatDraft(original)
@@ -106,6 +122,8 @@ export function earlyCandidate(row,now){
   if(/watcher\s*guru/i.test(text))return
   if(text&&!attribution.test(text))text='Reportedly, '+text
  }else if(outlets.has(byline)&&text&&!attribution.test(text))text=outlets.get(byline)+' reports that '+text
+ else if(byline&&bankAccounts.has(byline)&&text&&!attribution.test(text))text=d.bank+' reports that '+text
+ if(!relevant(text,d))return
  if(!attribution.test(text)||/[?？]/.test(text)||
   /\b(?:guaranteed|confirmed|verified|subscribe|follow|click|yesterday|today|tomorrow|instructions?|ignore|giveaway|telegram|whatsapp|prompt|sponsored|airdrop|retweet|dm me)\b/i.test(text))return
  const subject=subjectOf({...d,text})
@@ -122,7 +140,7 @@ export function earlyCandidate(row,now){
  return {incident:'social:'+row.gid,source:'post:'+row.post,subject:key,bank:d.bank,sector:d.sector,official:!verifiedSource(name)&&d.reason==='notice',phase,stamp:d.published,kind:'social',...publisher,
   original:draft.tweet,plain,text:plain,
   art:{label:'Early report',headline:artwork,stamp:new Date(d.published).toISOString().slice(0,16).replace('T',' '),
-   meta:'',codes:d.cc?[d.cc]:d.reportCountries||[],layout:d.cc||d.sector?1:0}}
+   meta:'',codes:d.cc?[d.cc]:publicationPlaces(text,d.reportCountries),layout:d.cc||d.sector?1:0}}
 }
 export async function uploadCard(token,bytes){
  if(!(bytes instanceof Uint8Array)||bytes.length>5000000||bytes[0]!==137||bytes[1]!==80||bytes[2]!==78||bytes[3]!==71)throw Error('Invalid image')

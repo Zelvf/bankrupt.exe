@@ -1,6 +1,6 @@
 import {gptModel} from './gpt-client.mjs'
 import {base,rankCoverage} from './kratos-rank.mjs'
-import {HOUR,DAY} from './fresh.mjs'
+import {HOUR,DAY,resurfaced} from './fresh.mjs'
 export const selective=env=>env?.X_EDITORIAL==='selective'
 export const dayStart=t=>Math.floor((t+HOUR)/DAY)*DAY-HOUR
 export const thresholds=[70,60,50,40,30,20,10,1]
@@ -54,8 +54,7 @@ export function immediateReport(i,now){
  if(i?.kind!=='social'||!i.trustedOriginal||!Number.isSafeInteger(i.stamp)||
    now<i.stamp||now-i.stamp>=HOUR||!['incident','service','scope','restored','correction'].includes(i.phase))return false
  const text=i.plain
- if((text.match(/\b(?:19|20)\d{2}\b/g)||[]).some(y=>Number(y)<new Date(now).getUTCFullYear()))return false
- if(/\b(?:last (?:week|month|year)|(?:days?|weeks?|months?|years?) ago|historical|archive|anniversary|simulation|hypothetical|previously)\b/i.test(text))return false
+ if(resurfaced(text,now)||/\b(?:simulation|hypothetical)\b/i.test(text))return false
  if(i.phase==='correction')return true
  return !doubt.test(text)&&!/\b(?:unverified|disput\w*|false|rumou?rs|claims?|allegedly|unclear|possible|planned|scheduled|plans to|speculat\w*|no evidence|no such)\b/i.test(text)
 }

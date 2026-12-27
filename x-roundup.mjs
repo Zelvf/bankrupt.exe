@@ -4,6 +4,7 @@ import {gap} from './x-priority.mjs'
 import {places} from './art/story.mjs'
 import {publicSource} from './x-wire.mjs'
 import {formatDraft} from './draft-format.mjs'
+import {financialFollowup} from './financial-followup.mjs'
 
 export const boundary=now=>Math.floor(now/gap)*gap
 export const inWindow=(stamp,end)=>stamp>=end-gap&&stamp<end
@@ -43,7 +44,8 @@ function category(item,line){
  const copy=line.replace(/https?:\/\/\S+/g,'')
  if(['correction','outlook','national'].includes(item.phase)||
     /\b(?:denies|denied|no evidence|ruled out|not a|unrelated|risk of|warning|prevented|attempted)\b/i.test(copy))return 'updates'
- if(/\b(?:arrested|arrests?)\b/i.test(copy))return 'arrests'
+ const action=financialFollowup(copy)
+ if(action)return action==='arrest'?'arrests':action
  if(item.phase==='scope')return 'updates'
  if(item.phase==='restored'||/\b(?:restored|resumed|back online|working again|reopened)\b/i.test(copy))return 'restoration'
  if(/\b(?:data (?:breach|leak|theft)|breach(?:es)?|exposed records)\b/i.test(copy))return 'breach'
@@ -55,7 +57,8 @@ function category(item,line){
 const labels={
  attack:['a cyberattack','cyberattacks'],breach:['a data breach','data breaches'],
  service:['a service disruption','service disruptions'],restoration:['service restoration','service restorations'],
- arrests:['arrests','arrests'],fraud:['suspected fraud','suspected fraud'],updates:['a banking update','banking updates']
+ arrests:['arrests','arrests'],charges:['criminal charges','criminal charges'],freeze:['an asset freeze','asset freezes'],
+ fraud:['suspected fraud','suspected fraud'],updates:['a banking update','banking updates']
 }
 function lead(group,lines,codes){
  const types=new Map()

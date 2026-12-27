@@ -67,7 +67,8 @@ globalThis.fetch=async(url,opts)=>{
  return Response.json({ok:true,result:{message_id:1,chat:{id:Number(body.chat_id),type:group?'group':'private'}}})
 }
 const w=weeklySummary([...reviewed,reviewed[1]],now)
-assert.deepEqual([w.start,w.end,w.total,w.previous,w.countries,w.targets,w.sources],['2026-12-14','2026-12-20',6,3,2,6,10])
+assert.deepEqual([w.start,w.end,w.total,w.previous,w.countries,w.targets,w.sources],['2026-12-14','2026-12-20',6,4,2,6,10])
+assert.equal(weeklySummary(reviewed.filter(r=>r.id!=='B_khyber_20261207'),now).previous,3)
 assert.deepEqual(w.days,[0,0,1,4,1,0,0])
 assert.equal(supportedCases([{...reviewed[0],backfill:false},{...reviewed[1],confidence:'Claim'},{...reviewed[0],reports:[reviewed[0].reports[0]]}],now).length,0)
 assert.equal(supportedCases([{...reviewed[4],reports:[{link:'javascript:alert(1)',date:reviewed[4].date}]}],now).length,0)

@@ -9,7 +9,17 @@ const officials=[
  ['CommBank','Commonwealth Bank'],['Westpac','Westpac'],['HDFCBank_Cares','HDFC Bank'],
  ['TheOfficialSBI','State Bank of India'],['ZenithBank','Zenith Bank']
 ]
-export const bankAccounts=new Map(officials)
+export const bankAccounts=new Map([...officials,['SaraswatBank','Saraswat Bank']])
+// A verified matching rule or the expanded author with the exact author ID.
+// Names in the post, display names and authors of quoted posts are ignored.
+export function bankAuthor(packet){
+ const d=packet.data
+ const tag=packet.matching_rules?.find(r=>r.tag?.startsWith('k2t.notice.')&&bankAccounts.has(r.tag.slice(11)))?.tag.slice(11)
+ const username=d.author_id&&packet.includes?.users?.find(u=>u.id===d.author_id)?.username
+ if(username)return [...bankAccounts.keys()].find(k=>k.toLowerCase()===username.toLowerCase()&&(!tag||tag===k))
+ return tag
+}
+const saraswat=['notice.SaraswatBank','from:SaraswatBank ("cyber incident" OR "security incident" OR cyberattack OR "data breach" OR "digital channels" OR "internet banking" OR outage OR precautionary)']
 import {trustedHandles} from '../source-identity.mjs'
 const bylines=trustedHandles.filter(name=>name!=='BSCNews').map(name=>['by.'+name,'from:'+name+' (cyberattack OR cyberattacks OR "cyber attack" OR "data breach" OR ransomware OR hacked OR "data leak" OR "security incident" OR "bank transfers" OR "bank hack" OR "bank outage" OR "banking outage" OR "interbank payments" OR "cyber incident" OR "payment disruption" OR "unauthorized transfers")'])
 // Monitor banking reports only. This is a source filter, never bank confirmation.
@@ -39,7 +49,7 @@ const bscNews=['by.BSCNews','from:BSCNews (cyberattack OR cyberattacks OR "cyber
 const paymentScope=['paymentscope','("payment firms" OR "payment companies" OR "payment providers" OR "payment processors" OR "payment platforms" OR "settlement accounts" OR "settlement account") (hackers OR hacking OR hacked OR cyberattack OR cyberattacks OR "cyber attack" OR "data breach" OR ransomware OR "unauthorized transfers" OR "unauthorised transfers" OR ((AI OR "artificial intelligence") (attack OR attacks OR targeted)))']
 export function rules(profile){
  if(!['pilot','extended'].includes(profile))throw Error('Unknown rule profile')
- return [...primary,...local,...financeRules,...bankRules,spectatorRule,networks,...bylines,darkWeb,access,bscNews,paymentScope,...(profile==='extended'?extra:[])].map(([tag,value])=>({tag:'k2t.'+tag,value:value+exclude+' -is:retweet -is:reply'}))
+ return [...primary,...local,...financeRules,...bankRules,spectatorRule,networks,...bylines,darkWeb,access,bscNews,paymentScope,saraswat,...(profile==='extended'?extra:[])].map(([tag,value])=>({tag:'k2t.'+tag,value:value+exclude+' -is:retweet -is:reply'}))
 }
 export function credentialReady(env){
  return typeof env.X_STREAM_BEARER==='string'&&/^[A-Za-z0-9%_.~+\/=-]{45,768}$/.test(env.X_STREAM_BEARER)

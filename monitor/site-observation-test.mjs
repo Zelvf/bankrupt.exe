@@ -19,7 +19,7 @@ function store(...setup){
 }
 const sql=store(initLeads,initScreen,initRelay),server=store(initReported)
 const read=()=>reportedSnapshot(server,{created:new Date(now-60000).toISOString(),events:[],articles:[],latest:[]})
-const only=rules('pilot').at(-1)
+const only=rules('pilot').find(r=>r.tag==='k2t.paymentscope')
 assert.equal(only.tag,'k2t.paymentscope')
 for(const part of ['"payment firms"','"payment processors"','"settlement accounts"','hackers','cyberattacks'])assert.ok(only.value.includes(part))
 assert.doesNotMatch(only.value,/\bfrom:(?!Bankruptexe)/i)
@@ -103,7 +103,9 @@ ingest(sql,packet('108','Threat actors breached HSBC. Customer data was exposed.
 assert.equal(site('108').org,'HSBC')
 assert.equal(site('108').cat,'Data breach')
 assert.deepEqual(site('108').c,[])
-ingest(sql,packet('109','We detected a data breach affecting our systems. No funds were stolen.','109','k2t.notice.HSBC_UK'),now,'NOTICE')
+const hsbc=packet('109','We detected a data breach affecting our systems. No funds were stolen.','109','k2t.notice.HSBC_UK')
+hsbc.includes.users[1].username='HSBC_UK'
+ingest(sql,hsbc,now,'NOTICE')
 assert.equal(site('109').org,'HSBC')
 assert.equal(site('109').cat,'Data breach')
 ingest(sql,packet('110','Ransomware hit PayPal overnight.'),now,'FINANCE')
@@ -136,4 +138,61 @@ const old=packet('401')
 old.data.created_at=new Date(now-86400000).toISOString()
 ingest(sql,old,now,'SITE')
 assert.equal(site('401'),undefined)
+// Replays of the services and vendor disclosures missed on the website.
+// Use distinct synthetic IDs so production curation cannot satisfy a test.
+const reviewed=(text,firm)=>({text,label:'alert',reason:'attribution',firm})
+const pause=packet('501','Bank’s digital channels, mobile banking and website were put on hold as a matter of precaution due to a cyber incident. No customer account is impacted.','501','k2t.notice.SaraswatBank')
+pause.includes.users[1].username='SaraswatBank'
+ingest(sql,pause,now,'INCIDENT')
+assert.equal(site('501').org,'Saraswat Bank')
+assert.equal(site('501').cat,'Disruption')
+assert.deepEqual(site('501').c,[])
+ingest(sql,packet('502','INTERNATIONAL BANK OF TAJIKISTAN RESTRICTS SOME SERVICES AFTER CYBERATTACK'),now,'INCIDENT',
+ reviewed('International Bank of Tajikistan restricted some services after a cyberattack.'))
+assert.equal(site('502').org,'International Bank of Tajikistan')
+assert.deepEqual(site('502').c,['TJ'])
+ingest(sql,packet('503','A bank restricted some services after a cyberattack.'),now,'INCIDENT',
+ reviewed('Imaginary Bank restricted access to its services after a cyberattack.'))
+assert.equal(site('503').org,'')
+assert.deepEqual(site('503').c,[])
+assert.doesNotMatch(site('503').title,/Imaginary/)
+ingest(sql,packet('504','TD Bank is writing to customers about a data breach at a former vendor. There may have been limited unauthorized access to personal information. It does not name the company.'),now,'INCIDENT',
+ reviewed('TD Bank said there may have been exposure of personal information at a vendor.'))
+assert.equal(site('504').org,'TD Bank')
+assert.match(site('504').title,/Vendor incident.*possible exposure/)
+assert.notEqual(site('504').cat,'Data breach')
+ingest(sql,packet('505','The payment platform konfipay is offline after a security incident. The operator reported unauthorized payments.'),now,'FINANCE',
+ reviewed('The payment platform konfipay went offline after a security incident.','konfipay'))
+assert.equal(site('505').org,'konfipay')
+assert.equal(site('505').cat,'Disruption')
+ingest(sql,packet('506','A bank temporarily suspended its app after a suspected security event. Services were restored. No confirmed data breach was disclosed.'),now,'INCIDENT')
+assert.equal(site('506').cat,'Disruption')
+assert.match(site('506').title,/restored/)
+assert.doesNotMatch(site('506').title,/cyberattack|breach/i)
+for(const [i,words] of [
+ 'A bank is planning maintenance and may suspend services during a cyber incident.',
+ 'A bank denies its online services were restricted after a cyber incident.',
+ 'A vendor may have exposed the personal information of TD Bank customers.',
+ 'A bank was offline for scheduled maintenance. No cyberattack occurred.',
+ 'Cyber incidents reported at 7 Indian banks: BoI, CSB Bank and other banks.',
+ '7 Indian banks hit by cyberattacks: fraud, DDoS, credential theft.',
+ 'Cyberattacks hit SBI, BoI and 6 other Indian banks.',
+ 'Bangladesh: Hackers stole money across 4 banks. India: a theft hit a bank.',
+ 'A wave of cybersecurity incidents has hit the banking sector. Indian Bank was disrupted.',
+ 'A series of AI cyberattacks this week hit banks and agencies. • 🇨🇿 Fio Bank • 🇮🇳 Bank of India'
+].entries()){
+ const id=String(520+i)
+ ingest(sql,packet(id,words),now,'INCIDENT')
+ assert.equal(site(id),undefined,words)
+}
+ingest(sql,packet('550','Hackers targeted 50 payment firms in Kenya and Uganda with a single cyberattack.'),now,'SITE')
+assert.deepEqual(site('550').c,['KE','UG'])
 console.log('Site-only reports passed: anonymous and named targets, trusted and ordinary sources, retries, edits and exclusions.')
+ingest(sql,packet('551','TN CyberTech Bank temporarily suspends access from the UK and the Americas after a cybersecurity incident.'),now,'INCIDENT',
+ reviewed('TN CyberTech Bank reportedly restricted online banking access after a security incident.'))
+assert.equal(site('551').org,'TN CyberTech Bank')
+assert.equal(site('551').cat,'Disruption')
+ingest(sql,packet('552','Example Bank restricts online access from abroad following cybersecurity incidents.'),now,'INCIDENT',
+ reviewed('Example Bank reportedly limited overseas logins after security incidents.'))
+assert.equal(site('552').org,'Example Bank')
+assert.equal(site('552').cat,'Disruption')

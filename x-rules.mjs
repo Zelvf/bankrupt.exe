@@ -3,10 +3,10 @@ const officials=[
  ['MyMaybank','Maybank'],['AskCiti','Citibank'],['BankofAmerica','Bank of America'],
  ['HSBC_UK','HSBC'],['BarclaysUKHelp','Barclays'],['AskNationwide','Nationwide'],
  ['CommBank','Commonwealth Bank'],['Westpac','Westpac'],['HDFCBank_Cares','HDFC Bank'],
- ['TheOfficialSBI','State Bank of India'],['ZenithBank','Zenith Bank']
+ ['TheOfficialSBI','State Bank of India'],['ZenithBank','Zenith Bank'],['SaraswatBank','Saraswat Bank']
 ]
 export const bankAccounts=new Map(officials)
-const primary=officials.map(([handle])=>['notice.'+handle,'from:'+handle+' ("security incident" OR "cyber incidents" OR cyberattack OR precautionary OR "temporary unavailability" OR "security precaution" OR gangguan OR keselamatan OR #MBBAlert)'])
+const primary=officials.map(([handle])=>['notice.'+handle,'from:'+handle+' ("security incident" OR "cyber incident" OR "cyber incidents" OR cyberattack OR precautionary OR "temporary unavailability" OR "security precaution" OR gangguan OR keselamatan OR #MBBAlert)'])
 const local=[
  ['fr','(banque OR banques OR Arkéa OR Arkea OR "Crédit Mutuel") (cyberattaque OR piratage OR cyberbraquage OR "opérations frauduleuses" OR "virements suspendus")'],
  ['follow','(Arkéa OR Arkea OR "Crédit Mutuel") (préjudice OR "mis en examen" OR "mises en examen" OR parquet OR recovered OR losses)'],

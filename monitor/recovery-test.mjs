@@ -11,7 +11,7 @@ const sql={exec(q,...args){if(q.includes(';'))return db.exec(q)
  const rows=db.prepare(q).all(...args);return {toArray:()=>rows}}}
 initLeads(sql);initScreen(sql);initRelay(sql);initRecovery(sql)
 const filters=rules('pilot'),all=queries(filters),now=Date.now(),opts={from:now-10000000,until:null,cap:1000}
-assert.equal(filters.length,35)
+assert.equal(filters.length,36)
 assert.ok(filters.every(r=>r.value.includes(exclude)&&r.value.length<=1024))
 assert.ok(all.every(x=>x.query.includes(exclude)&&x.query.length<=512&&x.query.endsWith('-is:retweet -is:reply')))
 const d={sql,owner:'77',recoveryEnabled:true,env:{X_STREAM_BEARER:'test'}}
@@ -22,12 +22,12 @@ globalThis.fetch=async(url,params)=>{
   writes++
   const body=JSON.parse(params.body)
   if(body.add)active.push(...body.add.map((r,i)=>({...r,id:String(300+i)})))
-  else{assert.equal(active.length,70);active=active.filter(r=>!body.delete.ids.includes(r.id))}
+  else{assert.equal(active.length,72);active=active.filter(r=>!body.delete.ids.includes(r.id))}
  }
  return Response.json({data:active,meta:{result_count:active.length}})
 }
 await provision(d,'pilot');await provision(d,'pilot')
-assert.equal(writes,2);assert.equal(active.length,35);assert.ok(active.every(r=>r.value.includes(exclude)))
+assert.equal(writes,2);assert.equal(active.length,36);assert.ok(active.every(r=>r.value.includes(exclude)))
 const calls=[],alerts=[]
 const post=(id,text,author_id='9')=>({id:String(id),author_id,created_at:new Date(now-90000).toISOString(),text})
 d.env.ALERTS={async accept(items){alerts.push(...items);return {ack:items.map(x=>x.gid),privateReady:true,groupReady:true}}}
@@ -74,7 +74,7 @@ db.exec('UPDATE recovery SET retry=0; UPDATE x_meter SET n=967')
 globalThis.fetch=async()=>{requests++;throw Error('no reads permitted')}
 await recover(d,opts,filters);assert.equal(requests,2)
 assert.equal(summary(sql).state,'live allowance protected')
-console.log('35 live replacements, recovery, paging, duplicate suppression, own account, updates, rate limits and shared budget passed')
+console.log('36 live replacements, recovery, paging, duplicate suppression, own account, updates, rate limits and shared budget passed')
 
 db.exec('UPDATE recovery SET retry=0; UPDATE x_meter SET n=7')
 globalThis.fetch=async()=>{throw new DOMException('timeout','TimeoutError')}
@@ -137,9 +137,11 @@ console.log('Ongoing gap recovery remains metered and honors network backoff.')
 // Appending the sector query must preserve every existing recovery cursor.
 {
  const prior=filters.slice(0,34)
- assert.deepEqual(all.slice(0,-1),queries(prior))
- assert.equal(all.at(-1).tag,'k2t.paymentscope')
+ assert.deepEqual(all.slice(0,-2),queries(prior))
+ assert.equal(all.at(-2).tag,'k2t.paymentscope')
+ assert.equal(all.at(-1).tag,'k2t.notice.SaraswatBank')
  const pending=sql.exec('SELECT * FROM gaps ORDER BY id').toArray()
+ connected(d,filters.slice(0,35),now-38000)
  connected(d,filters,now-38000)
  assert.deepEqual(sql.exec('SELECT * FROM gaps ORDER BY id').toArray(),pending)
 }

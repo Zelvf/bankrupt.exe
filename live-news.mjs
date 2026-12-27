@@ -1,4 +1,4 @@
-import {reportPlaces} from './report-places.mjs'
+import {publicationPlaces} from './x-flags.mjs'
 import {chinaPayments,chinaPaymentPosts} from './china-payments.mjs'
 import {broadCoverage,incidentHeadline} from './feed-headline.mjs'
 import {accessUpdates} from './account-access.mjs'
@@ -69,13 +69,11 @@ export function updatesForNews(sql,now=Date.now()){
   const stamp=r.published||(posted>1577836800000?posted:r.seen)
   if(stamp<=now-DAY||stamp>now)continue
   const related=chinaPaymentPosts.has(r.post)
-  // The original post can mention a place omitted from the short summary.
-  // Only pre-migration rows need recovery from the reviewed copy.
-  const explicit=r.issuer?[]:r.reportCountries?JSON.parse(r.reportCountries):reportPlaces(r.summary)
+  const explicit=r.issuer?[]:publicationPlaces(r.summary,r.reportCountries?JSON.parse(r.reportCountries):[])
   const target=related?[chinaPayments.org,chinaPayments.cc]:r.issuer?[r.issuer]:topic(r,explicit)
   const broad=target[2]&&broadCoverage(r,target[0])
   const [name,knownCC,bank]=broad?['Banking']:target
-  const places=knownCC?[knownCC]:explicit
+  const places=knownCC&&(related||r.cc||!explicit.length)?[knownCC]:explicit
   const cc=places[0]
   const title=r.issuer?name+' · '+r.outlook+' market risk survey':name+' · '+subject(r)
   const headline=incidentHeadline(r,name)||(!broad?publicHeadline(r,name):undefined)

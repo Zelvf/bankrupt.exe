@@ -2,6 +2,7 @@ import {earlyCandidate} from '../early-x.mjs'
 import {socialScore} from '../x-priority.mjs'
 
 export function initRelay(sql){
+ sql.exec('CREATE TABLE IF NOT EXISTS site_results(post TEXT PRIMARY KEY,status TEXT,stamp INTEGER)')
  sql.exec('CREATE TABLE IF NOT EXISTS sent_site(root TEXT PRIMARY KEY,post TEXT,stamp INTEGER)')
  sql.exec('CREATE TABLE IF NOT EXISTS sent_evidence(root TEXT PRIMARY KEY,post TEXT,stamp INTEGER)')
  sql.exec('CREATE TABLE IF NOT EXISTS sent_mentions(root TEXT PRIMARY KEY,post TEXT,gid TEXT,published INTEGER,stamp INTEGER)')
@@ -74,8 +75,15 @@ export async function flush(desk){
   // needs a separate delivery when this group's first lead was already sent.
   const extra=originals.filter(o=>!leads.some(l=>l.post===o.post))
   const res=await desk.env.ALERTS.accept(leads,evidence,mentions,extra,sites)
-  if(res.sites===true)for(const {root,post} of sites)
+  let missing=false
+  if(res.sites===true)for(const {root,post} of sites){
+   // Older receivers only acknowledged the batch. Keep this distinct from
+   // a positive outcome. Missing per-item replies are retried on the next tick.
+   const status=Array.isArray(res.siteResults)?res.siteResults.find(r=>r.post===post&&r.root===root)?.status:'batch'
+   if(!['accepted','withdrawn','unchanged','invalid','batch'].includes(status)){missing=true;continue}
+   desk.sql.exec('INSERT OR REPLACE INTO site_results VALUES(?,?,?)',post,status,now)
    desk.sql.exec('INSERT OR REPLACE INTO sent_site VALUES(?,?,?)',root,post,now)
+  }
   if(res.mentions===true)for(const {root,post,gid,published} of mentions)
    desk.sql.exec('INSERT OR REPLACE INTO sent_mentions VALUES(?,?,?,?,?)',root,post,gid,published,now)
   if(res.received)for(const {root,post} of evidence)
@@ -85,7 +93,7 @@ export async function flush(desk){
    if(leads.some(x=>x.gid===gid))desk.sql.exec('INSERT OR IGNORE INTO forwarded VALUES(?,?)',gid,now)
   }
   desk.lastAck=now
-  desk.relayState=res.ack.length===leads.length&&(!evidence.length||res.received)&&(!mentions.length||res.mentions===true)&&(!sites.length||res.sites===true)?'Both paired':'Validation issue'
+  desk.relayState=!missing&&res.ack.length===leads.length&&(!evidence.length||res.received)&&(!mentions.length||res.mentions===true)&&(!sites.length||res.sites===true)?'Both paired':'Validation issue'
  }catch{desk.relayState='Retry pending'}finally{
   desk.inFlight=false
   if(desk.flushAgain){desk.flushAgain=false;await flush(desk)}

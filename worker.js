@@ -34,7 +34,7 @@ const withdrawn=new Set([])
 import {collect} from './collect.mjs'
 import {collectDirect} from './direct.mjs'
 import {coverageReview,coverageStatus,indexCases} from './coverage.mjs'
-import {gptEnvironment,reviewClient,gptModel} from './gpt-client.mjs'
+import {gptEnvironment,reviewClient,secondClient,gptModel,secondModel} from './gpt-client.mjs'
 import {snapshot,reviewVersion} from './pipeline.js'
 export class Desk extends DurableObject{
  sql=this.ctx.storage.sql
@@ -165,12 +165,13 @@ export class Desk extends DurableObject{
  }
  async researchBatch(items,evidence=[],mentions=[],originals=[],sites=[]){
   let received=false
+  const siteResults=[]
   const ack=this.ctx.storage.transactionSync(()=>{
    activate(this.sql)
    received=receiveReports(this.sql,evidence)
    const ids=queueAlerts(this.sql,items)
    receiveMentions(this.sql,mentions)
-   if(sites.length&&recordReported(this.sql,sites))this.publicCache=null
+   if(sites.length&&recordReported(this.sql,sites,Date.now(),siteResults))this.publicCache=null
    if(originals.length)queueAlerts(this.sql,originals,Date.now(),true)
    for(const item of items)if(item&&!item.access&&ids.includes(item.gid))xSignal(this.sql,item)
    return ids
@@ -183,7 +184,15 @@ export class Desk extends DurableObject{
      WHERE NOT EXISTS(SELECT 1 FROM news_x WHERE incident='social:'||u.gid OR source='post:'||u.post) LIMIT 1`).toArray().length)
    await this.armSooner(Date.now()+1)
   const status=telegramStatus(this)
-  return {ack,received,mentions:true,sites:true,privateReady:!!status.configured,groupReady:!!status.group}
+  return {ack,received,mentions:true,sites:true,siteResults,privateReady:!!status.configured,groupReady:!!status.group}
+ }
+ researchReceipt(post,gid){
+  if(!/^[1-9]\d{0,21}$/.test(post))return null
+  const row=this.sql.exec(`SELECT state,remote,attempted,
+    CASE WHEN source=? THEN 'source' ELSE 'group' END AS match
+    FROM news_x WHERE source=? OR incident=? ORDER BY (source=?) DESC LIMIT 1`,
+    'post:'+post,'post:'+post,'social:'+gid,'post:'+post).toArray()[0]
+  return row||null
  }
  async pairTelegramGroup(){return pairBankrupt(this)}
  async xMonitor(){return tick(this)}
@@ -290,6 +299,12 @@ export class ResearchRelay extends WorkerEntrypoint {
   const client=reviewClient(this.env.VIDEO_ASTRA)
   if(!client)throw Error('Review unavailable')
   return client.run(gptModel,request)
+ }
+ async receipt(post,gid){return desk(this.env).researchReceipt(post,gid)}
+ async secondReview(request){
+  const client=secondClient(this.env.VIDEO_ASTRA)
+  if(!client)throw Error('Second reviewer unavailable')
+  return client.run(secondModel,request)
  }
  async excludedAuthor(){return desk(this.env).excludedAuthor()}
  async accept(items,evidence=[],mentions=[],originals=[],sites=[]){return desk(this.env).researchBatch(items,evidence,mentions,originals,sites)}

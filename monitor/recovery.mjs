@@ -49,7 +49,7 @@ export function connected(desk,filters,now=Date.now()){
   const index=['k2t.networks','k2t.spectator','k2t.darkweb','k2t.by.BSCNews'].includes(last)?queries(filters).findIndex(r=>r.tag===last):-1
   const before=filters.slice(0,-1)
   // The three byline filters extend the queue without replaying the feed.
-  if(['k2t.access','k2t.paymentscope'].includes(last)&&old.version===JSON.stringify(before)){
+  if(['k2t.access','k2t.paymentscope','k2t.notice.SaraswatBank'].includes(last)&&old.version===JSON.stringify(before)){
    // Preserve the existing queue indices and avoid replaying old alerts.
    if(old.beat&&now-old.beat>12000)db.exec('INSERT INTO gaps VALUES(NULL,?,?,0,NULL,0)',Math.max(old.beat-10000,now-6*hour),now)
   }else if(filters.length>3&&filters.slice(-3).every(r=>r.tag.startsWith('k2t.by.'))&&old.version===JSON.stringify(filters.slice(0,-3))){

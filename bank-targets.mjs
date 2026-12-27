@@ -10,6 +10,9 @@ const unrelated=/\b(?:food|blood|power|river|memory|gene|seed|organ|sperm|cell|t
 const indirect=/\b(?:supplier|vendor|third[- ]party|service provider|contractor|food bank|blood bank|banking trojan|phishing (?:targets?|campaign)|impersonat\w*)\b/i
 // A sector label alone cannot promote an unrelated case or change bank-only views.
 const financialCases=new Map([
+ ['F_nexi_20261221',['Nexi','Payment processor']],['F_paycenter_20261223',['PayCenter','Payment processor']],
+ ['F_jaccs_20261207',['JACCS','Financial services']],['F_praemium_20261224',['Praemium','Investment platform']],
+ ['F_hargreaves_20261209',['Hargreaves Lansdown','Investment platform']],
  ['F_coinbase_20261225',['Coinbase','Crypto exchange']],['F_dias_20261224',['DIAS','Payment network']],
  ['L37',['Fidelity UK','Investment platform']],['L3',['Voya Financial','Financial services']],
  ['L28',['Allstate','Insurance']],['L1',['Sompo','Insurance']]
@@ -23,6 +26,10 @@ export function isTracked(r){
  if(r?.id===chinaPayments.id)return r.org===chinaPayments.org&&r.sector===chinaPayments.sector&&
   r.c?.length===1&&r.c[0]===chinaPayments.cc&&r.coverage==='Feed'&&r.confidence==='Reported'&&
   r.aggregate===true&&r.backfill===true&&r.websiteOnly===true&&r.verified===false
+ // Two articles refer to one provider notice. Keep this a reported case.
+ if(r?.id==='F_konfipay_20261223')return r.org==='konfipay'&&r.sector==='Payment processor'&&
+  r.c?.length===1&&r.c[0]==='DE'&&r.coverage==='Feed'&&r.confidence==='Reported'&&
+  r.backfill===true&&r.websiteOnly===true&&r.verified===false
  const entry=financialCases.get(r?.id)
  if(r?.financialReview&&r.verified&&r.websiteOnly&&r.coverage==='Feed'&&/^V[a-f0-9]{32}$/.test(r.id)&&nonBankSectors.has(r.sector)&&r.publishers>=2)return true
  return isBank(r)||!!(entry&&r.org===entry[0]&&r.sector===entry[1]&&r.verified&&r.websiteOnly)

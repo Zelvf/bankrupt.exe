@@ -156,9 +156,9 @@ function publisherClaim(desk,config,now,curated,index){
     const text=bankPost(curated?headline(item,now):item.text,{cc:item.cc||item.art?.codes?.[0],bank:item.bank,index})
     if(!item.urgentVideo&&Array.from(text.replace(/https?:\/\/\S+/g,'x'.repeat(23))).reduce((n,c)=>n+(c.codePointAt(0)<=4351?1:2),0)>280)continue
     const topic=publicationTopic(item.plain,{bank:item.bank||item.subject,phase:item.phase})
-    // An arrest is a distinct development even if an earlier change of
-    // scope was published for this institution. Repeats keep one topic.
-    if(topic?.endsWith(':arrest'))item.subject=topic
+    // Separate legal and asset-recovery developments even when an earlier
+    // update used the same institution and phase. Repeats keep one topic.
+    if(/:(?:arrest|charges|freeze)$/.test(topic))item.subject=topic
     const tokens=terms(item.plain.replace(/^🚨 EARLY REPORT\s+/u,''))
     const window=item.kind==='insight'?20*3600000:14*DAY
     if(past.some(r=>r.source===item.source||r.incident===item.incident||

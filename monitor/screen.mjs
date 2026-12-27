@@ -1,3 +1,4 @@
+import {bankAuthor} from './x-rules.mjs'
 import {gptModel} from '../gpt-client.mjs'
 import {accessBanks} from '../account-access.mjs'
 import {marketFacts} from '../market-brief.mjs'
@@ -37,27 +38,12 @@ export function initScreen(sql){
 export function stats(sql){
  return sql.exec("SELECT count(*) reviewed, coalesce(sum(decision IN ('ACCESS','INCIDENT','UPDATE','NOTICE','FINANCE','FINANCE_UPDATE','NATIONAL','MARKET','SITE')),0) selected, coalesce(sum(decision IN ('OTHER','OPINION','UNCLEAR')),0) held, coalesce(sum(decision='UNAVAILABLE'),0) failures, coalesce(sum(decision='PENDING'),0) pending,coalesce(sum(input),0) inputs,coalesce(sum(output),0) outputs FROM screening").toArray()[0]
 }
-export async function screen(desk,packet,now){
- const {sql}=desk,d=packet.data
- if(!/^[1-9]\d{0,21}$/.test(d?.id)||d.in_reply_to_user_id||d.referenced_tweets?.some(t=>['replied_to','retweeted'].includes(t.type)))return
- const root=d.edit_history_tweet_ids?.[0]||d.id
- if(!/^[1-9]\d{0,21}$/.test(root))return
- const post=d.note_tweet?.text||d.text
- if(typeof post!=='string'||!post.trim())return
- const claim=sql.exec("INSERT OR IGNORE INTO screening VALUES(?,?,'PENDING',0,0) RETURNING post",d.id,now).toArray()[0]
- if(!claim)return
- const market=marketFacts(packet,now)
+// Both independent reviewers obey the same limits on what may be published.
+export function applyLimits(result,packet,now){
+ const post=packet.data.note_tweet?.text||packet.data.text
  const tags=(packet.matching_rules||[]).map(r=>r.tag||'')
- const source=tags.some(t=>t.startsWith('k2t.notice.'))?'Bank account':(exactByline(tags)||tags.includes('k2t.darkweb')||spectator(packet)||tags.includes('k2t.news')||tags.includes('k2t.press')||tags.includes('k2t.bankwire'))?'News account':'Public report'
- const national=!!alertPlace(packet)
+ const market=marketFacts(packet,now),national=!!alertPlace(packet)
  const access=!national&&!market&&!!accessBanks(post)
- let result='UNAVAILABLE',input=0,output=0,timer
- try{
-  const response=await Promise.race([
-   desk.env.AI.run(model,request(post,source,national,!!market,access)),
-   new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('timeout')),30000)})
-  ])
-  result=verdict(response)
   // A headline reporting a named poll can be tagged as opinion because
   // it looks forward. Require a separately parsed finding for this exception.
   if(access&&worthy(result))result=['ACCESS','INCIDENT','NOTICE','UPDATE'].includes(result)?'ACCESS':'UNCLEAR'
@@ -77,6 +63,31 @@ export async function screen(desk,packet,now){
   if(tags.length===1&&tags[0]==='k2t.paymentscope'&&worthy(result)){
    result=['INCIDENT','FINANCE','NOTICE'].includes(result)?'SITE':'UNCLEAR'
   }
+ return result
+}
+export async function screen(desk,packet,now,claimed){
+ const {sql}=desk,d=packet.data
+ if(!/^[1-9]\d{0,21}$/.test(d?.id)||d.in_reply_to_user_id||d.referenced_tweets?.some(t=>['replied_to','retweeted'].includes(t.type)))return
+ const root=d.edit_history_tweet_ids?.[0]||d.id
+ if(!/^[1-9]\d{0,21}$/.test(root))return
+ const post=d.note_tweet?.text||d.text
+ if(typeof post!=='string'||!post.trim())return
+ const claim=sql.exec("INSERT OR IGNORE INTO screening VALUES(?,?,'PENDING',0,0) RETURNING post",d.id,now).toArray()[0]
+ if(!claim)return
+ claimed?.()
+ const market=marketFacts(packet,now)
+ const tags=(packet.matching_rules||[]).map(r=>r.tag||'')
+ const source=bankAuthor(packet)?'Bank account':(exactByline(tags)||tags.includes('k2t.darkweb')||spectator(packet)||tags.includes('k2t.news')||tags.includes('k2t.press')||tags.includes('k2t.bankwire'))?'News account':'Public report'
+ const national=!!alertPlace(packet)
+ const access=!national&&!market&&!!accessBanks(post)
+ let result='UNAVAILABLE',input=0,output=0,timer
+ try{
+  const response=await Promise.race([
+   desk.env.AI.run(model,request(post,source,national,!!market,access)),
+   new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('timeout')),30000)})
+  ])
+  result=verdict(response)
+  result=applyLimits(result,packet,now)
   input=Number(response.usage?.prompt_tokens)||0
   output=Number(response.usage?.completion_tokens)||0
  }catch{}finally{clearTimeout(timer)}
