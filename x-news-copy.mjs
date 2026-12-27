@@ -40,7 +40,7 @@ function eventName(body,item,action){
   if(/\b(?:paused|suspended|halted|took|stopped)\b/i.test(body)&&!/\b(?:might|may|could|plans? to)\b/i.test(body)){
    if(/\b(?:web|internet|online) banking\b/i.test(body))return 'Web banking suspended'
    if(/\btransfers?\b/i.test(body))return /some transfers/i.test(body)?'Some transfers paused':'Transfer pause reported'
-   if(/\b(?:apps?|services?|banking)\b/i.test(body))return 'Service suspension reported'
+   if(/\b(?:apps?|services?|banking)\b/i.test(body))return 'Service alert'
   }
   if(!caution.test(body)){
    const title=topics.find(([re])=>re.test(body))?.[1]
@@ -167,7 +167,7 @@ export function newsLead(item,line,codes){
 }
 
 // Same-currency ties can be resolved by exact value. Never rank yuan as
-// dollars, add unrelated losses, or blend figures and pins across stories.
+// dollars, add unrelated losses, or combine figures across stories.
 export function featured(stories){
  const rated=stories.map(story=>({story,rank:story.score+(story.amount.amount?10:0)}))
  const best=Math.max(...rated.map(r=>r.rank))

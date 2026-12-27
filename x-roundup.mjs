@@ -3,7 +3,7 @@ import {discussion} from './x-impact.mjs'
 import {gap} from './x-priority.mjs'
 import {places} from './art/story.mjs'
 import {publicSource} from './x-wire.mjs'
-import {expanded} from './x-figures.mjs'
+import {expanded,hasFigure} from './x-figures.mjs'
 
 export const boundary=now=>Math.floor(now/gap)*gap
 export const inWindow=(stamp,end)=>stamp>=end-gap&&stamp<end
@@ -44,12 +44,49 @@ export function reportBlock(row){
   .filter(Boolean).join('\n\n')
  return {story,text}
 }
+const counts='ZERO ONE TWO THREE FOUR FIVE SIX SEVEN EIGHT NINE TEN ELEVEN TWELVE THIRTEEN FOURTEEN FIFTEEN SIXTEEN SEVENTEEN EIGHTEEN NINETEEN TWENTY'.split(' ')
+// A joint headline needs an actual interruption in every report. A possible
+// cause later in a sentence does not make an explicit shutdown speculative.
+function disruption({body,cover}){
+ if(cover.codes.length!==1||cover.amount||hasFigure(body)||cover.event==='CLAIM DISPUTED')return
+ const match=body.match(/\b(?:(?:critical )?(?:service |banking )?(?:outage|disruption)|took (?:its |the )?([^,.]{2,36}) offline|(?:suspended|halted|paused) (?:its |the )?([^,.]{0,25}?(?:app|shop|banking|payments|transfers|services))|(?:app|shop|banking|payments|transfers|services) (?:were |was |is |are |went )(?:offline|down|suspended|unavailable))\b/i)
+ if(!match||/\b(?:no|not|never|may|might|could|would|possible|potential|denies|denied|claims?|planned|scheduled|prevented|avoided|risk|warns?|expected|suspected|unconfirmed|unverified|disputed|rumou?rs?|without|if|false|ruled out)\b|n['’]t\b/i.test(body.slice(0,match.index)))return
+ if(/^ (?:was |is |has been )?(?:avoided|averted|prevented|ruled out|unlikely|denied|unconfirmed|planned|scheduled|expected|false|may|might|could|would|will)\b/i.test(body.slice(match.index+match[0].length)))return
+ const service=match[1]||match[2]
+ const critical=/^critical /i.test(match[0])
+ if(!service||!/(?:app|shop|banking|payments|transfers|website|portal|platform)$/i.test(service))return {critical}
+ const restored=/\b(?:the (?:app|service|shop)|it) (?:is (?:now )?back online|has been restored|was restored)\b/i.test(body)
+ const detail=service[0].toUpperCase()+service.slice(1)+(restored?' restored':' suspended')
+ const bank=body.match(/^(?:The )?([A-Za-z .&'-]{1,34}?\bbank(?: of [A-Za-z-]+)?) (?:reportedly )?(?:took|suspended|paused|halted)\b/i)?.[1]
+ const institution=cover.institution.replace(/ (?:temporarily|briefly)$/i,'')||bank?.replace(/^central bank/i,'Central Bank')||''
+ return {critical,fact:{cc:cover.codes[0],institution,detail}}
+}
+function serviceGroup(stories,codes){
+ if(codes.length<2||!counts[codes.length])return
+ const events=stories.map(disruption)
+ if(!events.every(Boolean))return
+ const headline=events.every(e=>e.critical)?'CRITICAL SERVICE DISRUPTION':'SERVICE DISRUPTION'
+ const scope='ACROSS '+counts[codes.length]+' COUNTRIES.'
+ const details=events.map(e=>e.fact).filter(Boolean).slice(0,2)
+ return {headline,scope,details}
+}
 export function roundup(group,end){
  const blocks=group.map(row=>row.block||reportBlock(row))
- const {cover}=featured(blocks.map(b=>b.story))
+ const stories=blocks.map(b=>b.story)
+ const {cover}=featured(stories)
+ // Keep the featured amount tied to its bank. The map covers the entire post.
+ const codes=[...new Set([...cover.codes,...stories.flatMap(s=>s.cover.codes)])]
+ let service=serviceGroup(stories,codes)
+ let text=blocks.map(b=>b.text).join('\n\n')
+ if(service){
+  const reports=stories.map(s=>[s.flags+' '+s.body,s.link,s.earlier?'Earlier estimate ↓\n'+s.earlier:''].filter(Boolean).join('\n\n'))
+  const joint=[headlineLine('BREAKING',service.headline+' '+service.scope),...reports].join('\n\n')
+  if(joint.length<=22000)text=joint
+  else service=undefined
+ }
  return {
-  text:blocks.map(b=>b.text).join('\n\n'),
-  art:{world:true,layout:0,codes:cover.codes,label:'Breaking',dateOnly:true,stamp:new Date(end).toISOString().slice(0,16).replace('T',' '),
-   headline:cover.middle,cover,meta:''}
+  text,
+  art:{world:true,layout:0,codes,label:'Breaking',dateOnly:true,stamp:new Date(end).toISOString().slice(0,16).replace('T',' '),
+   headline:service?service.headline+' '+service.scope:cover.middle,cover,meta:'',...(service?{service}:{})}
  }
 }

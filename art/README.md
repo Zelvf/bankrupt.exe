@@ -2,7 +2,7 @@
 
 ## X map cards
 
-Single and grouped X posts use the wide version 4 card with a 1600 × 800 Natural Earth map. The map and middle line describe the same lead story. Each additional story remains in the grouped caption. A single clear amount takes the largest type and keeps its qualifier. When figures conflict, the event takes its place. Each recognized country or territory for the lead gets a teardrop pin with a circular flag and a caption. A leader connects a displaced pin to its location. Dense groups use shorter labels and smaller pins. The map skips unknown codes and merges duplicates.
+Single and grouped X reports use the 1600 × 800 Corner beacon design. A red beacon sits behind the green lead text, with a second layer for the reflection across its face. The map combines every report’s locations. The lead alone supplies the figure, qualifier, institution and source. A shared service headline is reserved for matching outages in multiple countries. A bottom detail appears only when it adds information. Pins move away from one another in crowded regions and use leaders to preserve location accuracy.
 
 The renderer uses local vector paths from [HatScripts circle-flags](https://github.com/HatScripts/circle-flags) under the MIT license in `Flag-MIT.txt`. The checked-in `flags.json` covers all codes in `public/countries.json`. Rendering works offline. To regenerate the atlas after changing country coverage, run these commands from the repository root. The builder verifies the pinned archive before extracting the flag artwork.
 

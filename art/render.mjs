@@ -76,7 +76,7 @@ function storyList(d){
 // Full-world projection keeps every affected region visible, including in multi-country stories.
 let atlasLayer
 function worldCard(d){
- if(d.cover)return leadCard(d.cover,d.stamp)
+ if(d.cover)return leadCard(d.cover,d.stamp,d)
  const projection=geoNaturalEarth1().fitExtent([[585,130],[1560,680]],{type:'Sphere'})
  const path=geoPath(projection).digits(1)
  if(!atlasLayer){

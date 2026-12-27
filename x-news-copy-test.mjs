@@ -25,7 +25,9 @@ assert.equal(cover.qualifier,'NEARLY')
 assert.equal(cover.institution,'Crédit Mutuel Arkéa')
 const grouped=roundup([low,cy,french],now)
 assert.deepEqual(grouped.art.cover,cover)
-assert.deepEqual(grouped.art.codes,['FR'])
+assert.deepEqual(grouped.art.codes,['FR','DE','CY'])
+assert.deepEqual(grouped.art.cover.codes,['FR'])
+assert.equal(grouped.art.service,undefined)
 assert.ok(grouped.text.includes('Example Bank lost €12 million')&&grouped.text.includes('Bank of Cyprus')&&grouped.text.includes(cover.middle))
 const noAmount=singleReport(cy)
 assert.equal(noAmount.cover.amount,'')
@@ -117,7 +119,7 @@ console.log('First sent receipt, currency and metric matching, failed receipts a
  assert.match(india,/^🚨 BREAKING: CYBERATTACK REPORTED IN INDIA 🚨\n\n🇮🇳 UP GRAMIN BANK NAMED AS THE TARGET\.\n\nA third-party report says UP Gramin Bank faced a cyberattack\.$/u)
  assert.doesNotMatch(pair.text,/reportedly said|reports of a|🇳🇴 ·|🇮🇳 ·/iu)
  assert.equal(pair.art.cover.middle,'CUSTOMER DATA MAY HAVE BEEN EXPOSED.')
- assert.deepEqual(pair.art.codes,['NO'])
+ assert.deepEqual(pair.art.codes,['NO','IN'])
  assert.ok(!JSON.stringify(pair.art).includes('Gramin'))
  const bare={item:first.item,text:'🚨 BREAKING 🇳🇴\n\nDNB Finans reportedly said customer personal data was exposed in a data breach.'}
  assert.equal(roundup([bare,second],now).text,pair.text)
@@ -132,4 +134,42 @@ console.log('First sent receipt, currency and metric matching, failed receipts a
  assert.ok(full.text.endsWith('🚨 BREAKING: UP GRAMIN BANK REPORTS A CYBERATTACK 🚨\n\n🇮🇳 DIGITAL SERVICES ARE UNDER MAINTENANCE.\n\nThe bank says it is working to protect customer data.'))
  assert.deepEqual(full.art.cover,cover)
  console.log('Separate story blocks, impact text, sources and country flags passed.')
+}
+
+{
+ const app=story('IN','Karur Vysya Bank','Karur Vysya Bank reportedly took its DLite app offline after suspicious activity from multiple IP addresses. The app is now back online.')
+ const shop=story('LU','Central Bank of Luxembourg','Central Bank of Luxembourg reportedly took its online coin shop offline as a precaution after a supplier incident may have exposed customer data.')
+ app.item.source='https://example.org/bank'
+ shop.item.source='https://example.org/shop'
+ const {art,text}=roundup([app,shop],now)
+ assert.deepEqual(art.codes,['IN','LU'])
+ assert.deepEqual(art.service.details,[
+  {cc:'IN',institution:'Karur Vysya Bank',detail:'DLite app restored'},
+  {cc:'LU',institution:'Central Bank of Luxembourg',detail:'Online coin shop suspended'}
+ ])
+ assert.match(text,/^🚨 BREAKING: SERVICE DISRUPTION ACROSS TWO COUNTRIES\. 🚨/)
+ assert.doesNotMatch(text,/SERVICE SUSPENSION REPORTED|CRITICAL/)
+ for(const row of [app,shop])assert.ok(text.includes(flag(row.item.cc)+' '+row.item.plain+'\n\n'+row.item.source))
+ const outage=cc=>story(cc,'Example Bank','Example Bank reported a critical service outage.')
+ assert.match(roundup([outage('IN'),outage('LU')],now).text,/CRITICAL SERVICE DISRUPTION ACROSS TWO COUNTRIES\./)
+ for(const body of ['The bank denied a critical outage.','The bank warned of a possible outage.','The bank has restored payments.','The bank lost €100M in the outage.']){
+  assert.equal(roundup([shop,story('IN','The bank',body)],now).art.service,undefined)
+ }
+ assert.deepEqual(roundup([app,shop,app],now).art.codes,['IN','LU'])
+ console.log('Grouped interruption captions, incident-specific details and all country markers passed.')
+}
+
+{
+ const draft={...cover,institution:'Test Bank',amount:'',qualifier:'',event:'SERVICE SUSPENSION REPORTED',middle:'Test Bank · Service disruption.'}
+ const svg=leadCard(draft,'2026-12-27')
+ assert.doesNotMatch(svg,/SERVICE SUSPENSION REPORTED|Service disruption|M56 650H1544/)
+ assert.ok(svg.indexOf('id="redGlow"')<svg.indexOf('>ALERT<')&&svg.indexOf('>ALERT<')<svg.indexOf('id="bloomFront"'))
+ const mixed=leadCard(grouped.art.cover,grouped.art.stamp,grouped.art)
+ for(const country of ['France','Germany','Cyprus'])assert.ok(mixed.includes('>'+country+'<'))
+ assert.match(mixed,/€100M/)
+ assert.doesNotMatch(mixed,/€12M/)
+ const png=Buffer.from(await renderImage(wasm,grouped.art))
+ assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[1600,800])
+ assert.ok(png.length<5000000)
+ console.log('Corner beacon, distinct footer, all grouped pins and X upload dimensions passed.')
 }
