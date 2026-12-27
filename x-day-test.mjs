@@ -23,7 +23,7 @@ const mp4=new Uint8Array(520000)
 mp4.set(new TextEncoder().encode('ftyp'),4)
 const realFetch=globalThis.fetch,realNow=Date.now
 
-async function simulateDay(){
+async function simulateDay({quiet=false}={}){
  const db=new DatabaseSync(':memory:'),data=new Map()
  const one=(q,...args)=>db.prepare(q).get(...args)
  const sql={exec(q,...args){
@@ -54,7 +54,8 @@ async function simulateDay(){
    unexpected.push(action)
    throw Error('Unexpected studio operation')
   }}}
- const desk={sql,env,ctx:{storage},snapshotData:()=>({events:[],articles:[]})}
+ const freshDesk=()=>({sql,env,ctx:{storage},snapshotData:()=>({events:[],articles:[]})})
+ let desk=freshDesk()
  let clock=enabled
  Date.now=()=>clock
  globalThis.fetch=async(url,options)=>{
@@ -88,7 +89,8 @@ async function simulateDay(){
   sql.exec('INSERT INTO quiet_start VALUES(1,?)',enabled)
   sql.exec('UPDATE wire_health SET started=?',enabled)
   // Two earlier fictional stories make both recap editions eligible.
-  for(const [name,h,cc] of [['Firlight',3,'CA'],['Hillfern',62,'GB']]){
+  const prior=quiet?[]:[['Firlight',3,'CA'],['Hillfern',62,'GB']]
+  for(const [name,h,cc] of prior){
    const stamp=start-h*hour,incident='seed:'+name
    sql.exec("INSERT INTO news_x(incident,source,state,attempted,remote) VALUES(?,?,'sent',?,?)",incident,'https://wire.example/'+name,stamp,String(h))
    sql.exec("INSERT INTO wire_log VALUES(?,?,'incident','verified',?,'[]')",incident,name,stamp)
@@ -96,8 +98,8 @@ async function simulateDay(){
   }
   const examples=['Duskvale','Bluepike','Maplebyte','Redmoss','Stonewing','Junebrook','Cinderpeak','Skybranch','Cloudpine','Coralvale','Goldenfir','Havenleaf','Springcape','Suncrag','Alpinefern','Ironpetal','Northpebble','Hillcove','Starwater','Ivoryspruce','Sagewing','Tidelamp','Snowelm','Winterfern','Lemonhaven','Fogtree','Pearlbay','Elmforge','Daystarling','Ashlily','Cobaltglade','Ternfield','Limecove','Amberbirch','Brookfell','Thornrose','Cloudbadger','Mossridge','Silverwild','Tealbird','Steelorchard','Lakeglow']
   let count=0
-  function report(){
-   const i=count++,org=examples[i]+' Bank',country=['CA','NG','JP','DE','AU','GB','BR','IN','KE','ES','IT'][i%11]
+  function report(i=count++){
+   const org=examples[i]+' Bank',country=['CA','NG','JP','DE','AU','GB','BR','IN','KE','ES','IT'][i%11]
    assert(examples[i])
    const cat=['Disruption','Data breach','Ransomware','Intrusion','Data theft'][i%5]
    const link='https://wire.example/'+examples[i].toLowerCase()
@@ -107,18 +109,37 @@ async function simulateDay(){
     article:{link,date:new Date(clock).toISOString(),title:tweet,source:org}}
    sql.exec('INSERT INTO v_signals VALUES(?,?,?,?,NULL)',link,org,clock,JSON.stringify(signal))
   }
-  const alerts=new Map([
+  const alerts=new Map(quiet?[]:[
    [9*60+15,'Payment firms in Canada reportedly paused transfers after a cyberattack.'],
    [14*60+30,'Police in India reportedly made five more arrests in the ₹13.96 crore cyber heist at Pinecrest Vale Bank.'],
    [19*60+28,'A payment processor in Japan reportedly restored card services after a network outage.']
   ])
   const render=async()=>new Uint8Array([137,80,78,71])
   const plan=async()=>({motion:[],usage:[0,0]})
+  if(quiet){
+   // A stale story and the previous publisher's monitor receipt must never
+   // trigger a catch-up post or stand in for an observed empty half-hour.
+   clock=start-hour
+   report(examples.length-1)
+   const end=start-30*minute,id='monitor:'+end
+   sql.exec("INSERT INTO news_x(incident,source,state,attempted,remote) VALUES(?,?,'sent',?,'789')",id,id,end)
+   sql.exec("INSERT INTO wire_log VALUES(?,?,'monitor','monitor',?,'[]')",id,id,end-1)
+  }
   for(let t=0;t<1440;t++){
    clock=start+t*minute
-   // Most intervals have one report, some have two, others have none.
-   if(t%30===10&&t<1410&&Math.floor(t/30)%4!==1)report()
-   if([190,490,850,1210].includes(t))report()
+   if(quiet){
+    // Four consecutive misses. Lower-tier news resets the first miss at
+    // midnight, and regular news must still work after both polls.
+    if([10,160,730].includes(t))report()
+    if([31,89,91,149,151,555,1275].includes(t)){
+     initX(sql);initTelegram(sql)
+     desk=freshDesk()
+    }
+   }else{
+    // Most intervals have one report, some have two, others have none.
+    if(t%30===10&&t<1410&&Math.floor(t/30)%4!==1)report()
+    if([190,490,850,1210].includes(t))report()
+   }
    if(alerts.has(t)){
     const post=String(t+10000)
     const item={gid:post,post,byline:t===870?'BSCNews':'WatcherGuru',original:true,edited:true,seen:clock,published:clock-3000,
@@ -131,6 +152,11 @@ async function simulateDay(){
    await queueDaily(desk,clock)
    await advanceFilm(desk,clock,plan)
    await dispatchNews(desk,clock,render)
+   if(quiet&&t%30===0){
+    const before=sent.length
+    await dispatchNews(freshDesk(),clock,render)
+    assert.equal(sent.length,before,'Same window after restart at '+time(clock))
+   }
    if(alerts.has(t)){
     clock+=3000
     await advanceFilm(desk,clock,plan)
@@ -153,19 +179,33 @@ async function simulateDay(){
   })
   const of=type=>rows.filter(r=>r.type===type)
   const totals=Object.fromEntries([...new Set(rows.map(r=>r.type))].map(t=>[t,of(t).length]))
-  console.log('Lagos 24h simulation',totals)
+  console.log('Lagos 24h simulation',quiet?'consecutive gaps':'isolated gaps',totals)
+  assert.equal(of('monitor').length,0)
+  assert.ok(!rows.some(r=>/BANKING UPDATE ·|No new story cleared review|Lakeglow/.test(r.text)))
+  assert.ok(of('news').some(r=>r.score===32))
+  assert.equal(new Set(rows.map(r=>r.text)).size,rows.length)
+  assert.equal(one("SELECT count(*) n FROM wire_log WHERE phase='discussion'").n,2)
+  assert.equal(one("SELECT count(*) n FROM hourly_movies WHERE incident NOT LIKE 'recap:%' AND incident NOT IN (SELECT incident FROM movie_alerts)").n,0)
+  assert.equal(one("SELECT count(*) n FROM news_x WHERE state!='sent'").n,0)
+  if(quiet){
+   // Two missed half-hours advance one poll. No repeats at the scheduled
+   // times, even after restarts or a further eleven hours of silence.
+   assert.deepEqual(rows.map(r=>[r.sent,r.type]),[
+    ['00:30:00','news'],['01:30:00','poll'],['02:30:00','poll'],
+    ['03:00:00','news'],['12:30:00','news']
+   ])
+   return
+  }
   assert.deepEqual(of('poll').map(r=>r.slot),['09:15:00','21:15:00'])
   assert.deepEqual(of('alert').map(r=>r.slot),['09:15:00','14:30:00','19:28:00'])
   assert.equal(of('weekly').length,1)
   assert.equal(of('daily').length,1)
-  assert.ok(of('monitor').length&&of('roundup').length&&of('news').some(r=>r.score===32))
+  assert.equal(of('roundup').length,4)
+  // No filler at 01:00, 03:00 and the other isolated misses.
+  const regular=Array.from({length:48},(_,k)=>k).filter(k=>k%4!==2)
   assert.deepEqual(rows.filter(r=>!['poll','alert','weekly'].includes(r.type)).map(r=>r.slot),
-   Array.from({length:48},(_,k)=>time(start+30*minute*k)))
-  assert.equal(rows.length,54)
-  // Adding polls at :15 must leave both the current and next report free.
-  assert.equal(one("SELECT count(*) n FROM wire_log WHERE phase='discussion'").n,2)
-  assert.equal(one("SELECT count(*) n FROM hourly_movies WHERE incident NOT LIKE 'recap:%' AND incident NOT IN (SELECT incident FROM movie_alerts)").n,0)
-  assert.equal(one("SELECT count(*) n FROM news_x WHERE state!='sent'").n,0)
+   regular.map(k=>time(start+30*minute*k)))
+  assert.equal(rows.length,42)
   if(process.env.DAY_REPORT)writeFileSync(process.env.DAY_REPORT,JSON.stringify(rows,null,2))
  }finally{
   globalThis.fetch=realFetch
@@ -174,3 +214,4 @@ async function simulateDay(){
  }
 }
 await simulateDay()
+await simulateDay({quiet:true})

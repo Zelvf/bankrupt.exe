@@ -6,7 +6,7 @@ A single active studio render finishes before another starts. Priority videos go
 
 Regular standalone incident videos require a score of 85 or higher and a place among the first five grouped home-page stories. They use up to two slots per Lagos calendar day, at least an hour apart. Videos replace their corresponding posts. The website feed is independent.
 
-Regular X posts have one slot per half hour, starting at :00 and :30 UTC. For videos, the reservation time determines the slot. Multiple stories can share a map and a single X receipt. Source and topic deduplication apply to each story. News and recaps use factual captions without engagement questions. Standalone five-day polls run at 09:15 and 21:15 Lagos time. Polls, urgent alerts and weekly recaps have their own slots.
+Regular X posts have one slot per half hour, starting at :00 and :30 UTC. For videos, the reservation time determines the slot. Multiple stories can share a map and a single X receipt. Source and topic deduplication apply to each story. News and recaps use factual captions without engagement questions. The two five-day polls scheduled for 09:15 and 21:15 Lagos time can run early after two consecutive empty half-hours. Empty slots generate no news posts or images. Polls, urgent alerts and weekly recaps have their own slots.
 
 The video planner uses only VIDEO_ASTRA and receives the country code, a fixed topic, the early-report flag and three fixed scene descriptions. It returns camera settings. The approved summary and country are inserted directly into the film. No model-supplied code, external resources or URLs run in the container.
 

@@ -2,7 +2,7 @@ import {initKratos,kratosStatus} from './kratos-rank.mjs'
 import {boundary,inWindow,roundup,single,separate} from './x-roundup.mjs'
 import {selective,available,rankNews,headline,gap,thresholds} from './x-priority.mjs'
 import {storyArt} from './art/story.mjs'
-import {initDiscussions,discussionStatus,discussionCandidates} from './discussions.mjs'
+import {initDiscussions,discussionStatus,discussionCandidates,quietPollCandidates,quietPollReady} from './discussions.mjs'
 import {remember,dailyStatus,recapPending} from './film/daily.mjs'
 // Only the scheduled Desk and the authenticated research relay call this publisher. The owner control never takes
 // draft text, an account ID, a source URL, or a backdated activation time.
@@ -64,7 +64,7 @@ export function publicationStatus(sql,env){
  const exhausted=maxAttempts!==null&&stats.attempts-polls>=maxAttempts
  const earlyArticles=one(sql,`SELECT count(*) attempted,coalesce(sum(state='sent'),0) sent
   FROM news_x WHERE incident LIKE 'article:%'`)
- return {policy:selective(env)?{ranking,immediate:{trustedOriginals:true,spacingMinutes:0,minimumScore:null,videoOnly:true,format:"16:9"},kratos:kratosStatus(sql),roundupFormat:"global-breaking",impactQuestions:false,newsSlots:["00","30"],dailyUsesSlot:true,extrasUseSlot:false,roundupMinutes:30,quietMinimum:thresholds.at(-1),quietThresholds:thresholds,quietArchive:false,quietDiscussion:false,quietFallback:"monitoring update",recapMinimum:85,images:"world-map",spacingMinutes:0,fixedSlots:true,incidentVideos:2,recaps:1,ai:!!env.AI}:null,discussions:discussionStatus(sql,env,!!s?.enabled&&!exhausted),check,slot,byKind,earlyArticles,daily:dailyStatus(sql,env||{}),movies:movieStatus(sql,env),unlimited:maxAttempts===null,enabled:!!s?.enabled&&!exhausted,since:s?.since||null,reason:exhausted?'Existing credit allowance reached':s?.reason||null,...stats,polls,limit:maxAttempts,last:last||null}
+ return {policy:selective(env)?{ranking,immediate:{trustedOriginals:true,spacingMinutes:0,minimumScore:null,videoOnly:true,format:"16:9"},kratos:kratosStatus(sql),roundupFormat:"global-breaking",impactQuestions:false,newsSlots:["00","30"],dailyUsesSlot:true,extrasUseSlot:false,roundupMinutes:30,quietMinimum:thresholds.at(-1),quietThresholds:thresholds,quietArchive:false,quietDiscussion:false,quietFallback:"skip",pollAfterEmptySlots:2,recapMinimum:85,images:"world-map",spacingMinutes:0,fixedSlots:true,incidentVideos:2,recaps:1,ai:!!env.AI}:null,discussions:discussionStatus(sql,env,!!s?.enabled&&!exhausted),check,slot,byKind,earlyArticles,daily:dailyStatus(sql,env||{}),movies:movieStatus(sql,env),unlimited:maxAttempts===null,enabled:!!s?.enabled&&!exhausted,since:s?.since||null,reason:exhausted?'Existing credit allowance reached':s?.reason||null,...stats,polls,limit:maxAttempts,last:last||null}
 }
 export async function controlPublication(desk,enable,now=Date.now()){
  const {sql}=desk
@@ -129,23 +129,6 @@ export function wireFailure(sql,now=Date.now()){
 function currentOriginal(sql,item){
  return one(sql,'SELECT 1 FROM kratos_mentions WHERE post=? AND gid=? AND published=?',item.source.slice(5),item.kratosGroup,item.stamp)
 }
-// Count published stories, including each member of a roundup, never the
-// monitors themselves. A quiet window says nothing about worldwide safety.
-function monitoringUpdate(sql,end){
- const {stories,restored,alerts}=one(sql,`SELECT count(*) stories,
-  coalesce(sum(w.phase='restored'),0) restored,
-  coalesce(sum(n.incident IN (SELECT incident FROM movie_alerts)),0) alerts
-  FROM news_x n JOIN wire_log w USING(incident) WHERE n.attempted>=? AND n.attempted<?
-  AND n.state='sent' AND w.phase IN ('incident','service','scope','restored','correction','national')`,end-DAY,end)
- const local=new Date(end+HOUR).toISOString(),clock=local.slice(11,16)+' WAT · '+local.slice(0,10)
- const id='monitor:'+end
- const lead=stories+' news '+(stories===1?'item':'items')+' published in the past 24 hours'
- const details=restored&&(!alerts||end%(2*gap))?restored+' service restoration'+(restored===1?'':'s'):alerts?alerts+' priority alert'+(alerts===1?'':'s'):''
- const summary=lead+(details?', including '+details:'')+'.'
- const text='BANKING UPDATE · '+clock+'\n\nNo new story cleared review for this update.\n\n'+summary
- return {incident:id,source:id,subject:id,phase:'monitor',kind:'monitor',stamp:end-1,text,plain:text,original:text,
-  art:{world:true,layout:0,codes:[],label:'Banking update',headline:summary,stamp:new Date(end).toISOString().slice(0,16).replace('T',' '),meta:''}}
-}
 function publisherClaim(desk,config,now,curated,index){
   const {sql}=desk,maxAttempts=attemptLimit(desk.env),end=boundary(now)
   const past=sql.exec(`SELECT subject,phase,stamp,terms,attempted,incident,source FROM wire_log JOIN news_x USING(incident) WHERE attempted>?`,now-14*DAY).toArray()
@@ -158,10 +141,6 @@ function publisherClaim(desk,config,now,curated,index){
    const ready=[]
    for(const item of candidates){
     if(item.phase==='history'||(item.phase==='discussion'&&!item.poll))continue
-    if(item.phase==='monitor'){
-     ready.push({item,text:item.text,interval:0,tokens:[],window:0,topic:null})
-     continue
-    }
     if(curated&&!item.urgentVideo&&item.score<thresholds[0]&&item.phase!=='discussion'){
      if((!external(item.source)&&!item.official)||!['incident','service','scope','restored'].includes(item.phase))continue
      item.quiet=true
@@ -211,6 +190,7 @@ function publisherClaim(desk,config,now,curated,index){
     const core=coreTerms(tokens)
     if(core&&group.some(r=>coreTerms(r.tokens)===core))continue
     // Recheck after the last await so Telegram and cron cannot race the claim.
+    if(item.emptyEnd!==undefined&&!quietPollReady(sql,config.since,item.emptyEnd))continue
     if(item.urgentVideo){
      if(!currentOriginal(sql,item))continue
     }else if(!group.length&&curated&&!item.poll&&item.phase!=='outlook'&&!available(sql,now,item.urgent))continue
@@ -328,12 +308,12 @@ export async function dispatchNews(desk,now=Date.now(),render){
    const {item,hashes}=group[0]
    const discussion=item.phase==='discussion'
    const digest=group.length>1?roundup(group,end):null
-   const text=digest?.text||(curated&&item.phase!=='monitor'?single(group[0]):group[0].text)
+   const text=digest?.text||(curated?single(group[0]):group[0].text)
    const kind=digest?'roundup ('+group.length+')':(item.quiet?'quiet ':'')+item.kind
    // Cached prompts from earlier deployments can still contain a heading or artwork.
    // Never send them through either media path, even on restart.
    if(curated&&!discussion){
-    if(item.phase!=='monitor')item.art=digest?.art||storyArt(item,text)
+    item.art=digest?.art||storyArt(item,text)
     item.caption=text
    }
    if(!discussion&&!digest&&(!curated||(!item.urgent&&item.score>=85&&['incident','service'].includes(item.phase)))&&reserveFilm(desk,item,menu,now,config.since))return mark('Video queued')
@@ -371,13 +351,15 @@ export async function dispatchNews(desk,now=Date.now(),render){
   }
   // A poll has its own receipt. Its claim cannot absorb an ordinary story.
   let extra=false
-  try{
-   const polls=await discussionCandidates(desk,config.since,now)
-   if(polls.length){
+  const tryPoll=async candidates=>{
+   try{
+    const polls=await candidates(desk,config.since,now)
+    if(!polls.length)return
     const poll=await claim(polls.filter(i=>i.poll))
     if(poll.length){await send(poll);extra=true}
-   }
-  }catch{console.warn('Poll unavailable. News publishing continues.')}
+   }catch{console.warn('Poll unavailable. News publishing continues.')}
+  }
+  await tryPoll(discussionCandidates)
   if(!curated){
    const group=await claim(ranked)
    if(group.length)return await send(group)
@@ -400,10 +382,9 @@ export async function dispatchNews(desk,now=Date.now(),render){
    const group=await claim(reports.filter(i=>i.score>=min&&(!tier||i.score<thresholds[tier-1])))
    if(group.length)return await send(group)
   }
-  if(complete){
-   const status=await claim([monitoringUpdate(sql,end)])
-   if(status.length)return await send(status)
-  }
-  if(!extra)mark('Waiting for next report slot')
+  // Leave the report slot open for late evidence. Empty checks do not
+  // reserve a story, generate artwork or send public monitoring statistics.
+  if(complete&&available(sql,now))await tryPoll(quietPollCandidates)
+  if(!extra)mark(complete?'No qualifying news · skipped':'Waiting for next report slot')
  }finally{desk.postingNews=false}
 }

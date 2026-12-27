@@ -5,7 +5,7 @@ import {initX} from './x-outbox.mjs'
 import {initTelegram} from './telegram.mjs'
 import {enablePublishedLinks,publicationReceipts} from './published-links.mjs'
 import {dispatchNews,controlPublication,publicationStatus} from './x-publication.mjs'
-import {discussionCandidates,discussionStatus,scheduledDiscussions,quietDiscussions,replacesDraft,pollDue} from './discussions.mjs'
+import {discussionCandidates,discussionStatus,scheduledDiscussions,quietPollCandidates,quietPollReady,replacesDraft,pollDue} from './discussions.mjs'
 import {moreCandidates} from './x-wire.mjs'
 import {DAY,HOUR} from './fresh.mjs'
 const db=new DatabaseSync(':memory:'),data=new Map()
@@ -73,7 +73,7 @@ for(let minute=0;minute<1440;minute++){
 }
 assert.deepEqual(await pending(slot-1),[])
 assert.deepEqual(await pending(slot+600000),[])
-assert.deepEqual(await quietDiscussions(desk,slot),[])
+assert.equal(status(start).earlyAfterEmptySlots,2)
 sql.exec("INSERT INTO news_x(incident,source,attempted,state) VALUES('note:Privacy','discussion:old',?,'sent')",slot-45*DAY)
 sql.exec("INSERT INTO wire_log VALUES('note:Privacy','questionprivacy','discussion','insight',?,?)",slot-45*DAY,JSON.stringify(['locked','phone','alert','screen','privacy']))
 sql.exec("INSERT INTO editorial_jobs(id,kind,created,subject,state,body) VALUES('legacy','two-hour',?,'question:Privacy','ready',?)",start,JSON.stringify({style:'checked',autoChecked:true,topic:'question:Privacy',expires:start+2*HOUR,buttons:[[{copy_text:{text:'Would a private draft ever be appropriate here?'}}]]}))
@@ -131,7 +131,7 @@ assert.equal(status(slot+DAY+step).last.state,'uncertain')
 fail=false
 assert.deepEqual(await pending(slot+DAY+step+120000),[])
 assert.equal(renders.length,0)
-assert(other.every(v=>!/\?|discussion|private draft/i.test(v.text)))
+assert.deepEqual(other,[])
 assert(posts.every(v=>v.poll.duration_minutes===7200&&!v.media))
 assert.equal(new Set(posts.map(v=>v.text)).size,4)
 assert.deepEqual(writers.map(p=>p.format),['poll','poll','poll','poll'])
@@ -164,4 +164,37 @@ assert.deepEqual(await pending(legacy+60000),[])
 assert.equal(writers.length,4)
 assert.equal(status(legacy+600000).next,legacy+step)
 console.log('Two Lagos polls per day, five-day duration, distinct topics, review, legacy cache, retries, independent receipts and pauses passed.')
+// A missed cron is not a second empty window. A scheduled poll at
+// 09:15 splits two misses at 09:00 and 09:30, even if X loses its reply.
+const minute=60000,half=30*minute,morning=legacy+DAY,nine=morning-15*minute
+const since=later+60000
+await run(nine-2*half)
+await run(nine)
+assert.equal(posts.length,4)
+fail=true
+await run(morning)
+assert.equal(posts.length,5)
+assert.equal(status(morning).last.state,'uncertain')
+fail=false
+await run(nine+half)
+assert.equal(posts.length,5)
+assert.equal(status(nine+half).next,morning+step)
+await run(nine+2*half)
+assert.equal(posts.length,6)
+assert.equal(status(nine+2*half).next,morning+DAY)
+await run(morning+step)
+assert.equal(posts.length,6)
+assert.deepEqual(other,[])
+// A report can arrive while the editor drafts an early poll. The final
+// synchronous eligibility check must reject the stale pair.
+const firstMiss=nine+DAY
+assert.deepEqual(await quietPollCandidates(desk,since,firstMiss),[])
+assert.equal(quietPollReady(sql,since+minute,firstMiss+half),false)
+const advanced=await quietPollCandidates(desk,since,firstMiss+half)
+assert.ok(advanced.length)
+assert.equal(advanced[0].source,'discussion:poll:'+(morning+DAY+step))
+assert.equal(quietPollReady(sql,since,firstMiss+half),true)
+sql.exec("INSERT INTO news_x(incident,attempted,state) VALUES('late-recap',?,'rendering')",firstMiss+half)
+assert.equal(quietPollReady(sql,since,firstMiss+half),false)
+console.log('Missing checks, intervening polls, uncertain deliveries, late claims, restart boundaries and early poll accounting passed.')
 db.close()
