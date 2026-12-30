@@ -14,7 +14,7 @@ import {runEditorial,editorialStatus} from './editorial.mjs'
 import {ingestGNews,recoverMarkets,startRecovery,gnewsStatus,serviceWatch} from './gnews.mjs'
 import {activate,reconcile,receiveReports,publicCases,xSignal,verificationStatus} from './verification.mjs'
 import {startNews,stageNews,editNews,newsStatus} from './news.mjs'
-import {initTelegram,deliverResearch,deliverTelegram,deliverImages,telegramStatus,pairBankrupt} from './telegram.mjs'
+import {initTelegram,deliverResearch,deliverTelegram,deliverImages,telegramStatus,pairBankrupt,privateTelegram} from './telegram.mjs'
 import {initLeads,purge} from './x-leads.mjs'
 import {settings} from './x-rules.mjs'
 import {monitorStatus,tick} from './x-monitor.mjs'
@@ -190,7 +190,7 @@ export class Desk extends DurableObject{
      WHERE NOT EXISTS(SELECT 1 FROM news_x WHERE incident='social:'||u.gid OR source='post:'||u.post) LIMIT 1`).toArray().length)
    await this.armSooner(Date.now()+1)
   const status=telegramStatus(this)
-  return {ack,received,mentions:true,sites:true,siteResults,privateReady:!!status.configured,groupReady:!!status.group}
+  return {ack,received,mentions:true,sites:true,siteResults,privateReady:!!status.configured,groupReady:!!status.group,privateOnly:status.privateOnly===true}
  }
  researchReceipt(post,gid){
   if(!/^[1-9]\d{0,21}$/.test(post))return null
@@ -200,6 +200,7 @@ export class Desk extends DurableObject{
     'post:'+post,'post:'+post,'social:'+gid,'post:'+post).toArray()[0]
   return row||null
  }
+ async telegramPrivate(expected,mode){return privateTelegram(this,expected,mode)}
  async pairTelegramGroup(){return pairBankrupt(this)}
  async xMonitor(){return tick(this)}
  reports(){return this.sql.exec('select * from reports order by seen desc limit 5000').toArray().filter(r=>!withdrawn.has(r.url)).map(r=>({...JSON.parse(r.data),seen:r.seen}))}

@@ -116,7 +116,7 @@ export async function xRoute(request,env,desk){
   if(!crypto.subtle.timingSafeEqual(bytes(proof),bytes(await signature(env,time))))return hidden()
   return new Response(preview(await desk.xStatus()),{headers:{...headers,'Content-Type':'text/html; charset=utf-8','Content-Security-Policy':headers['Content-Security-Policy']+"; style-src 'unsafe-inline'",'X-Robots-Tag':'noindex'}})
  }
- if(request.method!=='POST'||!['/api/x/connect','/api/x/status','/api/x/verified-on','/api/x/verified-off','/api/x/pair-bankrupt','/api/x/recap-preview','/api/x/recap-replacement'].includes(u.pathname))return hidden()
+ if(request.method!=='POST'||!['/api/x/connect','/api/x/status','/api/x/verified-on','/api/x/verified-off','/api/x/pair-bankrupt','/api/x/telegram-private','/api/x/recap-preview','/api/x/recap-replacement'].includes(u.pathname))return hidden()
  const auth=request.headers.get('Authorization')||''
  if(!/^Bearer [a-f0-9]{64}$/.test(auth))return hidden()
  const [a,b]=await Promise.all([digest(auth),digest('Bearer '+env.X_OWNER_KEY)])
@@ -128,6 +128,11 @@ export async function xRoute(request,env,desk){
   return Response.json(await desk.replaceRecap(remote,proof),{headers})
  }
  if(['/api/x/verified-on','/api/x/verified-off'].includes(u.pathname))return Response.json(await desk.xAuto(u.pathname.endsWith('-on')),{headers})
+ if(u.pathname==='/api/x/telegram-private'){
+  const mode=request.headers.get('X-Telegram-Mode')
+  if(!['check','leave-bankrupt','await-start','confirm-start'].includes(mode))return hidden()
+  return Response.json(await desk.telegramPrivate(request.headers.get('X-Telegram-Owner'),mode),{headers})
+ }
  if(u.pathname==='/api/x/pair-bankrupt')return Response.json(await desk.pairTelegramGroup(),{headers})
  return Response.json(u.pathname.endsWith('/connect')?{url:await desk.xBegin()}:await desk.xStatus(),{headers})
 }

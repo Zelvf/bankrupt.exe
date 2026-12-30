@@ -7,7 +7,7 @@ import {initStories,covered,recordStory} from './story-ledger.mjs'
 import {DAY} from './fresh.mjs'
 const one=(sql,q,...args)=>sql.exec(q,...args).toArray()[0]
 const url='https://api.x.com/2/'
-const usage='Reply to a recent bot draft or your own text or captioned photo with /tweet. To attach a photo, reply to it with /tweet followed by your text. Anyone in the Bankrupt group can approve group previews.'
+const usage='Reply to a recent bot draft or your own text or captioned photo with /tweet. To attach a photo, reply to it with /tweet followed by your text.'
 export function initPublishing(sql){
  initPublication(sql)
  sql.exec(`CREATE TABLE IF NOT EXISTS tg_publish(
@@ -36,7 +36,7 @@ function storedDraft(sql,c,id){
 }
 export async function requestTweet(desk,c,owner,m,now){
  const sender=m.from?.id
- if(!Number.isSafeInteger(sender)||sender<=0||m.from.is_bot!==false||m.sender_chat||m.forward_origin||m.forward_date||m.via_bot||String(m.chat?.id)!==c.chat)return 'ignored'
+ if(c.receiveOnly||owner?.receiveOnly||!Number.isSafeInteger(sender)||sender<=0||m.from.is_bot!==false||m.sender_chat||m.forward_origin||m.forward_date||m.via_bot||String(m.chat?.id)!==c.chat)return 'ignored'
  const member=String(sender)!==owner.chat
  if(c.group){
   const paired=recipients(desk)[1]
@@ -139,7 +139,7 @@ export async function groupMember(c,userId){
 export async function confirmTweet(desk,owner,q,now){
  const match=/^(publish|cancel):([a-f0-9-]{36})$/.exec(q?.data||'')
  const m=q?.message
- if(!match||!owner||q.from?.is_bot!==false||!Number.isSafeInteger(q.from.id)||q.from.id<=0||
+ if(!match||!owner||owner.receiveOnly||q.from?.is_bot!==false||!Number.isSafeInteger(q.from.id)||q.from.id<=0||
   !Number.isSafeInteger(m?.message_id)||m.from?.is_bot!==true||String(m.from.id)!==owner.token.split(':')[0])return 'ignored'
  const c=matchesChat(owner,m.chat)?owner:recipients(desk)[1]
  const isOwner=String(q.from.id)===owner.chat

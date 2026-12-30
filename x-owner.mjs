@@ -25,6 +25,10 @@ if(action==='verified-on'||action==='verified-off'){
 }else if(action==='status'){
  const data=await call('status')
  console.log(JSON.stringify(data,null,2))
+}else if(action==='telegram-private'){
+ const [mode,expected]=process.argv.slice(3)
+ if(!['check','leave-bankrupt','await-start','confirm-start'].includes(mode)||!/^[a-zA-Z0-9_]{5,32}$/.test(expected||''))throw Error('Specify the private delivery action and the expected Telegram username.')
+ console.log(JSON.stringify(await call('telegram-private',{'X-Telegram-Mode':mode,'X-Telegram-Owner':expected})))
 }else if(action==='pair-bankrupt'){
  console.log((await call('pair-bankrupt')).state)
 }else if(action==='connect'){

@@ -88,12 +88,15 @@ export async function flush(desk){
    desk.sql.exec('INSERT OR REPLACE INTO sent_mentions VALUES(?,?,?,?,?)',root,post,gid,published,now)
   if(res.received)for(const {root,post} of evidence)
    desk.sql.exec('INSERT OR REPLACE INTO sent_evidence VALUES(?,?,?)',root,post,now)
-  if(!res.privateReady||!res.groupReady)throw Error('Pairing incomplete')
+  // A missing group alone must not count as an intentional private-only cutover.
+  const privateOnly=res.privateOnly===true
+  if(res.privateReady!==true||(!privateOnly&&res.groupReady!==true))throw Error('Pairing incomplete')
   for(const gid of res.ack){
    if(leads.some(x=>x.gid===gid))desk.sql.exec('INSERT OR IGNORE INTO forwarded VALUES(?,?)',gid,now)
   }
   desk.lastAck=now
-  desk.relayState=!missing&&res.ack.length===leads.length&&(!evidence.length||res.received)&&(!mentions.length||res.mentions===true)&&(!sites.length||res.sites===true)?'Both paired':'Validation issue'
+  const ready=privateOnly?'Private only':'Both paired'
+  desk.relayState=!missing&&res.ack.length===leads.length&&(!evidence.length||res.received)&&(!mentions.length||res.mentions===true)&&(!sites.length||res.sites===true)?ready:'Validation issue'
  }catch{desk.relayState='Retry pending'}finally{
   desk.inFlight=false
   if(desk.flushAgain){desk.flushAgain=false;await flush(desk)}

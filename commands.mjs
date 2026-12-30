@@ -9,18 +9,18 @@ const commands=[
  ['post','Get a short 🚨 tweet and two longer takes on fresh bank news'],
  ['article','Get an article based on verified reporting from the last 24 hours'],
  ['image','Get one 5:2 image. Reply to a bot image for another design'],
- ['tweet','Preview text or a photo for X · Any member can approve group previews'],
+ ['tweet','Preview text or a photo before posting to X'],
  ['help','See how verification and images work']
 ].map(([command,description])=>({command,description}))
 const one=(sql,q,...args)=>sql.exec(q,...args).toArray()[0]
 const value=(sql,k)=>one(sql,'SELECT v FROM tg_cursor WHERE k=?',k)?.v||0
 const put=(sql,k,v)=>sql.exec('INSERT OR REPLACE INTO tg_cursor VALUES(?,?)',k,v)
-const help={text:'Bankrupt.exe · Telegram drafts\n\n/post   A short 🚨 tweet and two longer takes.\n/post short   Only the short tweet, with a copy button.\n/article   A fresh, verified article when available\n/image   Reply to a draft for one 5:2 image. Reply to the image with /image to change the design for that same story.\n\nIf no current story qualifies, /post offers a discussion idea. The group receives a draft every two hours. News must be less than 24 hours old. Figures describe our coverage. Check the linked sources before sharing. \n\n/tweet   Anyone in the Bankrupt group can submit a tweet. Reply to a bot draft or your own message with /tweet, type /tweet followed by your text, or use it as a photo caption. Any member can tap Post to X on a group preview, including their own. This publishes to @Bankruptexe and uses X credits. Private previews stay owner-only. Previews expire within 10 minutes.'}
+const help={text:'Bankrupt.exe · Telegram drafts\n\n/post   A short 🚨 tweet and two longer takes.\n/post short   Only the short tweet, with a copy button.\n/article   A fresh, verified article when available\n/image   Reply to a draft for one 5:2 image. Reply to the image with /image to change the design for that same story.\n\nIf no current story qualifies, /post offers a discussion idea. News must be less than 24 hours old. Figures describe our coverage. Check the linked sources before sharing. \n\n/tweet   Reply to a bot draft or your own message with /tweet, type /tweet followed by your text, or use it as a photo caption. Approval publishes to @Bankruptexe and uses X credits. Only the owner can approve private previews. Previews expire within 10 minutes.'}
 export function commandFor(m,list,now){
  if(!m||!Number.isSafeInteger(m.message_id)||!Number.isSafeInteger(m.from?.id)||m.from.is_bot!==false||
     m.sender_chat||m.forward_origin||m.forward_date||m.via_bot||!Number.isSafeInteger(m.date)||Math.abs(now-m.date*1000)>300000)return
  const c=list.find(x=>x.chat===String(m.chat?.id)&&m.date*1000>=x.from)
- if(!c)return
+ if(!c||c.receiveOnly)return
  if(c.group?(!['group','supergroup'].includes(m.chat.type)||m.chat.title!=='Bankrupt'):
     (m.chat.type!=='private'||String(m.from.id)!==c.chat))return
  const tweet=/^\/tweet(?:@(\w+))?(?:\s|$)/i.exec(m.text||m.caption||'')
@@ -75,11 +75,11 @@ async function answer(desk,now,update,c,op){
 }
 export async function pollCommands(desk,now=Date.now()){
  const {sql}=desk,list=recipients(desk),started=Date.now()
- if(!list.length||value(sql,'nextPoll')>now)return
+ if(!list.length||list[0].receiveOnly||value(sql,'nextPoll')>now)return
  put(sql,'nextPoll',now+25000)
  purgePublishing(sql,now)
  for(const c of list){
-  const key='menu10'+(c.group?'group':'private')
+  const key=c.group?'menu10group':'menu11private'
   if(value(sql,key))continue
   try{
    const res=await botCall(c,'setMyCommands',{commands,scope:{type:'chat',chat_id:c.chat}})
@@ -113,7 +113,7 @@ export async function pollCommands(desk,now=Date.now()){
  }
 }
 export function commandStatus(sql){
- return {membershipProbe:value(sql,'memberLookup10'),checked:value(sql,'checked'),error:value(sql,'apiError'),privateMenu:!!value(sql,'menu10private'),groupMenu:!!value(sql,'menu10group'),
+ return {membershipProbe:value(sql,'memberLookup10'),checked:value(sql,'checked'),error:value(sql,'apiError'),privateMenu:!!value(sql,'menu11private'),groupMenu:!!value(sql,'menu10group'),
   postStyles:sql.exec("SELECT style,count(*) n FROM post_picks GROUP BY style").toArray(),
   requests:sql.exec('SELECT state,count(*) n FROM tg_commands GROUP BY state').toArray(),
   albums:sql.exec('SELECT state,count(*) n FROM tg_media GROUP BY state').toArray()}

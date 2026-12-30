@@ -30,9 +30,24 @@ const DAY=86400000
 const previewUrl='https://bankruptdotexe.xyz/api/x/preview'
 const bot='BankruptExeDraftsBot'
 
-function credentials(env){
+const privateRoute=sql=>sql.exec('SELECT * FROM tg_private_route WHERE singleton=1').toArray()[0]
+const privateMove=sql=>sql.exec('SELECT * FROM tg_private_move WHERE singleton=1').toArray()[0]
+const handleMatches=(chat,user)=>[chat.username,...(chat.active_usernames||[])].some(u=>u?.toLowerCase()===user)
+function credentials(env,sql,control=false){
  try{
   const c=JSON.parse(env.TELEGRAM_DRAFTS)
+  const pin=privateRoute(sql)
+  if(pin&&(pin.owner!==c.chat||pin.botId!==c.token?.split(':')[0]))return null
+  if(c.group)return null
+  const move=privateMove(sql)
+  if(move&&!control){
+   if(!pin||!move.target)return null
+   if(move.target!==c.chat){
+    c.chat=move.target
+    c.from=move.since
+    c.receiveOnly=true
+   }
+  }
   if(c.bot===bot&&typeof c.token==='string'&&/^\d{6,14}:[\w-]{30,60}$/.test(c.token)&&
     typeof c.chat==='string'&&/^[1-9]\d{0,15}$/.test(c.chat)&&Number.isSafeInteger(c.from)&&c.from>0)return c
  }catch{}
@@ -46,10 +61,13 @@ export function initTelegram(sql){
  initPublishing(sql)
  sql.exec("INSERT OR IGNORE INTO tg_cursor VALUES('xLeadStart',?)",Date.now())
  sql.exec('CREATE TABLE IF NOT EXISTS tg_group(singleton INTEGER PRIMARY KEY CHECK(singleton=1),chat TEXT,owner TEXT,botId TEXT,paired INTEGER)')
+ sql.exec('CREATE TABLE IF NOT EXISTS tg_private_move(singleton INTEGER PRIMARY KEY CHECK(singleton=1),name TEXT,since INTEGER,target TEXT)')
+ sql.exec('CREATE TABLE IF NOT EXISTS tg_private_route(singleton INTEGER PRIMARY KEY CHECK(singleton=1),owner TEXT,botId TEXT,leaving TEXT,changed INTEGER)')
  sql.exec('CREATE TABLE IF NOT EXISTS tg_delivery(id TEXT PRIMARY KEY,attempt INTEGER,state TEXT,retry INTEGER,tries INTEGER);CREATE INDEX IF NOT EXISTS tg_attempt ON tg_delivery(attempt)')
 }
 const isGroup=chat=>['group','supergroup'].includes(chat?.type)&&chat.title==='Bankrupt'&&Number.isSafeInteger(chat.id)&&chat.id<0
 function pairedGroup(sql,c){
+ if(privateRoute(sql))return
  const row=sql.exec('SELECT chat,paired FROM tg_group WHERE singleton=1 AND owner=? AND botId=?',c.chat,c.token.split(':')[0]).toArray()[0]
  if(row&&/^-[1-9]\d{0,15}$/.test(row.chat))return {...c,chat:row.chat,from:row.paired,group:true}
 }
@@ -62,9 +80,10 @@ async function telegramRead(c,method,params){
 }
 // Owner-authenticated, single assignment. No caller-supplied recipient, token or text.
 export async function pairBankrupt(desk){
- const c=credentials(desk.env)
+ const c=credentials(desk.env,desk.sql)
  if(!c)return {state:'unconfigured'}
  const {sql}=desk
+ if(privateRoute(sql))return {state:'private only'}
  if(pairedGroup(sql,c))return {state:'paired'}
  const botId=c.token.split(':')[0]
  try{
@@ -86,9 +105,92 @@ export async function pairBankrupt(desk){
   if(chat.permissions?.can_send_messages===false)return {state:'posting restricted'}
   const count=await telegramRead(c,'getChatMemberCount',{chat_id:id})
   if(count!==4)return {state:'membership changed'}
+  if(privateRoute(sql))return {state:'private only'}
   sql.exec('INSERT OR IGNORE INTO tg_group VALUES(1,?,?,?,?)',String(id),c.chat,botId,Date.now())
   return {state:pairedGroup(sql,c)?.chat===String(id)?'paired':'already bound'}
  }catch{return {state:'verification unavailable'}}
+}
+// A change of recipient requires a recent direct Start from the requested
+// Telegram account plus an owner-authenticated confirmation. No supplied chat IDs.
+// Preserve the original administrator identity. A different user only receives alerts.
+async function verifyStart(desk,c,expected,mode,move){
+ const {sql}=desk
+ if(move.name!==expected)return {state:'recipient mismatch'}
+ const now=Date.now()
+ if(move.target){
+  const target=await telegramRead(c,'getChat',{chat_id:move.target})
+  if(target.type!=='private'||String(target.id)!==move.target||!handleMatches(target,expected))return {state:'recipient mismatch'}
+  return {state:'private only',verified:true,left:true,receiveOnly:move.target!==c.chat}
+ }
+ if(mode==='await-start'){
+  sql.exec('UPDATE tg_private_move SET since=? WHERE singleton=1 AND target IS NULL',now)
+  return {state:'awaiting start',left:true}
+ }
+ if(now-move.since>900000)return {state:'start expired',left:true}
+ const offset=sql.exec("SELECT v FROM tg_cursor WHERE k='offset'").toArray()[0]?.v||0
+ const updates=await telegramRead(c,'getUpdates',{timeout:0,limit:100,offset})
+ const ids=new Set()
+ for(const u of updates){
+  const m=u.message
+  if(m?.chat?.type!=='private'||m.from?.is_bot!==false||m.chat.id!==m.from.id||!Number.isSafeInteger(m.chat.id)||m.chat.id<=0||
+     m.forward_origin||m.forward_date||m.sender_chat||m.via_bot||!Number.isSafeInteger(m.date)||m.date*1000<move.since-1000||
+     m.date*1000>now+10000||!/^\/start(?:@BankruptExeDraftsBot)?$/i.test(m.text||''))continue
+  const chat=await telegramRead(c,'getChat',{chat_id:m.chat.id})
+  if(chat.type==='private'&&chat.id===m.chat.id&&handleMatches(chat,expected))ids.add(String(chat.id))
+ }
+ if(ids.size!==1)return {state:ids.size?'ambiguous start':'awaiting start',left:true}
+ const [id]=ids
+ if(mode!=='confirm-start')return {state:'start verified',verified:true,left:true,receiveOnly:id!==c.chat}
+ const row=sql.exec('UPDATE tg_private_move SET target=? WHERE singleton=1 AND name=? AND since=? AND target IS NULL RETURNING target',id,expected,move.since).toArray()[0]
+ if(!row)return {state:'routing changed'}
+ return {state:'private only',verified:true,left:true,receiveOnly:id!==c.chat}
+}
+
+// Retire the group locally before leaveChat. A failed exit must never reopen it.
+export async function privateTelegram(desk,expected,mode='check'){
+ const {sql}=desk
+ const c=credentials(desk.env,sql,true)
+ if(!c||typeof expected!=='string'||!/^[a-zA-Z0-9_]{5,32}$/.test(expected))return {state:'invalid configuration'}
+ expected=expected.toLowerCase()
+ const botId=c.token.split(':')[0]
+ let verified=false
+ try{
+  const me=await telegramRead(c,'getMe',{})
+  if(!me.is_bot||String(me.id)!==botId||me.username!==bot)return {state:'bot mismatch'}
+  const prior=privateRoute(sql),move=privateMove(sql)
+  if(move&&prior&&!prior.leaving)return await verifyStart(desk,c,expected,mode,move)
+  const owner=await telegramRead(c,'getChat',{chat_id:c.chat})
+  if(owner.type!=='private'||String(owner.id)!==c.chat)return {state:'recipient mismatch'}
+  verified=handleMatches(owner,expected)
+  if(!verified&&mode!=='await-start')return {state:'recipient mismatch'}
+  if(move&&move.name!==expected)return {state:'recipient mismatch'}
+  if(prior&&!prior.leaving)return {state:'private only',verified,left:true}
+  const chat=prior?.leaving||pairedGroup(sql,c)?.chat
+  if(!chat||!/^-[1-9]\d{0,15}$/.test(chat))return {state:'no paired group',verified}
+  const group=await telegramRead(c,'getChat',{chat_id:chat})
+  if(!isGroup(group)||String(group.id)!==chat)return {state:'group mismatch',verified}
+  const member=await telegramRead(c,'getChatMember',{chat_id:chat,user_id:botId})
+  if(String(member.user?.id)!==botId||!member.user.is_bot||member.user.username!==bot)return {state:'membership mismatch',verified}
+  const absent=['left','kicked'].includes(member.status)
+  if(!['leave-bankrupt','await-start'].includes(mode))return {state:'ready',verified,group:'Bankrupt',member:!absent}
+  if(!prior){
+   if(privateRoute(sql)||pairedGroup(sql,c)?.chat!==chat)return {state:'routing changed',verified}
+   desk.ctx.storage.transactionSync(()=>{
+    sql.exec('INSERT INTO tg_private_route VALUES(1,?,?,?,?)',c.chat,botId,chat,Date.now())
+    if(!verified)sql.exec('INSERT INTO tg_private_move VALUES(1,?,?,NULL)',expected,Date.now())
+    sql.exec('DELETE FROM tg_group WHERE singleton=1')
+    sql.exec("UPDATE tg_publish SET state='expired',body=NULL WHERE owner=? AND state IN ('pending','preparing')",chat)
+    sql.exec("DELETE FROM tg_cursor WHERE k IN ('menu10group','memberLookup10')")
+   })
+  }
+  if(!absent){
+   const result=await botCall(c,'leaveChat',{chat_id:chat})
+   if(result.ok!==true||result.result!==true)return {state:'exit pending',verified}
+  }
+  sql.exec('UPDATE tg_private_route SET leaving=NULL WHERE singleton=1 AND leaving=?',chat)
+  if(!verified)return {state:'awaiting start',left:true}
+  return {state:'private only',verified,left:true}
+ }catch{return {state:privateRoute(sql)?.leaving?'exit pending':'verification unavailable',verified}}
 }
 function stats(sql,c){
  const filter=c.group?"id LIKE 'group:%'":"id NOT LIKE 'group:%'"
@@ -97,10 +199,11 @@ function stats(sql,c){
  return {from:c.from,delivered:counts.n,last:last?.attempt,state:last?.state||'waiting for first draft'}
 }
 export function telegramStatus(desk){
- const c=credentials(desk.env)
- if(!c)return {configured:false}
+ const c=credentials(desk.env,desk.sql)
+ const route=privateRoute(desk.sql)
+ if(!c)return {configured:false,privateOnly:!!route,groupLeft:!!route&&!route.leaving,awaitingStart:!!privateMove(desk.sql)}
  const group=pairedGroup(desk.sql,c)
- return {configured:true,bot,leads:desk.sql.exec("SELECT count(*) received,max(seen) latest FROM research_alerts WHERE seen>=(SELECT v FROM tg_cursor WHERE k='xLeadStart')").toArray()[0],...stats(desk.sql,c),group:group?stats(desk.sql,group):null}
+ return {configured:true,bot,receiveOnly:!!c.receiveOnly,privateOnly:!!route,groupLeft:!!route&&!route.leaving,leads:desk.sql.exec("SELECT count(*) received,max(seen) latest FROM research_alerts WHERE seen>=(SELECT v FROM tg_cursor WHERE k='xLeadStart')").toArray()[0],...stats(desk.sql,c),group:group?stats(desk.sql,group):null}
 }
 function notification(chat,text){
  return {chat_id:chat,text,link_preview_options:{is_disabled:true},allow_paid_broadcast:false,
@@ -126,6 +229,7 @@ function nextMessage(desk,c,now){
  const key='hello:'+c.from
  const welcome=sql.exec('SELECT state FROM tg_delivery WHERE id=?',key).toArray()[0]
  if(!c.group&&(!welcome||welcome.state==='retry'))return {id:key,body:notification(c.chat,
+  c.receiveOnly?'Bankrupt.exe alerts are now active in this private chat.':
   'Bankrupt.exe · Private drafts connected\n\nNew drafts will arrive here with source links when available. Tap Copy draft or copy the message, then review and post it yourself.\n\nVerified news publishing is controlled separately.')}
  const since=Math.max(c.from,now-DAY)
  const prefix=c.group?'group:':''
@@ -201,7 +305,7 @@ async function send(c,body){
  return {state:value?.ok===false?'rejected':'check manually'}
 }
 export async function deliverTelegram(desk,now=Date.now()){
- const c=credentials(desk.env)
+ const c=credentials(desk.env,desk.sql)
  if(!c||now<c.from)return
  const group=pairedGroup(desk.sql,c)
  const destinations=group?[c,group]:[c]
@@ -255,7 +359,7 @@ async function sendClaimed(desk,c,task,now){
 // The text and image have separate receipts. Never resend the
 // article if the media upload fails or the Telegram response is ambiguous.
 export function recipients(desk){
- const c=credentials(desk.env)
+ const c=credentials(desk.env,desk.sql)
  return c?[c,pairedGroup(desk.sql,c)].filter(Boolean):[]
 }
 export function rememberMedia(sql,id,now,message,item,state='pending'){
